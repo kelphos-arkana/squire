@@ -1,4 +1,3 @@
-# Combat and Magic extension
-- [x] Add explicit-save attack and spell editors with legacy data preservation.
-- [x] Add accessible confirmation windows and separate attack/damage rolls.
-- [x] Test persistence, character isolation, mechanics, and desktop/mobile flows.
+- [x] SRD 5.1 catalog data and homebrew storage
+- [ ] Catalog browser in the sheet, homebrew form, review-before-apply screen (waiting on credits)
+- [ ] Tests and browser check

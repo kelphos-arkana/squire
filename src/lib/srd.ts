@@ -1,0 +1,154 @@
+// Official content from the D&D System Reference Document 5.1 (SRD 5.1), © Wizards of the Coast LLC,
+// licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Summaries are condensed.
+import { ABILITIES, SKILLS, type AbilityKey } from "./character";
+import type { CatalogEntry, CategoryId } from "./catalog";
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+const e = (category: CategoryId, name: string, rest: Partial<CatalogEntry> = {}): CatalogEntry => ({ id: `srd:${category}:${slug(name)}`, source: "official", category, name, ...rest });
+const t = (name: string, description: string) => ({ name, description });
+const sk = (...labels: string[]) => labels.map((l) => SKILLS.find((s) => s.label === l)!.key);
+
+const RACES: CatalogEntry[] = [
+  e("race", "Dwarf", { size: "Medium", speed: "25 ft.", languages: "Common, Dwarvish", abilityBonuses: { con: 2 }, tools: "Choose one: smith's tools, brewer's supplies or mason's tools", armorWeapons: "Battleaxe, handaxe, light hammer, warhammer",
+    traits: [t("Darkvision", "See in dim light within 60 feet as if bright light, and in darkness as dim light."), t("Dwarven Resilience", "Advantage on saving throws against poison and resistance to poison damage."), t("Stonecunning", "Double proficiency bonus on History checks about the origin of stonework.")] }),
+  e("race", "Elf", { size: "Medium", speed: "30 ft.", languages: "Common, Elvish", abilityBonuses: { dex: 2 }, skills: sk("Perception"),
+    traits: [t("Darkvision", "See in dim light within 60 feet as if bright light, and in darkness as dim light."), t("Keen Senses", "Proficiency in the Perception skill."), t("Fey Ancestry", "Advantage on saves against being charmed; magic can't put you to sleep."), t("Trance", "Meditate deeply for 4 hours instead of sleeping 8.")] }),
+  e("race", "Halfling", { size: "Small", speed: "25 ft.", languages: "Common, Halfling", abilityBonuses: { dex: 2 },
+    traits: [t("Lucky", "When you roll a 1 on an attack roll, ability check or saving throw, you can reroll and must use the new roll."), t("Brave", "Advantage on saving throws against being frightened."), t("Halfling Nimbleness", "Move through the space of any creature larger than you.")] }),
+  e("race", "Human", { size: "Medium", speed: "30 ft.", languages: "Common and one extra language of your choice", abilityBonuses: { str: 1, dex: 1, con: 1, int: 1, wis: 1, cha: 1 } }),
+  e("race", "Dragonborn", { size: "Medium", speed: "30 ft.", languages: "Common, Draconic", abilityBonuses: { str: 2, cha: 1 },
+    traits: [t("Draconic Ancestry", "Choose a dragon type; it sets your breath weapon and damage resistance."), t("Breath Weapon", "Exhale destructive energy (2d6 damage, scaling with level). DC = 8 + Con modifier + proficiency bonus. Once per short or long rest."), t("Damage Resistance", "Resistance to the damage type of your draconic ancestry.")] }),
+  e("race", "Gnome", { size: "Small", speed: "25 ft.", languages: "Common, Gnomish", abilityBonuses: { int: 2 },
+    traits: [t("Darkvision", "See in dim light within 60 feet as if bright light, and in darkness as dim light."), t("Gnome Cunning", "Advantage on Intelligence, Wisdom and Charisma saving throws against magic.")] }),
+  e("race", "Half-Elf", { size: "Medium", speed: "30 ft.", languages: "Common, Elvish and one extra language", abilityBonuses: { cha: 2 },
+    traits: [t("Ability Score Increase (choice)", "Two other ability scores of your choice increase by 1."), t("Darkvision", "See in dim light within 60 feet as if bright light, and in darkness as dim light."), t("Fey Ancestry", "Advantage on saves against being charmed; magic can't put you to sleep."), t("Skill Versatility", "Proficiency in two skills of your choice.")] }),
+  e("race", "Half-Orc", { size: "Medium", speed: "30 ft.", languages: "Common, Orc", abilityBonuses: { str: 2, con: 1 }, skills: sk("Intimidation"),
+    traits: [t("Darkvision", "See in dim light within 60 feet as if bright light, and in darkness as dim light."), t("Menacing", "Proficiency in the Intimidation skill."), t("Relentless Endurance", "When reduced to 0 hit points but not killed, drop to 1 instead. Once per long rest."), t("Savage Attacks", "On a melee weapon critical hit, roll one weapon damage die one extra time.")] }),
+  e("race", "Tiefling", { size: "Medium", speed: "30 ft.", languages: "Common, Infernal", abilityBonuses: { int: 1, cha: 2 },
+    traits: [t("Darkvision", "See in dim light within 60 feet as if bright light, and in darkness as dim light."), t("Hellish Resistance", "Resistance to fire damage."), t("Infernal Legacy", "You know thaumaturgy; later you can cast hellish rebuke and darkness once per long rest (Charisma).")] }),
+];
+const SUBRACES: CatalogEntry[] = [
+  e("subrace", "Hill Dwarf", { parent: "Dwarf", abilityBonuses: { wis: 1 }, traits: [t("Dwarven Toughness", "Hit point maximum increases by 1, and by 1 every time you gain a level.")] }),
+  e("subrace", "High Elf", { parent: "Elf", abilityBonuses: { int: 1 }, armorWeapons: "Longsword, shortsword, shortbow, longbow", languages: "One extra language of your choice", traits: [t("Cantrip", "You know one wizard cantrip of your choice (Intelligence).")] }),
+  e("subrace", "Lightfoot Halfling", { parent: "Halfling", abilityBonuses: { cha: 1 }, traits: [t("Naturally Stealthy", "You can try to hide when obscured only by a creature at least one size larger than you.")] }),
+  e("subrace", "Rock Gnome", { parent: "Gnome", abilityBonuses: { con: 1 }, tools: "Tinker's tools", traits: [t("Artificer's Lore", "Double proficiency bonus on History checks about magic items, alchemical objects or technology."), t("Tinker", "Build tiny clockwork devices with tinker's tools.")] }),
+];
+
+type C = [string, string, AbilityKey[], string, string, string, string, [string, string][], AbilityKey | "", string, [string, string]];
+const CLASS_DATA: C[] = [
+  ["Barbarian", "d12", ["str", "con"], "Light armor, medium armor, shields; simple and martial weapons", "", "Choose 2: Animal Handling, Athletics, Intimidation, Nature, Perception, Survival", "Greataxe or martial melee weapon; two handaxes or simple weapon; explorer's pack and four javelins", [["Rage", "Bonus action: advantage on Strength checks and saves, bonus melee damage, resistance to bludgeoning, piercing and slashing damage."], ["Unarmored Defense", "Without armor, AC = 10 + Dex modifier + Con modifier."]], "", "Path of the Berserker", ["Frenzy", "While raging, you can make one melee weapon attack as a bonus action each turn; exhaustion afterward."]],
+  ["Bard", "d8", ["dex", "cha"], "Light armor; simple weapons, hand crossbows, longswords, rapiers, shortswords", "Three musical instruments of your choice", "Choose any 3 skills", "Rapier, longsword or simple weapon; diplomat's or entertainer's pack; lute or other instrument; leather armor and dagger", [["Spellcasting", "Cast bard spells using Charisma."], ["Bardic Inspiration", "Bonus action: give a creature a d6 to add to one roll. Uses = Charisma modifier per long rest."]], "cha", "College of Lore", ["Cutting Words", "Use Bardic Inspiration to reduce a creature's attack roll, ability check or damage roll."]],
+  ["Cleric", "d8", ["wis", "cha"], "Light armor, medium armor, shields; simple weapons", "", "Choose 2: History, Insight, Medicine, Persuasion, Religion", "Mace; scale mail or leather armor; light crossbow and bolts or simple weapon; priest's or explorer's pack; shield; holy symbol", [["Spellcasting", "Cast cleric spells using Wisdom."], ["Divine Domain", "Choose a domain that grants features and domain spells."]], "wis", "Life Domain", ["Disciple of Life", "Healing spells of 1st level or higher restore extra hit points equal to 2 + the spell's level."]],
+  ["Druid", "d8", ["int", "wis"], "Light armor, medium armor, shields (nonmetal); clubs, daggers, darts, javelins, maces, quarterstaffs, scimitars, sickles, slings, spears", "Herbalism kit", "Choose 2: Arcana, Animal Handling, Insight, Medicine, Nature, Perception, Religion, Survival", "Wooden shield or simple weapon; scimitar or simple melee weapon; leather armor, explorer's pack and druidic focus", [["Druidic", "You know the secret language of druids."], ["Spellcasting", "Cast druid spells using Wisdom."]], "wis", "Circle of the Land", ["Natural Recovery", "During a short rest, recover expended spell slots once per long rest."]],
+  ["Fighter", "d10", ["str", "con"], "All armor, shields; simple and martial weapons", "", "Choose 2: Acrobatics, Animal Handling, Athletics, History, Insight, Intimidation, Perception, Survival", "Chain mail or leather armor with longbow; martial weapon and shield or two martial weapons; light crossbow or two handaxes; dungeoneer's or explorer's pack", [["Fighting Style", "Adopt a style such as Archery, Defense, Dueling or Great Weapon Fighting."], ["Second Wind", "Bonus action: regain 1d10 + fighter level hit points. Once per short or long rest."]], "", "Champion", ["Improved Critical", "Your weapon attacks score a critical hit on a roll of 19 or 20."]],
+  ["Monk", "d8", ["str", "dex"], "Simple weapons, shortswords", "One type of artisan's tools or one musical instrument", "Choose 2: Acrobatics, Athletics, History, Insight, Religion, Stealth", "Shortsword or simple weapon; dungeoneer's or explorer's pack; 10 darts", [["Unarmored Defense", "Without armor or shield, AC = 10 + Dex modifier + Wis modifier."], ["Martial Arts", "Use Dexterity for unarmed strikes and monk weapons; unarmed strike as a bonus action."]], "", "Way of the Open Hand", ["Open Hand Technique", "Flurry of Blows hits can knock prone, push or deny reactions."]],
+  ["Paladin", "d10", ["wis", "cha"], "All armor, shields; simple and martial weapons", "", "Choose 2: Athletics, Insight, Intimidation, Medicine, Persuasion, Religion", "Martial weapon and shield or two martial weapons; five javelins or simple melee weapon; priest's or explorer's pack; chain mail and holy symbol", [["Divine Sense", "Detect celestials, fiends and undead within 60 feet."], ["Lay on Hands", "A pool of healing equal to paladin level × 5 per long rest."]], "cha", "Oath of Devotion", ["Sacred Weapon", "Channel Divinity: add Charisma modifier to attack rolls with a weapon for 1 minute."]],
+  ["Ranger", "d10", ["str", "dex"], "Light armor, medium armor, shields; simple and martial weapons", "", "Choose 3: Animal Handling, Athletics, Insight, Investigation, Nature, Perception, Stealth, Survival", "Scale mail or leather armor; two shortswords or two simple melee weapons; dungeoneer's or explorer's pack; longbow and quiver of 20 arrows", [["Favored Enemy", "Advantage on tracking and recalling information about a chosen type of enemy."], ["Natural Explorer", "You are particularly familiar with one type of terrain."]], "wis", "Hunter", ["Hunter's Prey", "Choose Colossus Slayer, Giant Killer or Horde Breaker."]],
+  ["Rogue", "d8", ["dex", "int"], "Light armor; simple weapons, hand crossbows, longswords, rapiers, shortswords", "Thieves' tools", "Choose 4: Acrobatics, Athletics, Deception, Insight, Intimidation, Investigation, Perception, Performance, Persuasion, Sleight of Hand, Stealth", "Rapier or shortsword; shortbow and quiver or shortsword; burglar's, dungeoneer's or explorer's pack; leather armor, two daggers and thieves' tools", [["Expertise", "Double proficiency bonus for two chosen skill or thieves' tools proficiencies."], ["Sneak Attack", "Once per turn, deal an extra 1d6 damage with advantage or an adjacent ally (scales with level)."], ["Thieves' Cant", "A secret mix of dialect, jargon and code."]], "", "Thief", ["Fast Hands", "Use Cunning Action to make Sleight of Hand checks, use thieves' tools or the Use an Object action."]],
+  ["Sorcerer", "d6", ["con", "cha"], "Daggers, darts, slings, quarterstaffs, light crossbows", "", "Choose 2: Arcana, Deception, Insight, Intimidation, Persuasion, Religion", "Light crossbow and bolts or simple weapon; component pouch or arcane focus; dungeoneer's or explorer's pack; two daggers", [["Spellcasting", "Cast sorcerer spells using Charisma."], ["Sorcerous Origin", "Choose the source of your innate magic."]], "cha", "Draconic Bloodline", ["Draconic Resilience", "Hit point maximum +1 per sorcerer level; unarmored AC = 13 + Dex modifier."]],
+  ["Warlock", "d8", ["wis", "cha"], "Light armor; simple weapons", "", "Choose 2: Arcana, Deception, History, Intimidation, Investigation, Nature, Religion", "Light crossbow and bolts or simple weapon; component pouch or arcane focus; scholar's or dungeoneer's pack; leather armor, simple weapon and two daggers", [["Otherworldly Patron", "Strike a bargain with a being of otherworldly power."], ["Pact Magic", "Cast warlock spells using Charisma; slots recover on a short rest."]], "cha", "The Fiend", ["Dark One's Blessing", "When you reduce a hostile creature to 0 hit points, gain temporary hit points."]],
+  ["Wizard", "d6", ["int", "wis"], "Daggers, darts, slings, quarterstaffs, light crossbows", "", "Choose 2: Arcana, History, Insight, Investigation, Medicine, Religion", "Quarterstaff or dagger; component pouch or arcane focus; scholar's or explorer's pack; spellbook", [["Spellcasting", "Cast wizard spells from your spellbook using Intelligence."], ["Arcane Recovery", "Once per day during a short rest, recover some expended spell slots."]], "int", "School of Evocation", ["Sculpt Spells", "Protect chosen creatures from your evocation spells' full effect."]],
+];
+const CLASSES = CLASS_DATA.map(([name, hitDie, saves, armorWeapons, tools, skillChoices, equipment, features, spellcasting]) =>
+  e("class", name, { hitDie, saves, armorWeapons, tools, skillChoices, details: [["Starting equipment", equipment]], traits: features.map(([n, d]) => t(n, d)), spellcasting: spellcasting || undefined }));
+const SUBCLASSES = CLASS_DATA.map(([cls, , , , , , , , , name, [fn, fd]]) => e("subclass", name, { parent: cls, traits: [t(fn, fd)] }));
+
+const BACKGROUNDS = [e("background", "Acolyte", { skills: sk("Insight", "Religion"), languages: "Two languages of your choice",
+  items: ["Holy symbol", "Prayer book", "Incense (5 sticks)", "Vestments", "Common clothes", "Pouch with 15 gp"],
+  traits: [t("Shelter of the Faithful", "You and companions can receive free healing and care at temples of your faith.")] })];
+
+const ALIGNMENTS = ["Lawful Good", "Neutral Good", "Chaotic Good", "Lawful Neutral", "Neutral", "Chaotic Neutral", "Lawful Evil", "Neutral Evil", "Chaotic Evil", "Unaligned"].map((n) => e("alignment", n));
+const SKILL_ENTRIES = SKILLS.map((s) => e("skill", s.label, { skills: [s.key], details: [["Ability", ABILITIES.find((a) => a.key === s.ability)!.label]] }));
+const SAVE_ENTRIES = ABILITIES.map((a) => e("save", `${a.label} saving throw`, { saves: [a.key] }));
+const ARMOR_PROFS = ["Light armor", "Medium armor", "Heavy armor", "Shields"].map((n) => e("armorProf", n, { armorWeapons: n }));
+const WEAPON_PROFS = ["Simple weapons", "Martial weapons"].map((n) => e("weaponProf", n, { armorWeapons: n }));
+const TOOL_NAMES = ["Alchemist's supplies", "Brewer's supplies", "Calligrapher's supplies", "Carpenter's tools", "Cartographer's tools", "Cobbler's tools", "Cook's utensils", "Glassblower's tools", "Jeweler's tools", "Leatherworker's tools", "Mason's tools", "Painter's supplies", "Potter's tools", "Smith's tools", "Tinker's tools", "Weaver's tools", "Woodcarver's tools", "Disguise kit", "Forgery kit", "Herbalism kit", "Navigator's tools", "Poisoner's kit", "Thieves' tools", "Dice set", "Playing card set", "Bagpipes", "Drum", "Flute", "Lute", "Lyre", "Horn", "Viol", "Vehicles (land)", "Vehicles (water)"];
+const TOOL_PROFS = TOOL_NAMES.map((n) => e("toolProf", n, { tools: n }));
+const LANGUAGES = ["Common", "Dwarvish", "Elvish", "Giant", "Gnomish", "Goblin", "Halfling", "Orc", "Abyssal", "Celestial", "Draconic", "Deep Speech", "Infernal", "Primordial", "Sylvan", "Undercommon"].map((n) => e("language", n, { languages: n }));
+
+// [name, category, cost, damage, type, weight, properties]
+const W: string[][] = [
+  ["Club", "Simple melee", "1 sp", "1d4", "bludgeoning", "2 lb.", "Light"], ["Dagger", "Simple melee", "2 gp", "1d4", "piercing", "1 lb.", "Finesse, light, thrown (20/60)"],
+  ["Greatclub", "Simple melee", "2 sp", "1d8", "bludgeoning", "10 lb.", "Two-handed"], ["Handaxe", "Simple melee", "5 gp", "1d6", "slashing", "2 lb.", "Light, thrown (20/60)"],
+  ["Javelin", "Simple melee", "5 sp", "1d6", "piercing", "2 lb.", "Thrown (30/120)"], ["Light hammer", "Simple melee", "2 gp", "1d4", "bludgeoning", "2 lb.", "Light, thrown (20/60)"],
+  ["Mace", "Simple melee", "5 gp", "1d6", "bludgeoning", "4 lb.", ""], ["Quarterstaff", "Simple melee", "2 sp", "1d6", "bludgeoning", "4 lb.", "Versatile (1d8)"],
+  ["Sickle", "Simple melee", "1 gp", "1d4", "slashing", "2 lb.", "Light"], ["Spear", "Simple melee", "1 gp", "1d6", "piercing", "3 lb.", "Thrown (20/60), versatile (1d8)"],
+  ["Light crossbow", "Simple ranged", "25 gp", "1d8", "piercing", "5 lb.", "Ammunition (80/320), loading, two-handed"], ["Dart", "Simple ranged", "5 cp", "1d4", "piercing", "1/4 lb.", "Finesse, thrown (20/60)"],
+  ["Shortbow", "Simple ranged", "25 gp", "1d6", "piercing", "2 lb.", "Ammunition (80/320), two-handed"], ["Sling", "Simple ranged", "1 sp", "1d4", "bludgeoning", "", "Ammunition (30/120)"],
+  ["Battleaxe", "Martial melee", "10 gp", "1d8", "slashing", "4 lb.", "Versatile (1d10)"], ["Flail", "Martial melee", "10 gp", "1d8", "bludgeoning", "2 lb.", ""],
+  ["Glaive", "Martial melee", "20 gp", "1d10", "slashing", "6 lb.", "Heavy, reach, two-handed"], ["Greataxe", "Martial melee", "30 gp", "1d12", "slashing", "7 lb.", "Heavy, two-handed"],
+  ["Greatsword", "Martial melee", "50 gp", "2d6", "slashing", "6 lb.", "Heavy, two-handed"], ["Halberd", "Martial melee", "20 gp", "1d10", "slashing", "6 lb.", "Heavy, reach, two-handed"],
+  ["Lance", "Martial melee", "10 gp", "1d12", "piercing", "6 lb.", "Reach, special"], ["Longsword", "Martial melee", "15 gp", "1d8", "slashing", "3 lb.", "Versatile (1d10)"],
+  ["Maul", "Martial melee", "10 gp", "2d6", "bludgeoning", "10 lb.", "Heavy, two-handed"], ["Morningstar", "Martial melee", "15 gp", "1d8", "piercing", "4 lb.", ""],
+  ["Pike", "Martial melee", "5 gp", "1d10", "piercing", "18 lb.", "Heavy, reach, two-handed"], ["Rapier", "Martial melee", "25 gp", "1d8", "piercing", "2 lb.", "Finesse"],
+  ["Scimitar", "Martial melee", "25 gp", "1d6", "slashing", "3 lb.", "Finesse, light"], ["Shortsword", "Martial melee", "10 gp", "1d6", "piercing", "2 lb.", "Finesse, light"],
+  ["Trident", "Martial melee", "5 gp", "1d6", "piercing", "4 lb.", "Thrown (20/60), versatile (1d8)"], ["War pick", "Martial melee", "5 gp", "1d8", "piercing", "2 lb.", ""],
+  ["Warhammer", "Martial melee", "15 gp", "1d8", "bludgeoning", "2 lb.", "Versatile (1d10)"], ["Whip", "Martial melee", "2 gp", "1d4", "slashing", "3 lb.", "Finesse, reach"],
+  ["Blowgun", "Martial ranged", "10 gp", "1", "piercing", "1 lb.", "Ammunition (25/100), loading"], ["Hand crossbow", "Martial ranged", "75 gp", "1d6", "piercing", "3 lb.", "Ammunition (30/120), light, loading"],
+  ["Heavy crossbow", "Martial ranged", "50 gp", "1d10", "piercing", "18 lb.", "Ammunition (100/400), heavy, loading, two-handed"], ["Longbow", "Martial ranged", "50 gp", "1d8", "piercing", "2 lb.", "Ammunition (150/600), heavy, two-handed"],
+];
+const WEAPONS = W.map(([name, cat, cost, damage, damageType, weight, props]) => e("weapon", name!, { damage, damageType, details: [["Category", cat!], ["Cost", cost!], ["Weight", weight!], ["Properties", props!]] }));
+// [name, type, cost, AC, strength, stealth, weight]
+const A: string[][] = [
+  ["Padded", "Light", "5 gp", "11 + Dex modifier", "", "Disadvantage", "8 lb."], ["Leather", "Light", "10 gp", "11 + Dex modifier", "", "", "10 lb."], ["Studded leather", "Light", "45 gp", "12 + Dex modifier", "", "", "13 lb."],
+  ["Hide", "Medium", "10 gp", "12 + Dex modifier (max 2)", "", "", "12 lb."], ["Chain shirt", "Medium", "50 gp", "13 + Dex modifier (max 2)", "", "", "20 lb."], ["Scale mail", "Medium", "50 gp", "14 + Dex modifier (max 2)", "", "Disadvantage", "45 lb."],
+  ["Breastplate", "Medium", "400 gp", "14 + Dex modifier (max 2)", "", "", "20 lb."], ["Half plate", "Medium", "750 gp", "15 + Dex modifier (max 2)", "", "Disadvantage", "40 lb."],
+  ["Ring mail", "Heavy", "30 gp", "14", "", "Disadvantage", "40 lb."], ["Chain mail", "Heavy", "75 gp", "16", "Str 13", "Disadvantage", "55 lb."], ["Splint", "Heavy", "200 gp", "17", "Str 15", "Disadvantage", "60 lb."], ["Plate", "Heavy", "1,500 gp", "18", "Str 15", "Disadvantage", "65 lb."],
+];
+const ARMOR = A.map(([name, type, cost, ac, str, stealth, weight]) => e("armor", `${name} armor`, { details: [["Category", `${type} armor`], ["Armor class", ac!], ["Cost", cost!], ["Weight", weight!], ["Strength", str || "—"], ["Stealth", stealth || "—"]] }));
+const SHIELDS = [e("shield", "Shield", { details: [["Armor class", "+2"], ["Cost", "10 gp"], ["Weight", "6 lb."]] })];
+const GEAR = [["Backpack", "2 gp", "5 lb."], ["Bedroll", "1 gp", "7 lb."], ["Rope, hempen (50 feet)", "1 gp", "10 lb."], ["Torch", "1 cp", "1 lb."], ["Rations (1 day)", "5 sp", "2 lb."], ["Waterskin", "2 sp", "5 lb. (full)"], ["Tinderbox", "5 sp", "1 lb."], ["Crowbar", "2 gp", "5 lb."], ["Grappling hook", "2 gp", "4 lb."], ["Healer's kit", "5 gp", "3 lb."], ["Potion of healing", "50 gp", "1/2 lb."], ["Lantern, hooded", "5 gp", "2 lb."], ["Oil (flask)", "1 sp", "1 lb."], ["Holy symbol (amulet)", "5 gp", "1 lb."], ["Component pouch", "25 gp", "2 lb."], ["Arcane focus (crystal)", "10 gp", "1 lb."], ["Spellbook", "50 gp", "3 lb."], ["Arrows (20)", "1 gp", "1 lb."], ["Crossbow bolts (20)", "1 gp", "1 1/2 lb."], ["Mess kit", "2 sp", "1 lb."], ["Clothes, common", "5 sp", "3 lb."], ["Pouch", "5 sp", "1 lb."], ["Caltrops (bag of 20)", "1 gp", "2 lb."], ["Ball bearings (bag of 1,000)", "1 gp", "2 lb."]]
+  .map(([name, cost, weight]) => e("gear", name!, { details: [["Cost", cost!], ["Weight", weight!]] }));
+const TOOLS = TOOL_NAMES.filter((n) => !n.startsWith("Vehicles")).map((n) => e("tool", n));
+const PACKS = ([["Burglar's pack", "16 gp", "Backpack, ball bearings, string, bell, 5 candles, crowbar, hammer, 10 pitons, hooded lantern, 2 flasks of oil, 5 days rations, tinderbox, waterskin, 50 ft. hempen rope"], ["Diplomat's pack", "39 gp", "Chest, 2 cases for maps and scrolls, fine clothes, ink, ink pen, lamp, 2 flasks of oil, 5 sheets of paper, perfume, sealing wax, soap"], ["Dungeoneer's pack", "12 gp", "Backpack, crowbar, hammer, 10 pitons, 10 torches, tinderbox, 10 days rations, waterskin, 50 ft. hempen rope"], ["Entertainer's pack", "40 gp", "Backpack, bedroll, 2 costumes, 5 candles, 5 days rations, waterskin, disguise kit"], ["Explorer's pack", "10 gp", "Backpack, bedroll, mess kit, tinderbox, 10 torches, 10 days rations, waterskin, 50 ft. hempen rope"], ["Priest's pack", "19 gp", "Backpack, blanket, 10 candles, tinderbox, alms box, 2 blocks of incense, censer, vestments, 2 days rations, waterskin"], ["Scholar's pack", "40 gp", "Backpack, book of lore, ink, ink pen, 10 sheets of parchment, little bag of sand, small knife"]] as const)
+  .map(([name, cost, contents]) => e("pack", name, { description: contents, details: [["Cost", cost]] }));
+const OTHER = [e("otherEquipment", "Riding horse", { details: [["Cost", "75 gp"], ["Speed", "60 ft."]] }), e("otherEquipment", "Mule", { details: [["Cost", "8 gp"], ["Speed", "40 ft."]] }), e("otherEquipment", "Rowboat", { details: [["Cost", "50 gp"]] })];
+
+const FEATS = [e("feat", "Grappler", { description: "Prerequisite: Strength 13. Advantage on attack rolls against a creature you are grappling; you can try to pin a grappled creature." })];
+const fromTraits = (cat: CategoryId, list: CatalogEntry[]) => list.flatMap((src) => (src.traits ?? []).map((tr) => e(cat, tr.name, { id: `srd:${cat}:${slug(src.name)}-${slug(tr.name)}`, parent: src.name, description: tr.description })));
+
+// [name, level, school, casting time, range, duration, rollMode, save, damage, damage type, summary]
+const S: (string | number)[][] = [
+  ["Acid Splash", 0, "Conjuration", "1 action", "60 ft.", "Instantaneous", "save", "Dexterity", "1d6", "acid", "Hurl acid at one or two creatures within 5 feet of each other."],
+  ["Fire Bolt", 0, "Evocation", "1 action", "120 ft.", "Instantaneous", "attack", "", "1d10", "fire", "Ranged spell attack; flammable objects ignite."],
+  ["Light", 0, "Evocation", "1 action", "Touch", "1 hour", "neither", "", "", "", "An object sheds bright light in a 20-foot radius."],
+  ["Mage Hand", 0, "Conjuration", "1 action", "30 ft.", "1 minute", "neither", "", "", "", "A spectral hand manipulates objects up to 10 pounds."],
+  ["Prestidigitation", 0, "Transmutation", "1 action", "10 ft.", "Up to 1 hour", "neither", "", "", "", "Minor magical tricks for practice."],
+  ["Ray of Frost", 0, "Evocation", "1 action", "60 ft.", "Instantaneous", "attack", "", "1d8", "cold", "Ranged spell attack; target's speed drops by 10 feet."],
+  ["Sacred Flame", 0, "Evocation", "1 action", "60 ft.", "Instantaneous", "save", "Dexterity", "1d8", "radiant", "Flame-like radiance descends on a creature."],
+  ["Shocking Grasp", 0, "Evocation", "1 action", "Touch", "Instantaneous", "attack", "", "1d8", "lightning", "Melee spell attack; target can't take reactions."],
+  ["Vicious Mockery", 0, "Enchantment", "1 action", "60 ft.", "Instantaneous", "save", "Wisdom", "1d4", "psychic", "Insults laced with enchantment; disadvantage on next attack."],
+  ["Eldritch Blast", 0, "Evocation", "1 action", "120 ft.", "Instantaneous", "attack", "", "1d10", "force", "A beam of crackling energy."],
+  ["Guidance", 0, "Divination", "1 action", "Touch", "Concentration, up to 1 minute", "neither", "", "", "", "Target adds 1d4 to one ability check."],
+  ["Bless", 1, "Enchantment", "1 action", "30 ft.", "Concentration, up to 1 minute", "neither", "", "", "", "Up to three creatures add 1d4 to attack rolls and saving throws."],
+  ["Burning Hands", 1, "Evocation", "1 action", "Self (15-foot cone)", "Instantaneous", "save", "Dexterity", "3d6", "fire", "A thin sheet of flames; half damage on a successful save."],
+  ["Cure Wounds", 1, "Evocation", "1 action", "Touch", "Instantaneous", "neither", "", "1d8", "healing", "Restore hit points equal to 1d8 + spellcasting modifier."],
+  ["Detect Magic", 1, "Divination", "1 action", "Self", "Concentration, up to 10 minutes", "neither", "", "", "", "Sense magic within 30 feet."],
+  ["Healing Word", 1, "Evocation", "1 bonus action", "60 ft.", "Instantaneous", "neither", "", "1d4", "healing", "Restore hit points equal to 1d4 + spellcasting modifier."],
+  ["Magic Missile", 1, "Evocation", "1 action", "120 ft.", "Instantaneous", "neither", "", "3d4+3", "force", "Three glowing darts automatically hit."],
+  ["Shield", 1, "Abjuration", "1 reaction", "Self", "1 round", "neither", "", "", "", "+5 bonus to AC until the start of your next turn."],
+  ["Sleep", 1, "Enchantment", "1 action", "90 ft.", "1 minute", "neither", "", "5d8", "hit points affected", "Creatures fall unconscious, lowest hit points first."],
+  ["Thunderwave", 1, "Evocation", "1 action", "Self (15-foot cube)", "Instantaneous", "save", "Constitution", "2d8", "thunder", "A wave of force pushes creatures 10 feet."],
+  ["Hold Person", 2, "Enchantment", "1 action", "60 ft.", "Concentration, up to 1 minute", "save", "Wisdom", "", "", "A humanoid is paralyzed."],
+  ["Invisibility", 2, "Illusion", "1 action", "Touch", "Concentration, up to 1 hour", "neither", "", "", "", "A creature becomes invisible."],
+  ["Misty Step", 2, "Conjuration", "1 bonus action", "Self", "Instantaneous", "neither", "", "", "", "Teleport up to 30 feet."],
+  ["Scorching Ray", 2, "Evocation", "1 action", "120 ft.", "Instantaneous", "attack", "", "2d6", "fire", "Three rays; ranged spell attack for each."],
+  ["Spiritual Weapon", 2, "Evocation", "1 bonus action", "60 ft.", "1 minute", "attack", "", "1d8", "force", "A floating weapon makes melee spell attacks."],
+  ["Counterspell", 3, "Abjuration", "1 reaction", "60 ft.", "Instantaneous", "neither", "", "", "", "Interrupt a creature casting a spell."],
+  ["Fireball", 3, "Evocation", "1 action", "150 ft.", "Instantaneous", "save", "Dexterity", "8d6", "fire", "A 20-foot-radius explosion; half damage on a successful save."],
+  ["Lightning Bolt", 3, "Evocation", "1 action", "Self (100-foot line)", "Instantaneous", "save", "Dexterity", "8d6", "lightning", "A line of lightning 5 feet wide."],
+  ["Revivify", 3, "Necromancy", "1 action", "Touch", "Instantaneous", "neither", "", "", "", "Return a creature dead under a minute to life with 1 hit point."],
+  ["Polymorph", 4, "Transmutation", "1 action", "60 ft.", "Concentration, up to 1 hour", "save", "Wisdom", "", "", "Transform a creature into a new beast form."],
+  ["Cone of Cold", 5, "Evocation", "1 action", "Self (60-foot cone)", "Instantaneous", "save", "Constitution", "8d8", "cold", "A blast of cold air."],
+];
+const SPELLS = S.map(([name, level, school, time, range, duration, rollMode, save, damage, damageType, summary]) =>
+  e("spell", String(name), { description: String(summary), details: [["Level", level === 0 ? "Cantrip" : String(level)], ["School", String(school)], ["Casting time", String(time)], ["Range", String(range)], ["Duration", String(duration)]],
+    spell: { level: String(level), rollMode: rollMode as "attack", saveAbility: String(save), damage: String(damage), damageType: String(damageType) } }));
+
+export const SRD: CatalogEntry[] = [
+  ...RACES, ...SUBRACES, ...CLASSES, ...SUBCLASSES, ...BACKGROUNDS, ...ALIGNMENTS,
+  ...SKILL_ENTRIES, ...SAVE_ENTRIES, ...ARMOR_PROFS, ...WEAPON_PROFS, ...TOOL_PROFS, ...LANGUAGES,
+  ...WEAPONS, ...ARMOR, ...SHIELDS, ...GEAR, ...TOOLS, ...PACKS, ...OTHER,
+  ...fromTraits("classFeature", [...CLASSES, ...SUBCLASSES]), ...fromTraits("racialTrait", [...RACES, ...SUBRACES]), ...fromTraits("backgroundFeature", BACKGROUNDS), ...FEATS,
+  ...SPELLS,
+];

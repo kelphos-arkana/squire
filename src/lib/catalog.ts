@@ -1,0 +1,150 @@
+// Content catalogs: official SRD 5.1 entries + player homebrew. Catalog entries never live inside a
+// character; applying one copies data into the character (with an `origin` link) so edits stay isolated.
+import { useSyncExternalStore } from "react";
+import { ABILITIES, SKILLS, uid, type AbilityKey, type Character, type Dnd5eSheet, type Origin } from "./character";
+import { SRD } from "./srd";
+
+export const CATEGORIES = [
+  ["race", "Races"], ["subrace", "Subraces"], ["class", "Classes"], ["subclass", "Subclasses"], ["background", "Backgrounds"], ["alignment", "Alignments"],
+  ["skill", "Skills"], ["save", "Saving throws"], ["armorProf", "Armor proficiencies"], ["weaponProf", "Weapon proficiencies"], ["toolProf", "Tool proficiencies"], ["language", "Languages"],
+  ["weapon", "Weapons"], ["armor", "Armor"], ["shield", "Shields"], ["gear", "Adventuring gear"], ["tool", "Tools and kits"], ["pack", "Packs"], ["otherEquipment", "Other equipment"],
+  ["classFeature", "Class features"], ["racialTrait", "Racial traits"], ["backgroundFeature", "Background features"], ["feat", "Feats"], ["ability", "Other abilities"],
+  ["spell", "Spells"],
+] as const;
+export type CategoryId = (typeof CATEGORIES)[number][0];
+export const categoryLabel = (c: CategoryId) => CATEGORIES.find(([id]) => id === c)?.[1] ?? c;
+export const GROUPS: Record<"identity" | "proficiencies" | "equipment" | "features" | "spells", CategoryId[]> = {
+  identity: ["race", "subrace", "class", "subclass", "background", "alignment"],
+  proficiencies: ["skill", "save", "armorProf", "weaponProf", "toolProf", "language"],
+  equipment: ["weapon", "armor", "shield", "gear", "tool", "pack", "otherEquipment"],
+  features: ["classFeature", "racialTrait", "backgroundFeature", "feat", "ability"],
+  spells: ["spell"],
+};
+
+export type Source = "official" | "homebrew";
+export const SOURCE_LABEL: Record<Source, string> = { official: "Official – SRD 5.1", homebrew: "Manual – Homebrew" };
+
+/** Structured fields are optional so homebrew can be anything; they also feed future (optional) calculations. */
+export interface CatalogEntry {
+  id: string; source: Source; category: CategoryId; name: string;
+  description?: string; parent?: string; details?: [string, string][];
+  size?: string; speed?: string; hitDie?: string; saves?: AbilityKey[]; skills?: string[]; skillChoices?: string;
+  abilityBonuses?: Partial<Record<AbilityKey, number>>; spellcasting?: AbilityKey;
+  languages?: string; tools?: string; armorWeapons?: string; items?: string[];
+  traits?: { name: string; description: string }[];
+  damage?: string; damageType?: string;
+  spell?: { level: string; rollMode: "attack" | "save" | "both" | "neither"; saveAbility: string; damage: string; damageType: string };
+  // homebrew free fields
+  values?: string; effects?: string; related?: string; notes?: string;
+}
+
+// Homebrew persistence — separate key from characters, shared by all characters.
+const KEY = "squire.catalog.v1";
+let cache: CatalogEntry[] | null = null;
+const listeners = new Set<() => void>();
+function load(): CatalogEntry[] {
+  if (cache) return cache;
+  try { cache = JSON.parse(localStorage.getItem(KEY) ?? "[]") as CatalogEntry[]; } catch { cache = []; }
+  return cache;
+}
+function save(next: CatalogEntry[]) {
+  cache = next;
+  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* keep in memory */ }
+  listeners.forEach((l) => l());
+}
+export const homebrewStore = {
+  subscribe(l: () => void) { listeners.add(l); return () => listeners.delete(l); },
+  list: load,
+  upsert(entry: CatalogEntry) {
+    const e = { ...entry, source: "homebrew" as const, id: entry.id || `hb:${uid()}` };
+    const list = load();
+    save(list.some((x) => x.id === e.id) ? list.map((x) => (x.id === e.id ? e : x)) : [...list, e]);
+    return e;
+  },
+  remove(id: string) { save(load().filter((x) => x.id !== id)); },
+  /** test helper */
+  reset() { cache = null; },
+};
+const EMPTY: CatalogEntry[] = [];
+export const useHomebrew = () => useSyncExternalStore(homebrewStore.subscribe, load, () => EMPTY);
+
+export function searchCatalog(all: CatalogEntry[], { categories, query, source }: { categories: CategoryId[]; query: string; source: "all" | Source }) {
+  const q = query.trim().toLowerCase();
+  return all.filter((e) => categories.includes(e.category) && (source === "all" || e.source === source) && (!q || e.name.toLowerCase().includes(q) || (e.parent ?? "").toLowerCase().includes(q)));
+}
+export const allEntries = (homebrew: CatalogEntry[]) => [...SRD, ...homebrew];
+
+// ---- Applying entries to a character ------------------------------------------------------------
+export interface Change { id: string; label: string; detail: string; defaultOn: boolean; apply: (c: Character) => Character }
+type TextKey = { [K in keyof Dnd5eSheet]: Dnd5eSheet[K] extends string ? K : never }[keyof Dnd5eSheet];
+const FIELD_LABEL: Partial<Record<TextKey, string>> = { race: "Race", speed: "Speed", alignment: "Alignment", hitDice: "Hit dice", languages: "Languages", tools: "Tool proficiencies", otherProficiencies: "Other proficiencies", background: "Background" };
+const sheet = (c: Character, patch: Partial<Dnd5eSheet>): Character => ({ ...c, sheet: { ...c.sheet, ...patch } });
+const abilityLabel = (k: AbilityKey) => ABILITIES.find((a) => a.key === k)!.label;
+const bonusText = (b: Partial<Record<AbilityKey, number>>) => Object.entries(b).map(([k, v]) => `${abilityLabel(k as AbilityKey)} +${v}`).join(", ");
+
+/** Replace a single-value field; off by default when it would overwrite something different. */
+function setChange(c: Character, key: TextKey, value: string): Change {
+  const cur = c.sheet[key];
+  return { id: `set-${key}`, label: `${FIELD_LABEL[key]}: ${value}`, detail: cur.trim() && cur !== value ? `Replaces your current value “${cur}”.` : "Field is empty or already matches.", defaultOn: !cur.trim() || cur === value, apply: (x) => sheet(x, { [key]: value }) };
+}
+/** Add text to a list-like field, keeping existing text. */
+function appendChange(c: Character, key: TextKey, value: string): Change {
+  const cur = c.sheet[key];
+  return { id: `add-${key}-${value}`, label: `${FIELD_LABEL[key]}: add “${value}”`, detail: cur.trim() ? "Added on a new line; your current text is kept." : "Field is empty.", defaultOn: !cur.includes(value),
+    apply: (x) => { const now = x.sheet[key]; return now.includes(value) ? x : sheet(x, { [key]: now.trim() ? `${now}\n${value}` : value }); } };
+}
+const traitChange = (name: string, kind: string, description: string, origin: Origin): Change => ({
+  id: `trait-${kind}-${name}`, label: `Traits & Abilities: add “${name}”`, detail: kind, defaultOn: true,
+  apply: (x) => sheet(x, { traits: [...x.sheet.traits, { id: uid(), name, kind, description, origin }] }) });
+const itemChange = (name: string, notes: string, origin: Origin): Change => ({
+  id: `item-${name}`, label: `Backpack: add “${name}”`, detail: "Adds a new item; existing items are untouched.", defaultOn: true,
+  apply: (x) => sheet(x, { items: [...x.sheet.items, { id: uid(), name, quantity: "1", notes, origin }] }) });
+const skillChange = (key: string): Change => ({ id: `skill-${key}`, label: `Skills: mark ${SKILLS.find((s) => s.key === key)?.label} proficient`, detail: "Modifier value is not changed.", defaultOn: true,
+  apply: (x) => sheet(x, { skills: { ...x.sheet.skills, [key]: { value: "+0", ...x.sheet.skills[key], proficient: true } } }) });
+const saveChange = (key: AbilityKey): Change => ({ id: `save-${key}`, label: `Saving throws: mark ${abilityLabel(key)} proficient`, detail: "Modifier value is not changed.", defaultOn: true,
+  apply: (x) => sheet(x, { saves: { ...x.sheet.saves, [key]: { ...x.sheet.saves[key], proficient: true } } }) });
+
+export function changesFor(entry: CatalogEntry, c: Character): Change[] {
+  const origin: Origin = { source: entry.source, entryId: entry.id };
+  const kindOf = `${categoryLabel(entry.category).replace(/s$/, "")}${entry.source === "homebrew" ? " (homebrew)" : ""}`;
+  const desc = [entry.description, entry.values, entry.effects, entry.related && `Related: ${entry.related}`, entry.notes].filter(Boolean).join("\n");
+  const out: Change[] = [];
+  const cat = entry.category;
+  if (cat === "race") out.push(setChange(c, "race", entry.name));
+  if (cat === "subrace") out.push(setChange(c, "race", entry.parent ? `${entry.name}` : entry.name));
+  if (cat === "background") out.push(setChange(c, "background", entry.name));
+  if (cat === "alignment") out.push(setChange(c, "alignment", entry.name));
+  if (cat === "class") out.push({ id: "class", label: `Classes: add ${entry.name} (level 1)`, detail: c.classes.some((k) => k.name === entry.name) ? "You already have this class; it would be listed twice." : "Your existing classes are kept.", defaultOn: !c.classes.some((k) => k.name === entry.name),
+    apply: (x) => ({ ...x, classes: [...x.classes, { id: uid(), name: entry.name, level: "1", hitDie: entry.hitDie, origin }] }) });
+  if (cat === "subclass") out.push(traitChange(entry.name, `Subclass${entry.parent ? ` of ${entry.parent}` : ""}`, desc, origin));
+  if (entry.speed) out.push(setChange(c, "speed", entry.speed));
+  if (entry.hitDie) out.push(setChange(c, "hitDice", `1${entry.hitDie}`));
+  if (entry.size || entry.abilityBonuses) out.push(traitChange(`${entry.name} details`, kindOf, [entry.size && `Size: ${entry.size}`, entry.abilityBonuses && `Ability score increase: ${bonusText(entry.abilityBonuses)} (not applied to scores automatically)`].filter(Boolean).join("\n"), origin));
+  entry.saves?.forEach((k) => out.push(saveChange(k)));
+  entry.skills?.forEach((k) => out.push(skillChange(k)));
+  if (entry.skillChoices) out.push(traitChange(`${entry.name} skill choices`, kindOf, `${entry.skillChoices}. Mark your chosen skills in the Skills section.`, origin));
+  if (entry.languages) out.push(appendChange(c, "languages", entry.languages));
+  if (entry.tools) out.push(appendChange(c, "tools", entry.tools));
+  if (entry.armorWeapons) out.push(appendChange(c, "otherProficiencies", entry.armorWeapons));
+  entry.items?.forEach((i) => out.push(itemChange(i, "", origin)));
+  entry.traits?.forEach((t) => out.push(traitChange(t.name, kindOf, t.description, origin)));
+  if (entry.spellcasting) { const ab = abilityLabel(entry.spellcasting); out.push({ id: "spellcasting", label: `Magic: add ${entry.name} spellcasting (${ab})`, detail: "Save DC and attack bonus stay blank for you to fill in.", defaultOn: true,
+    apply: (x) => sheet(x, { spellLists: [...x.sheet.spellLists, { id: uid(), className: entry.name, ability: ab, saveDC: "", attackBonus: "", abilityKey: entry.spellcasting, origin }] }) }); }
+  if (GROUPS.equipment.includes(cat)) {
+    const notes = [entry.damage && `${entry.damage} ${entry.damageType ?? ""}`.trim(), ...(entry.details ?? []).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`), desc].filter(Boolean).join("; ");
+    out.push(itemChange(entry.name, notes, origin));
+    if (entry.damage) out.push({ id: "attack", label: `Combat: add “${entry.name}” as a saved attack`, detail: "Attack bonus stays blank for you to fill in.", defaultOn: false,
+      apply: (x) => sheet(x, { attacks: [...x.sheet.attacks, { id: uid(), name: entry.name, bonus: "", damage: entry.damage!, damageType: entry.damageType ?? "", effects: desc, saveRequired: false, saveAbility: "", saveDC: "", attackDie: "d20", rollMode: "attack", origin }] }) });
+  }
+  if (["classFeature", "racialTrait", "backgroundFeature", "feat", "ability"].includes(cat)) out.push(traitChange(entry.name, `${kindOf}${entry.parent ? ` – ${entry.parent}` : ""}`, desc, origin));
+  if (cat === "spell") {
+    const sp = entry.spell ?? { level: "0", rollMode: "neither" as const, saveAbility: "", damage: entry.damage ?? "", damageType: entry.damageType ?? "" };
+    const lvl = Math.min(9, Math.max(0, Number.parseInt(sp.level, 10) || 0));
+    const details = (entry.details ?? []).map(([k, v]) => `${k}: ${v}`).join("\n");
+    out.push({ id: "spell", label: `Magic: add “${entry.name}” to ${lvl === 0 ? "Cantrips" : `Level ${lvl}`}`, detail: "Uses the existing spell list; you can edit it there.", defaultOn: true,
+      apply: (x) => sheet(x, { spellLevels: x.sheet.spellLevels.map((L, i) => (i === lvl ? { ...L, spells: [...L.spells, { id: uid(), name: entry.name, description: [desc, details].filter(Boolean).join("\n"), level: String(lvl), attackDie: "d20", rollMode: sp.rollMode, saveAbility: sp.saveAbility, damage: sp.damage, damageType: sp.damageType, origin }] } : L)) }) });
+  }
+  if (!out.length) out.push(traitChange(entry.name, kindOf, desc, origin));
+  return out;
+}
+export const applyChanges = (c: Character, changes: Change[]) => changes.reduce((x, ch) => ch.apply(x), c);

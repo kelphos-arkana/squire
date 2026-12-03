@@ -27,12 +27,14 @@ export const SKILLS: { key: string; label: string; ability: AbilityKey }[] = [
   ["sleight", "Sleight of Hand", "dex"], ["stealth", "Stealth", "dex"], ["survival", "Survival", "wis"],
 ].map(([key, label, ability]) => ({ key: key!, label: label!, ability: ability as AbilityKey }));
 
-export interface ClassEntry { id: string; name: string; level: string }
-export interface Attack { id: string; name: string; bonus: string; damage: string; damageType: string; effects: string; saveRequired: boolean; saveAbility: string; saveDC: string; attackDie?: string; rollMode?: "attack" | "save" | "both" | "neither"; attackModifier?: string; damageModifier?: string }
-export interface Item { id: string; name: string; quantity: string; notes: string }
+/** Link from a character's copy back to the catalog entry it came from (copy is independent). */
+export interface Origin { source: "official" | "homebrew"; entryId: string }
+export interface ClassEntry { id: string; name: string; level: string; hitDie?: string; origin?: Origin }
+export interface Attack { id: string; name: string; bonus: string; damage: string; damageType: string; effects: string; saveRequired: boolean; saveAbility: string; saveDC: string; attackDie?: string; rollMode?: "attack" | "save" | "both" | "neither"; attackModifier?: string; damageModifier?: string; origin?: Origin }
+export interface Item { id: string; name: string; quantity: string; notes: string; origin?: Origin }
 export interface NamedEntry { id: string; name: string; description: string }
-export interface Spell { id: string; name: string; description: string; level?: string; castingAttribute?: string; attackDie?: string; bonus?: string; saveAbility?: string; saveDC?: string; damage?: string; damageType?: string; rollMode?: "attack" | "save" | "both" | "neither"; attackModifier?: string; damageModifier?: string }
-export interface SpellList { id: string; className: string; ability: string; saveDC: string; attackBonus: string }
+export interface Spell { id: string; name: string; description: string; level?: string; castingAttribute?: string; attackDie?: string; bonus?: string; saveAbility?: string; saveDC?: string; damage?: string; damageType?: string; rollMode?: "attack" | "save" | "both" | "neither"; attackModifier?: string; damageModifier?: string; origin?: Origin }
+export interface SpellList { id: string; className: string; ability: string; saveDC: string; attackBonus: string; abilityKey?: AbilityKey; origin?: Origin }
 export interface SpellLevel { max: string; current: string; spells: Spell[] }
 
 export interface Dnd5eSheet {
@@ -47,7 +49,7 @@ export interface Dnd5eSheet {
   items: Item[];
   currency: { cp: string; sp: string; gp: string; pp: string };
   languages: string; tools: string; kits: string; otherProficiencies: string;
-  traits: (NamedEntry & { kind: string })[];
+  traits: (NamedEntry & { kind: string; origin?: Origin })[];
   spellLists: SpellList[];
   spellLevels: SpellLevel[]; // index 0 = cantrips, 1..9
   appearance: string; personality: string; ideals: string; bonds: string; flaws: string;

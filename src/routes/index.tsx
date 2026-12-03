@@ -1,23 +1,90 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { Pencil, Plus, Trash2, UserRound } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { CharacterForm, type CharacterFormValues } from "@/components/squire/CharacterForm";
+import { characterStore, classLabel, newCharacter, systemLabel, uid, useCharacters, type Character } from "@/lib/character";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
+  head: () => ({ meta: [{ title: "Squire — Who are you today?" }, { name: "description", content: "Choose or create your tabletop RPG character." }] }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
+  const characters = useCharacters();
+  const [formFor, setFormFor] = useState<Character | "new" | null>(null);
+  const [toDelete, setToDelete] = useState<Character | null>(null);
+
+  const submit = (v: CharacterFormValues) => {
+    if (formFor === "new") characterStore.upsert(newCharacter(v));
+    else if (formFor) {
+      const names = v.className.split("/").map((s) => s.trim());
+      const classes = names.map((name, i) => ({ id: formFor.classes[i]?.id ?? uid(), name, level: formFor.classes[i]?.level ?? v.level }));
+      characterStore.upsert({ ...formFor, name: v.name, system: v.system, level: v.level, image: v.image, classes });
+    }
+    setFormFor(null);
+  };
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="mx-auto w-full max-w-3xl px-4 pt-6">
+      <header><span className="squire-wordmark">Squire</span></header>
+      <h1 className="mt-8 text-center font-display text-4xl font-bold sm:text-5xl">Who are you today?</h1>
+
+      {characters === null ? null : characters.length === 0 ? (
+        <div className="mx-auto mt-10 max-w-md border-2 border-foreground p-6 text-center">
+          <p className="text-lg">You don't have any characters yet.</p>
+          <button className="squire-btn squire-btn-primary mt-4" onClick={() => setFormFor("new")}>
+            <Plus aria-hidden className="size-5" /> Create your first character
+          </button>
+        </div>
+      ) : (
+        <ul className="mt-8 grid grid-cols-1 gap-6 min-[420px]:grid-cols-2 md:grid-cols-3">
+          {characters.map((c) => (
+            <li key={c.id} className="flex flex-col gap-2">
+              <Link to="/character/$id" params={{ id: c.id }} className="squire-card flex flex-col hover:bg-accent">
+                <span className="border-b-2 border-foreground px-3 py-2 text-center font-display text-xl font-semibold">{c.name}</span>
+                <span className="flex aspect-square items-center justify-center overflow-hidden border-b-2 border-foreground">
+                  {c.image ? <img src={c.image} alt="" className="size-full object-cover" /> : <UserRound aria-hidden className="size-16 text-muted-foreground" />}
+                </span>
+                <span className="flex flex-col px-3 py-2 text-lg leading-snug">
+                  <span>Level {c.level || "—"}</span>
+                  <span>{classLabel(c)}</span>
+                  <span>{systemLabel(c.system)}</span>
+                </span>
+              </Link>
+              <div className="grid grid-cols-2 gap-2">
+                <button className="squire-btn justify-center" onClick={() => setFormFor(c)}><Pencil aria-hidden className="size-4" /> Edit<span className="sr-only"> {c.name}</span></button>
+                <button className="squire-btn justify-center" onClick={() => setToDelete(c)}><Trash2 aria-hidden className="size-4" /> Delete<span className="sr-only"> {c.name}</span></button>
+              </div>
+            </li>
+          ))}
+          <li>
+            <button onClick={() => setFormFor("new")} className="squire-card flex aspect-[3/4] w-full flex-col items-start justify-between p-4 text-left hover:bg-accent">
+              <span className="font-display text-2xl font-semibold leading-tight">New character</span>
+              <Plus aria-hidden className="size-20 self-center" strokeWidth={1.5} />
+              <span />
+            </button>
+          </li>
+        </ul>
+      )}
+
+      {formFor && (
+        <CharacterForm key={formFor === "new" ? "new" : formFor.id} open onOpenChange={(o) => !o && setFormFor(null)} initial={formFor === "new" ? undefined : formFor} onSubmit={submit} />
+      )}
+      <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
+        <AlertDialogContent className="rounded-none border-2 border-foreground">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display text-2xl">Delete {toDelete?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>This removes the character sheet permanently.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="squire-btn">Keep</AlertDialogCancel>
+            <AlertDialogAction className="squire-btn squire-btn-danger" onClick={() => { if (toDelete) characterStore.remove(toDelete.id); setToDelete(null); }}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

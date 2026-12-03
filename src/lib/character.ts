@@ -1,0 +1,121 @@
+// Squire character data model. Generic envelope (id, system, identity) + per-system sheet data.
+// D&D 5e is the first system; add new systems by extending GameSystemId and SheetData.
+import { useSyncExternalStore } from "react";
+
+export type GameSystemId = "dnd5e" | "other";
+export const GAME_SYSTEMS: { id: GameSystemId; label: string }[] = [
+  { id: "dnd5e", label: "D&D 5e" },
+  { id: "other", label: "Other" },
+];
+
+export const ABILITIES = [
+  { key: "str", label: "Strength", short: "Str" },
+  { key: "dex", label: "Dexterity", short: "Dex" },
+  { key: "con", label: "Constitution", short: "Con" },
+  { key: "int", label: "Intelligence", short: "Int" },
+  { key: "wis", label: "Wisdom", short: "Wis" },
+  { key: "cha", label: "Charisma", short: "Cha" },
+] as const;
+export type AbilityKey = (typeof ABILITIES)[number]["key"];
+
+export const SKILLS: { key: string; label: string; ability: AbilityKey }[] = [
+  ["acrobatics", "Acrobatics", "dex"], ["animal", "Animal Handling", "wis"], ["arcana", "Arcana", "int"],
+  ["athletics", "Athletics", "str"], ["deception", "Deception", "cha"], ["history", "History", "int"],
+  ["insight", "Insight", "wis"], ["intimidation", "Intimidation", "cha"], ["investigation", "Investigation", "int"],
+  ["medicine", "Medicine", "wis"], ["nature", "Nature", "int"], ["perception", "Perception", "wis"],
+  ["performance", "Performance", "cha"], ["persuasion", "Persuasion", "cha"], ["religion", "Religion", "int"],
+  ["sleight", "Sleight of Hand", "dex"], ["stealth", "Stealth", "dex"], ["survival", "Survival", "wis"],
+].map(([key, label, ability]) => ({ key: key!, label: label!, ability: ability as AbilityKey }));
+
+export interface ClassEntry { id: string; name: string; level: string }
+export interface Attack { id: string; name: string; bonus: string; damage: string; damageType: string; effects: string; saveRequired: boolean; saveAbility: string; saveDC: string }
+export interface Item { id: string; name: string; quantity: string; notes: string }
+export interface NamedEntry { id: string; name: string; description: string }
+export interface Spell { id: string; name: string; description: string }
+export interface SpellList { id: string; className: string; ability: string; saveDC: string; attackBonus: string }
+export interface SpellLevel { max: string; current: string; spells: Spell[] }
+
+export interface Dnd5eSheet {
+  background: string; race: string; alignment: string; xp: string;
+  hpCurrent: string; hpMax: string; hpTemp: string; ac: string; speed: string; initiative: string;
+  hitDice: string; conditions: string; proficiency: string; passivePerception: string; inspiration: boolean;
+  deathSuccesses: number; deathFailures: number;
+  abilities: Record<AbilityKey, { score: string; mod: string }>;
+  saves: Record<AbilityKey, { value: string; proficient: boolean }>;
+  skills: Record<string, { value: string; proficient: boolean }>;
+  attacks: Attack[];
+  items: Item[];
+  currency: { cp: string; sp: string; gp: string; pp: string };
+  languages: string; tools: string; kits: string; otherProficiencies: string;
+  traits: (NamedEntry & { kind: string })[];
+  spellLists: SpellList[];
+  spellLevels: SpellLevel[]; // index 0 = cantrips, 1..9
+  appearance: string; personality: string; ideals: string; bonds: string; flaws: string;
+}
+
+export interface Character {
+  id: string; system: GameSystemId; name: string; image: string;
+  classes: ClassEntry[]; level: string; sheet: Dnd5eSheet; updatedAt: number;
+}
+
+export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+export function emptySheet(): Dnd5eSheet {
+  const abilities = {} as Dnd5eSheet["abilities"];
+  const saves = {} as Dnd5eSheet["saves"];
+  for (const a of ABILITIES) { abilities[a.key] = { score: "10", mod: "+0" }; saves[a.key] = { value: "+0", proficient: false }; }
+  return {
+    background: "", race: "", alignment: "", xp: "0",
+    hpCurrent: "", hpMax: "", hpTemp: "0", ac: "", speed: "", initiative: "+0", hitDice: "", conditions: "",
+    proficiency: "+2", passivePerception: "10", inspiration: false, deathSuccesses: 0, deathFailures: 0,
+    abilities, saves,
+    skills: Object.fromEntries(SKILLS.map((s) => [s.key, { value: "+0", proficient: false }])),
+    attacks: [], items: [], currency: { cp: "0", sp: "0", gp: "0", pp: "0" },
+    languages: "", tools: "", kits: "", otherProficiencies: "", traits: [],
+    spellLists: [], spellLevels: Array.from({ length: 10 }, () => ({ max: "0", current: "0", spells: [] })),
+    appearance: "", personality: "", ideals: "", bonds: "", flaws: "",
+  };
+}
+
+export function newCharacter(input: { name: string; system: GameSystemId; className: string; level: string; image: string }): Character {
+  return {
+    id: uid(), system: input.system, name: input.name, image: input.image, level: input.level,
+    classes: [{ id: uid(), name: input.className, level: input.level }], sheet: emptySheet(), updatedAt: Date.now(),
+  };
+}
+
+// Persistence: browser localStorage (prototype requirement: no external services).
+const KEY = "squire.characters.v1";
+let cache: Character[] | null = null;
+const listeners = new Set<() => void>();
+
+function load(): Character[] {
+  if (cache) return cache;
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? "[]") as Character[];
+    cache = raw.map((c) => ({ ...c, sheet: { ...emptySheet(), ...c.sheet } }));
+  } catch { cache = []; }
+  return cache;
+}
+function save(next: Character[]) {
+  cache = next;
+  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* quota exceeded: keep in memory */ }
+  listeners.forEach((l) => l());
+}
+export const characterStore = {
+  subscribe(l: () => void) { listeners.add(l); return () => listeners.delete(l); },
+  upsert(c: Character) {
+    const list = load(); const i = list.findIndex((x) => x.id === c.id);
+    const next = { ...c, updatedAt: Date.now() };
+    save(i === -1 ? [...list, next] : list.map((x) => (x.id === c.id ? next : x)));
+  },
+  remove(id: string) { save(load().filter((x) => x.id !== id)); },
+};
+
+/** Returns null during SSR / before hydration. */
+export function useCharacters(): Character[] | null {
+  return useSyncExternalStore(characterStore.subscribe, load, () => null as unknown as Character[]) ?? null;
+}
+
+export const classLabel = (c: Character) => c.classes.map((k) => k.name).filter(Boolean).join(" / ") || "—";
+export const systemLabel = (id: GameSystemId) => GAME_SYSTEMS.find((s) => s.id === id)?.label ?? id;

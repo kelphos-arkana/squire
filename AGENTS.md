@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Squire rules
+- Character data lives in browser localStorage via `src/lib/character.ts` store — spec asked for simple persistence without external services.
+- Character = generic envelope (`system`, identity, classes[]) + per-system `sheet`; add RPG systems by extending `GameSystemId` — don't hardwire D&D 5e elsewhere.
+- Sheet values are free-text strings; never auto-calculate — player controls every value.
+- Collapsible sections use `components/squire/Section.tsx` (whole heading row is one button with arrows both sides) — single focus stop, big target.

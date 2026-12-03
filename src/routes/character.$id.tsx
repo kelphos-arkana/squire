@@ -4,7 +4,24 @@ import { CharacterSheet } from "@/components/squire/CharacterSheet";
 import { characterStore, useCharacters } from "@/lib/character";
 
 export const Route = createFileRoute("/character/$id")({
-  head: () => ({ meta: [{ title: "Character sheet — Squire" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [
+      { title: "Character sheet — Squire" },
+      { name: "robots", content: "noindex" },
+      {
+        name: "description",
+        content:
+          "Manage your Squire character sheet, saved combat actions, spells, and confirmed dice rolls.",
+      },
+      { property: "og:title", content: "Character sheet — Squire" },
+      {
+        property: "og:description",
+        content: "Your editable tabletop character sheet with saved combat actions and spells.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: SheetPage,
 });
 
@@ -15,16 +32,22 @@ function SheetPage() {
   const c = characters.find((x) => x.id === id);
   return (
     <div className="mx-auto w-full max-w-2xl px-3 pt-4">
-      <Link to="/" className="squire-btn mb-4"><ArrowLeft aria-hidden className="size-5" /> All characters</Link>
+      <Link to="/" className="squire-btn mb-4">
+        <ArrowLeft aria-hidden className="size-5" /> All characters
+      </Link>
       {!c ? (
-        <p className="border-2 border-foreground p-6 text-lg">This character doesn't exist anymore.</p>
+        <p className="border-2 border-foreground p-6 text-lg">
+          This character doesn't exist anymore.
+        </p>
       ) : (
         <>
           <header className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] border-2 border-foreground">
             <h1 className="min-w-0 truncate px-4 py-3 font-display text-3xl font-bold">{c.name}</h1>
-            <p className="flex items-center border-l-2 border-foreground px-4 font-display text-2xl">Level {c.level || "—"}</p>
+            <p className="flex items-center border-l-2 border-foreground px-4 font-display text-2xl">
+              Level {c.level || "—"}
+            </p>
           </header>
-          <CharacterSheet character={c} onChange={characterStore.upsert} />
+          <CharacterSheet key={c.id} character={c} onChange={characterStore.upsert} />
         </>
       )}
     </div>

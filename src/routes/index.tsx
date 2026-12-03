@@ -8,7 +8,7 @@ import { CharacterForm, type CharacterFormValues } from "@/components/squire/Cha
 import { characterStore, classLabel, newCharacter, systemLabel, uid, useCharacters, type Character } from "@/lib/character";
 
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [{ title: "Squire — Who are you today?" }, { name: "description", content: "Choose or create your tabletop RPG character." }] }),
+  head: () => ({ meta: [{ title: "Squire — Who are you today?" }, { name: "description", content: "Choose or create your tabletop RPG character." }, { property: "og:title", content: "Squire — Who are you today?" }, { property: "og:description", content: "Choose your character and open an accessible, editable tabletop RPG sheet." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: Index,
 });
 

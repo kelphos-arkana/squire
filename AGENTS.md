@@ -34,3 +34,7 @@ use the editor.
 - Character = generic envelope (`system`, identity, classes[]) + per-system `sheet`; add RPG systems by extending `GameSystemId` — don't hardwire D&D 5e elsewhere.
 - Sheet values are free-text strings; never auto-calculate — player controls every value.
 - Collapsible sections use `components/squire/Section.tsx` (whole heading row is one button with arrows both sides) — single focus stop, big target.
+
+- Combat and spell editors hold local drafts until explicit save, then upsert by ID through the existing character store; this prevents duplicate edits and keeps characters isolated.
+- Action mechanics and legacy adapters live in `src/lib/actions.ts`; optional fields preserve older saved sheets without migrating unrelated character data.
+- Execute dice only from confirmation-button handlers using the dice-roller library; attack and damage results stay separate and never adjudicate hits or target saves.

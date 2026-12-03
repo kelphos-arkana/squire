@@ -28,10 +28,10 @@ export const SKILLS: { key: string; label: string; ability: AbilityKey }[] = [
 ].map(([key, label, ability]) => ({ key: key!, label: label!, ability: ability as AbilityKey }));
 
 export interface ClassEntry { id: string; name: string; level: string }
-export interface Attack { id: string; name: string; bonus: string; damage: string; damageType: string; effects: string; saveRequired: boolean; saveAbility: string; saveDC: string }
+export interface Attack { id: string; name: string; bonus: string; damage: string; damageType: string; effects: string; saveRequired: boolean; saveAbility: string; saveDC: string; attackDie?: string; rollMode?: "attack" | "save" | "both" | "neither"; attackModifier?: string; damageModifier?: string }
 export interface Item { id: string; name: string; quantity: string; notes: string }
 export interface NamedEntry { id: string; name: string; description: string }
-export interface Spell { id: string; name: string; description: string }
+export interface Spell { id: string; name: string; description: string; level?: string; castingAttribute?: string; attackDie?: string; bonus?: string; saveAbility?: string; saveDC?: string; damage?: string; damageType?: string; rollMode?: "attack" | "save" | "both" | "neither"; attackModifier?: string; damageModifier?: string }
 export interface SpellList { id: string; className: string; ability: string; saveDC: string; attackBonus: string }
 export interface SpellLevel { max: string; current: string; spells: Spell[] }
 

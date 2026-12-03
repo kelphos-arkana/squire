@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from "react";
-import { BookOpen } from "lucide-react";
 import { ABILITIES, SKILLS, uid, type Character, type Dnd5eSheet, type SpellLevel } from "@/lib/character";
 import { Section } from "./Section";
 import { CheckField, EditableList, Grid, TextField } from "./fields";
+import { ManagedActions } from "./ManagedActions";
+import { fromAttack, fromSpell, saveSpell, toAttack, upsertAction, type Action } from "@/lib/actions";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
 
@@ -73,26 +73,14 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       </Section>
 
       <Section title="Skills">
-        <ProfList rows={SKILLS.map((k) => ({ key: k.key, label: k.label, sub: ABILITIES.find((a) => a.key === k.ability)!.short, ...(s.skills[k.key] ?? { value: "+0", proficient: false }) }))}
+        <ProfList rows={SKILLS.map((k) => ({ key: k.key, label: k.label, sub: ABILITIES.find((a) => a.key === k.ability)?.short ?? "", ...(s.skills[k.key] ?? { value: "+0", proficient: false }) }))}
           onChange={(key, patch) => set({ skills: { ...s.skills, [key]: { value: "+0", proficient: false, ...s.skills[key], ...patch } } })} />
       </Section>
 
       <Section title="Combat">
-        <EditableList items={s.attacks} onChange={(attacks) => set({ attacks })} addLabel="Add attack or ability" itemLabel={(a) => a.name || "attack"}
-          make={() => ({ id: uid(), name: "", bonus: "", damage: "", damageType: "", effects: "", saveRequired: false, saveAbility: "", saveDC: "" })}
-          render={(a, u) => (
-            <>
-              <Grid>
-                <TextField label="Name" value={a.name} onChange={(name) => u({ name })} />
-                <TextField label="Attack bonus" value={a.bonus} onChange={(bonus) => u({ bonus })} />
-                <TextField label="Damage dice" value={a.damage} onChange={(damage) => u({ damage })} />
-                <TextField label="Damage type" value={a.damageType} onChange={(damageType) => u({ damageType })} />
-              </Grid>
-              <TextField label="Additional effects" value={a.effects} onChange={(effects) => u({ effects })} multiline />
-              <CheckField label="Requires a saving throw" checked={a.saveRequired} onChange={(saveRequired) => u({ saveRequired })} />
-              {a.saveRequired && <Grid><TextField label="Saving throw ability" value={a.saveAbility} onChange={(saveAbility) => u({ saveAbility })} /><TextField label="Saving throw difficulty (DC)" value={a.saveDC} onChange={(saveDC) => u({ saveDC })} /></Grid>}
-            </>
-          )} />
+        <ManagedActions actions={s.attacks.map(fromAttack)}
+          onSave={(action) => set({ attacks: upsertAction(s.attacks, toAttack(action)) })}
+          onDelete={(id) => set({ attacks: s.attacks.filter((a) => a.id !== id) })} />
       </Section>
 
       <Section title="Backpack">
@@ -136,7 +124,8 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
           </Grid>)} />
         <div className="mt-6 flex flex-col gap-2">
           {s.spellLevels.map((lvl, i) => (
-            <SpellLevelGroup key={i} index={i} level={lvl} onChange={(next) => set({ spellLevels: s.spellLevels.map((x, j) => (j === i ? next : x)) })} />
+            <SpellLevelGroup key={i} index={i} level={lvl} onChange={(next) => set({ spellLevels: s.spellLevels.map((x, j) => (j === i ? next : x)) })}
+              onSave={(action) => set({ spellLevels: saveSpell(s.spellLevels, i, action) })} />
           ))}
         </div>
       </Section>
@@ -184,7 +173,7 @@ function ProfList({ rows, onChange }: { rows: { key: string; label: string; sub:
   );
 }
 
-function SpellLevelGroup({ index, level, onChange }: { index: number; level: SpellLevel; onChange: (l: SpellLevel) => void }) {
+function SpellLevelGroup({ index, level, onChange, onSave }: { index: number; level: SpellLevel; onChange: (l: SpellLevel) => void; onSave: (a: Action) => void }) {
   const title = index === 0 ? "Cantrips" : `Level ${index}`;
   return (
     <Section title={title} level={3}>
@@ -194,22 +183,8 @@ function SpellLevelGroup({ index, level, onChange }: { index: number; level: Spe
           <TextField label="Maximum slots" value={level.max} inputMode="numeric" onChange={(max) => onChange({ ...level, max })} />
         </div>
       )}
-      <EditableList items={level.spells} onChange={(spells) => onChange({ ...level, spells })} addLabel={`Add ${index === 0 ? "cantrip" : "spell"}`} itemLabel={(sp) => sp.name || "spell"}
-        make={() => ({ id: uid(), name: "", description: "" })}
-        render={(sp, u) => <SpellEntry name={sp.name} description={sp.description} onName={(name) => u({ name })} onDescription={(description) => u({ description })} />} />
+      <ManagedActions spell level={String(index)} actions={level.spells.map((spell) => fromSpell(spell, index))}
+        onSave={onSave} onDelete={(id) => onChange({ ...level, spells: level.spells.filter((spell) => spell.id !== id) })} />
     </Section>
-  );
-}
-
-function SpellEntry({ name, description, onName, onDescription }: { name: string; description: string; onName: (v: string) => void; onDescription: (v: string) => void }): ReactNode {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <TextField label="Spell name" value={name} onChange={onName} />
-      <button type="button" className="squire-btn self-start" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <BookOpen aria-hidden className="size-5" /> {open ? "Hide description" : "Show description"}
-      </button>
-      {open && <TextField label="Description" value={description} onChange={onDescription} multiline />}
-    </>
   );
 }

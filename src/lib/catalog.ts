@@ -29,10 +29,10 @@ export interface CatalogEntry {
   id: string; source: Source; category: CategoryId; name: string;
   description?: string; parent?: string; details?: [string, string][];
   size?: string; speed?: string; hitDie?: string; saves?: AbilityKey[]; skills?: string[]; skillChoices?: string;
-  abilityBonuses?: Partial<Record<AbilityKey, number>>; spellcasting?: AbilityKey;
+  abilityBonuses?: Partial<Record<AbilityKey, number>>; spellcasting?: AbilityKey | undefined;
   languages?: string; tools?: string; armorWeapons?: string; items?: string[];
   traits?: { name: string; description: string }[];
-  damage?: string; damageType?: string;
+  damage?: string | undefined; damageType?: string | undefined;
   spell?: { level: string; rollMode: "attack" | "save" | "both" | "neither"; saveAbility: string; damage: string; damageType: string };
   // homebrew free fields
   values?: string; effects?: string; related?: string; notes?: string;

@@ -29,12 +29,12 @@ export const SKILLS: { key: string; label: string; ability: AbilityKey }[] = [
 
 /** Link from a character's copy back to the catalog entry it came from (copy is independent). */
 export interface Origin { source: "official" | "homebrew"; entryId: string }
-export interface ClassEntry { id: string; name: string; level: string; hitDie?: string; origin?: Origin }
+export interface ClassEntry { id: string; name: string; level: string; hitDie?: string | undefined; origin?: Origin }
 export interface Attack { id: string; name: string; bonus: string; damage: string; damageType: string; effects: string; saveRequired: boolean; saveAbility: string; saveDC: string; attackDie?: string; rollMode?: "attack" | "save" | "both" | "neither"; attackModifier?: string; damageModifier?: string; origin?: Origin }
 export interface Item { id: string; name: string; quantity: string; notes: string; origin?: Origin }
 export interface NamedEntry { id: string; name: string; description: string }
 export interface Spell { id: string; name: string; description: string; level?: string; castingAttribute?: string; attackDie?: string; bonus?: string; saveAbility?: string; saveDC?: string; damage?: string; damageType?: string; rollMode?: "attack" | "save" | "both" | "neither"; attackModifier?: string; damageModifier?: string; origin?: Origin }
-export interface SpellList { id: string; className: string; ability: string; saveDC: string; attackBonus: string; abilityKey?: AbilityKey; origin?: Origin }
+export interface SpellList { id: string; className: string; ability: string; saveDC: string; attackBonus: string; abilityKey?: AbilityKey | undefined; origin?: Origin }
 export interface SpellLevel { max: string; current: string; spells: Spell[] }
 
 export interface Dnd5eSheet {

@@ -1,3 +1,3 @@
 - [x] SRD 5.1 catalog data and homebrew storage
-- [ ] Catalog browser in the sheet, homebrew form, review-before-apply screen (waiting on credits)
+- [x] Catalog browser, homebrew form, review screen, SRD attribution
 - [ ] Tests and browser check

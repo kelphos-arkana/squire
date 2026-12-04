@@ -2,6 +2,7 @@ import { ABILITIES, SKILLS, uid, type Character, type Dnd5eSheet, type SpellLeve
 import { Section } from "./Section";
 import { CheckField, EditableList, Grid, TextField } from "./fields";
 import { ManagedActions } from "./ManagedActions";
+import { CatalogBrowser } from "./CatalogBrowser";
 import { fromAttack, fromSpell, saveSpell, toAttack, upsertAction, type Action } from "@/lib/actions";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
@@ -128,6 +129,10 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
               onSave={(action) => set({ spellLevels: saveSpell(s.spellLevels, i, action) })} />
           ))}
         </div>
+      </Section>
+
+      <Section title="Catalog & Homebrew">
+        <CatalogBrowser character={character} onChange={onChange} />
       </Section>
 
       <Section title="Extras">

@@ -148,3 +148,19 @@ export function changesFor(entry: CatalogEntry, c: Character): Change[] {
   return out;
 }
 export const applyChanges = (c: Character, changes: Change[]) => changes.reduce((x, ch) => ch.apply(x), c);
+
+// ---- Per-character assignment state (derived from the character; the catalog itself never changes) ----
+export const PRIMARY: CategoryId[] = ["race", "subrace", "class", "subclass", "background"];
+/** Current value(s) of each primary choice for this character; empty array = not chosen yet. */
+export function assignments(c: Character, entries: CatalogEntry[]): Record<string, string[]> {
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  const fromOrigin = (cat: CategoryId) => c.sheet.traits.filter((t) => t.origin && byId.get(t.origin.entryId)?.category === cat);
+  const subrace = [...new Set(fromOrigin("subrace").map((t) => byId.get(t.origin!.entryId)!.name))];
+  return {
+    race: c.sheet.race.trim() ? [c.sheet.race.trim()] : [],
+    subrace,
+    class: c.classes.map((k) => k.name.trim()).filter(Boolean),
+    subclass: c.sheet.traits.filter((t) => t.kind.startsWith("Subclass")).map((t) => t.name),
+    background: c.sheet.background.trim() ? [c.sheet.background.trim()] : [],
+  };
+}

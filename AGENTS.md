@@ -38,3 +38,4 @@ use the editor.
 - Combat and spell editors hold local drafts until explicit save, then upsert by ID through the existing character store; this prevents duplicate edits and keeps characters isolated.
 - Action mechanics and legacy adapters live in `src/lib/actions.ts`; optional fields preserve older saved sheets without migrating unrelated character data.
 - Execute dice only from confirmation-button handlers using the dice-roller library; attack and damage results stay separate and never adjudicate hits or target saves.
+- Primary-choice assignment (race, subrace, class, subclass, background) is derived from each character via `assignments()` in `src/lib/catalog.ts`, never stored in the catalog — keeps catalogs global and state per character.

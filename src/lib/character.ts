@@ -1,6 +1,7 @@
 // Squire character data model. Generic envelope (id, system, identity) + per-system sheet data.
 // D&D 5e is the first system; add new systems by extending GameSystemId and SheetData.
 import { useSyncExternalStore } from "react";
+import type { Statistics } from "./statistics";
 
 export type GameSystemId = "dnd5e" | "other";
 export const GAME_SYSTEMS: { id: GameSystemId; label: string }[] = [
@@ -25,7 +26,7 @@ export const SKILLS: { key: string; label: string; ability: AbilityKey }[] = [
   ["medicine", "Medicine", "wis"], ["nature", "Nature", "int"], ["perception", "Perception", "wis"],
   ["performance", "Performance", "cha"], ["persuasion", "Persuasion", "cha"], ["religion", "Religion", "int"],
   ["sleight", "Sleight of Hand", "dex"], ["stealth", "Stealth", "dex"], ["survival", "Survival", "wis"],
-].map(([key, label, ability]) => ({ key: key!, label: label!, ability: ability as AbilityKey }));
+].map(([key = "", label = "", ability]) => ({ key, label, ability: ability as AbilityKey }));
 
 /** Link from a character's copy back to the catalog entry it came from (copy is independent). */
 export interface Origin { source: "official" | "homebrew"; entryId: string }
@@ -57,7 +58,7 @@ export interface Dnd5eSheet {
 
 export interface Character {
   id: string; system: GameSystemId; name: string; image: string;
-  classes: ClassEntry[]; level: string; sheet: Dnd5eSheet; updatedAt: number;
+  classes: ClassEntry[]; level: string; sheet: Dnd5eSheet; updatedAt: number; statistics?: Statistics;
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -83,6 +84,7 @@ export function newCharacter(input: { name: string; system: GameSystemId; classN
   return {
     id: uid(), system: input.system, name: input.name, image: input.image, level: input.level,
     classes: [{ id: uid(), name: input.className, level: input.level }], sheet: emptySheet(), updatedAt: Date.now(),
+    ...(input.system === "dnd5e" ? { statistics: { version: 1 as const, values: {} } } : {}),
   };
 }
 

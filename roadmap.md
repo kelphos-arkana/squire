@@ -1,3 +1,3 @@
-- [x] SRD 5.1 catalog data and homebrew storage
-- [x] Catalog browser, homebrew form, review screen, SRD attribution
-- [ ] Tests and browser check
+- [ ] Connected calculation engine, safe legacy initialization, override protection
+- [ ] Sheet calculation controls, source-change confirmation, modifiers and explicit HP/armor/attack configuration
+- [ ] Calculation tests, existing regressions, browser verification and commit

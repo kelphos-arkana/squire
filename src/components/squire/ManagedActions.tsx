@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -12,12 +12,14 @@ export function ManagedActions({
   level = "0",
   onSave,
   onDelete,
+  renderStatistics,
 }: {
   actions: Action[];
   spell?: boolean;
   level?: string;
   onSave: (action: Action) => void;
   onDelete: (id: string) => void;
+  renderStatistics?: (action: Action) => ReactNode;
 }) {
   const [draft, setDraft] = useState<Action | null>(null);
   const [selected, setSelected] = useState<Action | null>(null);
@@ -60,6 +62,7 @@ export function ManagedActions({
                 Delete
               </Button>
             </div>
+            {renderStatistics?.(a)}
           </li>
         ))}
       </ul>

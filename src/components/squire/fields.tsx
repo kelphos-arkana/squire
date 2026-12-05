@@ -1,16 +1,19 @@
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { DerivedControls } from "./StatisticsContext";
 
-export function TextField({ label, value, onChange, className = "", inputMode, multiline }: { label: string; value: string; onChange: (v: string) => void; className?: string; inputMode?: "numeric" | "text"; multiline?: boolean }) {
+export function TextField({ label, value, onChange, className = "", inputMode, multiline, statKey, commitOnBlur = false }: { label: string; value: string; onChange: (v: string) => void; className?: string; inputMode?: "numeric" | "text"; multiline?: boolean; statKey?: string; commitOnBlur?: boolean }) {
   const id = useId();
+  const [draft, setDraft] = useState<string | null>(null);
   return (
     <div className={`flex min-w-0 flex-col gap-1 ${className}`}>
       <label htmlFor={id} className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{label}</label>
       {multiline ? (
         <textarea id={id} value={value} onChange={(e) => onChange(e.target.value)} rows={3} className="squire-input min-h-24" />
       ) : (
-        <input id={id} value={value} inputMode={inputMode} onChange={(e) => onChange(e.target.value)} className="squire-input" />
+        <input id={id} value={draft ?? value} inputMode={inputMode} onChange={(e) => commitOnBlur ? setDraft(e.target.value) : onChange(e.target.value)} onBlur={() => { if (draft !== null) { onChange(draft); setDraft(null); } }} className="squire-input" />
       )}
+      {statKey && <DerivedControls statKey={statKey} label={label} />}
     </div>
   );
 }

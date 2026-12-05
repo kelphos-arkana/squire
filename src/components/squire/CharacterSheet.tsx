@@ -1,4 +1,6 @@
-import { ABILITIES, SKILLS, uid, type Character, type Dnd5eSheet, type SpellLevel } from "@/lib/character";
+import { ABILITIES, SKILLS, uid, type AbilityKey, type Character, type Dnd5eSheet, type SpellLevel } from "@/lib/character";
+import { DerivedControls } from "./StatisticsContext";
+import { ActionStatistics, StatisticsConfiguration, Choice, abilityOptions } from "./StatisticsConfiguration";
 import { Section } from "./Section";
 import { CheckField, EditableList, Grid, TextField } from "./fields";
 import { ManagedActions } from "./ManagedActions";
@@ -11,7 +13,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
   const s = character.sheet;
   const set: Upd = (patch) => onChange({ ...character, sheet: { ...s, ...patch } });
   const txt = (k: { [K in keyof Dnd5eSheet]: Dnd5eSheet[K] extends string ? K : never }[keyof Dnd5eSheet], label: string, extra?: { multiline?: boolean; className?: string }) => (
-    <TextField label={label} value={s[k]} onChange={(v) => set({ [k]: v } as Partial<Dnd5eSheet>)} {...extra} />
+    <TextField label={label} value={s[k]} statKey={`sheet:${k}`} commitOnBlur={Boolean(character.statistics?.values[`sheet:${k}`])} onChange={(v) => set({ [k]: v } as Partial<Dnd5eSheet>)} {...extra} />
   );
 
   return (
@@ -19,7 +21,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       <Section title="Character">
         <Grid>
           <TextField label="Name" value={character.name} onChange={(name) => onChange({ ...character, name })} />
-          <TextField label="Total level" value={character.level} onChange={(level) => onChange({ ...character, level })} />
+          <TextField label="Total level" statKey="level" commitOnBlur value={character.level} onChange={(level) => onChange({ ...character, level })} />
           {txt("race", "Race")}
           {txt("background", "Background")}
           {txt("alignment", "Alignment")}
@@ -29,7 +31,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
         <EditableList
           items={character.classes} onChange={(classes) => onChange({ ...character, classes })}
           make={() => ({ id: uid(), name: "", level: "1" })} addLabel="Add class" itemLabel={(c) => c.name || "class"}
-          render={(c, u) => <Grid><TextField label="Class" value={c.name} onChange={(name) => u({ name })} /><TextField label="Class level" value={c.level} onChange={(level) => u({ level })} /></Grid>}
+          render={(c, u) => <Grid><TextField label="Class" value={c.name} onChange={(name) => u({ name })} /><TextField label="Class level" commitOnBlur value={c.level} onChange={(level) => u({ level })} />{character.statistics && <TextField label="Class hit die" commitOnBlur value={c.hitDie ?? ""} onChange={(hitDie) => u({ hitDie })} />}</Grid>}
         />
       </Section>
 
@@ -52,6 +54,8 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
           <DeathRow label="Successes" value={s.deathSuccesses} onChange={(deathSuccesses) => set({ deathSuccesses })} />
           <DeathRow label="Failures" value={s.deathFailures} onChange={(deathFailures) => set({ deathFailures })} />
         </fieldset>
+        <StatisticsConfiguration character={character} onChange={onChange} kind="status" />
+        <StatisticsConfiguration character={character} onChange={onChange} kind="modifiers" />
       </Section>
 
       <Section title="Attributes">
@@ -60,8 +64,8 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             <li key={a.key} className="border border-foreground p-3">
               <h3 className="mb-2 text-center font-display text-xl font-semibold">{a.label}</h3>
               <div className="grid grid-cols-2 gap-2">
-                <TextField label="Score" value={s.abilities[a.key].score} onChange={(score) => set({ abilities: { ...s.abilities, [a.key]: { ...s.abilities[a.key], score } } })} />
-                <TextField label="Modifier" value={s.abilities[a.key].mod} onChange={(mod) => set({ abilities: { ...s.abilities, [a.key]: { ...s.abilities[a.key], mod } } })} />
+                <TextField label="Score" commitOnBlur value={s.abilities[a.key].score} onChange={(score) => set({ abilities: { ...s.abilities, [a.key]: { ...s.abilities[a.key], score } } })} />
+                <TextField label="Modifier" statKey={`ability:${a.key}`} commitOnBlur value={s.abilities[a.key].mod} onChange={(mod) => set({ abilities: { ...s.abilities, [a.key]: { ...s.abilities[a.key], mod } } })} />
               </div>
             </li>
           ))}
@@ -69,17 +73,18 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       </Section>
 
       <Section title="Saving Throws">
-        <ProfList rows={ABILITIES.map((a) => ({ key: a.key, label: a.label, sub: "", ...s.saves[a.key] }))}
+        <ProfList kind="save" rows={ABILITIES.map((a) => ({ key: a.key, label: a.label, sub: "", ...s.saves[a.key] }))}
           onChange={(key, patch) => set({ saves: { ...s.saves, [key]: { ...s.saves[key as keyof Dnd5eSheet["saves"]], ...patch } } })} />
       </Section>
 
       <Section title="Skills">
-        <ProfList rows={SKILLS.map((k) => ({ key: k.key, label: k.label, sub: ABILITIES.find((a) => a.key === k.ability)?.short ?? "", ...(s.skills[k.key] ?? { value: "+0", proficient: false }) }))}
+        <ProfList kind="skill" character={character} onCharacterChange={onChange} rows={SKILLS.map((k) => ({ key: k.key, label: k.label, sub: ABILITIES.find((a) => a.key === (character.statistics?.skills?.[k.key]?.ability ?? k.ability))?.short ?? "", ...(s.skills[k.key] ?? { value: "+0", proficient: false }) }))}
           onChange={(key, patch) => set({ skills: { ...s.skills, [key]: { value: "+0", proficient: false, ...s.skills[key], ...patch } } })} />
       </Section>
 
       <Section title="Combat">
         <ManagedActions actions={s.attacks.map(fromAttack)}
+          renderStatistics={(a) => <ActionStatistics character={character} onChange={onChange} id={a.id} name={a.name} />}
           onSave={(action) => set({ attacks: upsertAction(s.attacks, toAttack(action)) })}
           onDelete={(id) => set({ attacks: s.attacks.filter((a) => a.id !== id) })} />
       </Section>
@@ -119,13 +124,13 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
           make={() => ({ id: uid(), className: "", ability: "", saveDC: "", attackBonus: "" })}
           render={(l, u) => (<Grid>
             <TextField label="Class" value={l.className} onChange={(className) => u({ className })} />
-            <TextField label="Spellcasting ability" value={l.ability} onChange={(ability) => u({ ability })} />
-            <TextField label="Spell save DC" value={l.saveDC} onChange={(saveDC) => u({ saveDC })} />
-            <TextField label="Spell attack bonus" value={l.attackBonus} onChange={(attackBonus) => u({ attackBonus })} />
+            <TextField label="Spellcasting ability" commitOnBlur value={l.ability} onChange={(ability) => u({ ability, abilityKey: ABILITIES.find(a => a.label.toLowerCase() === ability.toLowerCase() || a.key === ability.toLowerCase())?.key })} />
+            <TextField label="Spell save DC" statKey={`list:${l.id}:saveDC`} commitOnBlur value={l.saveDC} onChange={(saveDC) => u({ saveDC })} />
+            <TextField label="Spell attack bonus" statKey={`list:${l.id}:attackBonus`} commitOnBlur value={l.attackBonus} onChange={(attackBonus) => u({ attackBonus })} />
           </Grid>)} />
         <div className="mt-6 flex flex-col gap-2">
           {s.spellLevels.map((lvl, i) => (
-            <SpellLevelGroup key={i} index={i} level={lvl} onChange={(next) => set({ spellLevels: s.spellLevels.map((x, j) => (j === i ? next : x)) })}
+            <SpellLevelGroup key={i} character={character} onCharacterChange={onChange} index={i} level={lvl} onChange={(next) => set({ spellLevels: s.spellLevels.map((x, j) => (j === i ? next : x)) })}
               onSave={(action) => set({ spellLevels: saveSpell(s.spellLevels, i, action) })} />
           ))}
         </div>
@@ -160,25 +165,37 @@ function DeathRow({ label, value, onChange }: { label: string; value: number; on
   );
 }
 
-function ProfList({ rows, onChange }: { rows: { key: string; label: string; sub: string; value: string; proficient: boolean }[]; onChange: (key: string, patch: { value: string } | { proficient: boolean }) => void }) {
+function ProfList({ rows, onChange, kind, character, onCharacterChange }: { rows: { key: string; label: string; sub: string; value: string; proficient: boolean }[]; onChange: (key: string, patch: { value: string } | { proficient: boolean }) => void; kind: "skill" | "save"; character?: Character; onCharacterChange?: (c: Character) => void }) {
   return (
     <ul className="flex flex-col divide-y divide-border">
       {rows.map((r) => (
-        <li key={r.key} className="grid grid-cols-[auto_5rem_minmax(0,1fr)] items-center gap-3 py-1">
+        <li key={r.key} className="py-2">
+          <div className="grid grid-cols-[auto_5rem_minmax(0,1fr)] items-center gap-3">
           <CheckField label={`${r.label} proficient`} visibleLabel={false} checked={r.proficient} onChange={(proficient) => onChange(r.key, { proficient })} />
-          <input aria-label={`${r.label} modifier`} value={r.value} onChange={(e) => onChange(r.key, { value: e.target.value })}
-            className="squire-input text-center text-xl font-semibold" />
+          <TextField label={`${r.label} modifier`} className="[&>label]:sr-only" commitOnBlur value={r.value} onChange={(value) => onChange(r.key, { value })} />
           <span className="min-w-0 text-lg">
             {r.label} {r.sub && <span className="text-muted-foreground">({r.sub})</span>}
             {r.proficient && <span className="ml-2 text-sm font-semibold uppercase">● Proficient</span>}
           </span>
+          </div>
+          <DerivedControls statKey={`${kind}:${r.key}`} label={`${r.label} modifier`} />
+          {kind === "skill" && character?.statistics && onCharacterChange && <Grid>
+            <Choice label={`${r.label} ability`} value={character.statistics.skills?.[r.key]?.ability ?? SKILLS.find(k => k.key === r.key)?.ability ?? "str"} options={abilityOptions} onChange={ability => {
+              const stats = character.statistics; if (!stats) return;
+              onCharacterChange({ ...character, statistics: { ...stats, skills: { ...stats.skills, [r.key]: { expertise: stats.skills?.[r.key]?.expertise ?? false, ability: ability as AbilityKey } } } });
+            }} />
+            <Choice label={`${r.label} proficiency`} value={character.statistics.skills?.[r.key]?.expertise ? "expertise" : r.proficient ? "proficient" : "none"} options={[{ value: "none", label: "Not proficient" }, { value: "proficient", label: "Proficient" }, { value: "expertise", label: "Expertise" }]} onChange={value => {
+              const stats = character.statistics; if (!stats) return;
+              onCharacterChange({ ...character, sheet: { ...character.sheet, skills: { ...character.sheet.skills, [r.key]: { ...character.sheet.skills[r.key], value: r.value, proficient: value !== "none" } } }, statistics: { ...stats, skills: { ...stats.skills, [r.key]: { ability: stats.skills?.[r.key]?.ability ?? SKILLS.find(k => k.key === r.key)?.ability ?? "str", expertise: value === "expertise" } } } });
+            }} />
+          </Grid>}
         </li>
       ))}
     </ul>
   );
 }
 
-function SpellLevelGroup({ index, level, onChange, onSave }: { index: number; level: SpellLevel; onChange: (l: SpellLevel) => void; onSave: (a: Action) => void }) {
+function SpellLevelGroup({ index, level, onChange, onSave, character, onCharacterChange }: { index: number; level: SpellLevel; onChange: (l: SpellLevel) => void; onSave: (a: Action) => void; character: Character; onCharacterChange: (c: Character) => void }) {
   const title = index === 0 ? "Cantrips" : `Level ${index}`;
   return (
     <Section title={title} level={3}>
@@ -189,6 +206,7 @@ function SpellLevelGroup({ index, level, onChange, onSave }: { index: number; le
         </div>
       )}
       <ManagedActions spell level={String(index)} actions={level.spells.map((spell) => fromSpell(spell, index))}
+        renderStatistics={(a) => <ActionStatistics spell character={character} onChange={onCharacterChange} id={a.id} name={a.name} />}
         onSave={onSave} onDelete={(id) => onChange({ ...level, spells: level.spells.filter((spell) => spell.id !== id) })} />
     </Section>
   );

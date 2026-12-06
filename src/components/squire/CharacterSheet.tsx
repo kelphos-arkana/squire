@@ -1,4 +1,4 @@
-import { ABILITIES, SKILLS, uid, type AbilityKey, type Character, type Dnd5eSheet, type SpellLevel } from "@/lib/character";
+import { ABILITIES, SKILLS, uid, type AbilityKey, type Character, type ClassEntry, type Dnd5eSheet, type SpellLevel, type SpellList } from "@/lib/character";
 import { DerivedControls } from "./StatisticsContext";
 import { ActionStatistics, StatisticsConfiguration, Choice, abilityOptions } from "./StatisticsConfiguration";
 import { Section } from "./Section";
@@ -28,7 +28,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
           {txt("xp", "Experience points")}
         </Grid>
         <h3 className="mt-6 mb-2 font-display text-xl font-semibold">Classes</h3>
-        <EditableList
+        <EditableList<ClassEntry>
           items={character.classes} onChange={(classes) => onChange({ ...character, classes })}
           make={() => ({ id: uid(), name: "", level: "1" })} addLabel="Add class" itemLabel={(c) => c.name || "class"}
           render={(c, u) => <Grid><TextField label="Class" value={c.name} onChange={(name) => u({ name })} /><TextField label="Class level" commitOnBlur value={c.level} onChange={(level) => u({ level })} />{character.statistics && <TextField label="Class hit die" commitOnBlur value={c.hitDie ?? ""} onChange={(hitDie) => u({ hitDie })} />}</Grid>}
@@ -120,7 +120,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
 
       <Section title="Magic">
         <h3 className="mb-2 font-display text-xl font-semibold">Spellcasting classes</h3>
-        <EditableList items={s.spellLists} onChange={(spellLists) => set({ spellLists })} addLabel="Add spell list" itemLabel={(l) => l.className || "spell list"}
+        <EditableList<SpellList> items={s.spellLists} onChange={(spellLists) => set({ spellLists })} addLabel="Add spell list" itemLabel={(l) => l.className || "spell list"}
           make={() => ({ id: uid(), className: "", ability: "", saveDC: "", attackBonus: "" })}
           render={(l, u) => (<Grid>
             <TextField label="Class" value={l.className} onChange={(className) => u({ className })} />
@@ -171,7 +171,13 @@ function ProfList({ rows, onChange, kind, character, onCharacterChange }: { rows
       {rows.map((r) => (
         <li key={r.key} className="py-2">
           <div className="grid grid-cols-[auto_5rem_minmax(0,1fr)] items-center gap-3">
-          <CheckField label={`${r.label} proficient`} visibleLabel={false} checked={r.proficient} onChange={(proficient) => onChange(r.key, { proficient })} />
+          <CheckField label={`${r.label} proficient`} visibleLabel={false} checked={r.proficient} onChange={(proficient) => {
+            const stats = character?.statistics;
+            const config = stats?.skills?.[r.key];
+            if (kind === "skill" && character && stats && onCharacterChange && config?.expertise && !proficient) {
+              onCharacterChange({ ...character, sheet: { ...character.sheet, skills: { ...character.sheet.skills, [r.key]: { value: r.value, proficient } } }, statistics: { ...stats, skills: { ...stats.skills, [r.key]: { ability: config.ability, expertise: false } } } });
+            } else onChange(r.key, { proficient });
+          }} />
           <TextField label={`${r.label} modifier`} className="[&>label]:sr-only" commitOnBlur value={r.value} onChange={(value) => onChange(r.key, { value })} />
           <span className="min-w-0 text-lg">
             {r.label} {r.sub && <span className="text-muted-foreground">({r.sub})</span>}

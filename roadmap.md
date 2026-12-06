@@ -1,3 +1,4 @@
-- [ ] Connected calculation engine, safe legacy initialization, override protection
-- [ ] Sheet calculation controls, source-change confirmation, modifiers and explicit HP/armor/attack configuration
-- [ ] Calculation tests, existing regressions, browser verification and commit
+- [x] Connected calculation engine, safe legacy initialization, override protection
+- [x] Sheet calculation controls, source-change confirmation, modifiers and explicit HP/armor/attack configuration
+- [x] Calculation tests, existing regressions, desktop/phone browser verification
+- [x] Commit verified statistics integration

@@ -15,6 +15,7 @@ export interface Statistics {
   hp?: { method: "average" | "rolled"; firstClassId: string; rolls: Record<string, string[]> };
   armor?: { rule: "unarmored" | "light" | "medium" | "heavy" | "custom"; base: string; shield: string; itemId: string };
   modifiers?: { id: string; target: string; label: string; value: string; enabled: boolean }[];
+  pending?: { affected: AffectedOverride[]; sources: string[] };
 }
 export interface Calculation { key: string; label: string; value: string | null; sources: string[]; signature: string }
 export const numberValue = (s: string | undefined): number | null => {
@@ -57,16 +58,18 @@ export function calculations(character: Character): Calculation[] {
   const result: Calculation[] = [];
   const stats = c.statistics;
   const fingerprints = new Map<string, string>();
+  const effective = new Map<string, string | null>();
   const add = (key: string, label: string, base: number | null, sources: string[], inputs: unknown[], isSigned = true) => {
     const mods = (stats?.modifiers ?? []).filter(m => m.enabled && m.target === key);
     const nums = mods.map(m => numberValue(m.value));
     const value = base === null || nums.includes(null) ? null : (isSigned ? signed : String)(base + nums.reduce<number>((n, x) => n + (x ?? 0), 0));
-    const signature = JSON.stringify([inputs, mods, sources.map(s => fingerprints.get(s) ?? readValue(c, s))]);
+    const signature = JSON.stringify([inputs, mods, sources.map(s => [fingerprints.get(s), effective.has(s) ? effective.get(s) : readValue(c, s)])]);
     const entry = { key, label, value, sources, signature };
     result.push(entry); fingerprints.set(key, signature);
+    effective.set(key, stats?.values[key]?.mode === "manual" ? readValue(c, key) : value);
     if (value !== null && stats?.values[key]?.mode !== "manual") c = writeValue(c, key, value);
   };
-  const get = (key: string) => numberValue(readValue(c, key));
+  const get = (key: string) => effective.has(key) ? numberValue(effective.get(key) ?? undefined) : numberValue(readValue(c, key));
   const sum = (...nums: (number | null)[]) => nums.includes(null) ? null : nums.reduce<number>((n, x) => n + (x ?? 0), 0);
   ABILITIES.forEach(a => {
     const score = numberValue(c.sheet.abilities[a.key].score);
@@ -78,12 +81,12 @@ export function calculations(character: Character): Calculation[] {
   const level = get("level");
   add("sheet:proficiency", "Proficiency bonus", level !== null && Number.isInteger(level) && level >= 1 && level <= 20 ? proficiencyBonus(level) : null, ["level"], [c.level]);
   const pb = get("sheet:proficiency");
-  ABILITIES.forEach(a => add(`save:${a.key}`, `${a.label} saving throw`, sum(get(`ability:${a.key}`), c.sheet.saves[a.key].proficient ? pb : 0), [`ability:${a.key}`, "sheet:proficiency"], [c.sheet.saves[a.key].proficient]));
+  ABILITIES.forEach(a => add(`save:${a.key}`, `${a.label} saving throw`, sum(get(`ability:${a.key}`), c.sheet.saves[a.key].proficient ? pb : 0), [`ability:${a.key}`, ...(c.sheet.saves[a.key].proficient ? ["sheet:proficiency"] : [])], [c.sheet.saves[a.key].proficient]));
   SKILLS.forEach(skill => {
     const config = stats?.skills?.[skill.key];
     const ability = config?.ability ?? skill.ability;
     const mult = config?.expertise ? 2 : c.sheet.skills[skill.key]?.proficient ? 1 : 0;
-    add(`skill:${skill.key}`, skill.label, sum(get(`ability:${ability}`), mult ? pb === null ? null : pb * mult : 0), [`ability:${ability}`, "sheet:proficiency"], [ability, mult]);
+    add(`skill:${skill.key}`, skill.label, sum(get(`ability:${ability}`), mult ? pb === null ? null : pb * mult : 0), [`ability:${ability}`, ...(mult ? ["sheet:proficiency"] : [])], [ability, mult]);
   });
   add("sheet:initiative", "Initiative", get("ability:dex"), ["ability:dex"], []);
   add("sheet:passivePerception", "Passive perception", sum(10, get("skill:perception")), ["skill:perception"], [], false);
@@ -113,7 +116,7 @@ export function calculations(character: Character): Calculation[] {
   const armor = stats?.armor ?? { rule: "unarmored", base: "10", shield: "0", itemId: "" };
   const dex = get("ability:dex");
   const armorDex = armor.rule === "heavy" || armor.rule === "custom" ? 0 : dex === null ? null : armor.rule === "medium" ? Math.min(2, dex) : dex;
-  add("sheet:ac", "Armor class", sum(numberValue(armor.base), armorDex, numberValue(armor.shield)), ["ability:dex"], [armor, c.sheet.items.find(i => i.id === armor.itemId)], false);
+  add("sheet:ac", "Armor class", sum(numberValue(armor.base), armorDex, numberValue(armor.shield)), armor.rule === "heavy" || armor.rule === "custom" ? [] : ["ability:dex"], [armor, c.sheet.items.find(i => i.id === armor.itemId)], false);
   c.sheet.spellLists.forEach(list => {
     const ability = list.abilityKey ?? ABILITIES.find(a => a.label.toLowerCase() === list.ability.toLowerCase() || a.key === list.ability.toLowerCase())?.key;
     const mod = ability ? get(`ability:${ability}`) : null;
@@ -126,9 +129,9 @@ export function calculations(character: Character): Calculation[] {
     if (!link) return;
     const list = link.spellListId ? c.sheet.spellLists.find(l => l.id === link.spellListId) : undefined;
     const bonus = list ? get(`list:${list.id}:attackBonus`) : sum(get(`ability:${link.ability}`), link.proficient ? pb : 0);
-    const sources = list ? [`list:${list.id}:attackBonus`] : [`ability:${link.ability}`, "sheet:proficiency"];
+    const sources = list ? [`list:${list.id}:attackBonus`] : [`ability:${link.ability}`, ...(link.proficient ? ["sheet:proficiency"] : [])];
     add(`${spell ? "spell" : "attack"}:${id}${spell ? ":bonus" : ""}`, `${name || "Action"} attack bonus`, bonus, sources, [link]);
-    if (spell) add(`spell:${id}:saveDC`, `${name || "Spell"} save DC`, list ? get(`list:${list.id}:saveDC`) : sum(8, pb, get(`ability:${link.ability}`)), list ? [`list:${list.id}:saveDC`] : sources, [link], false);
+    if (spell) add(`spell:${id}:saveDC`, `${name || "Spell"} save DC`, list ? get(`list:${list.id}:saveDC`) : sum(8, pb, get(`ability:${link.ability}`)), list ? [`list:${list.id}:saveDC`] : [`ability:${link.ability}`, "sheet:proficiency"], [link], false);
   };
   c.sheet.attacks.forEach(a => linkAction(a.id, a.name, false));
   c.sheet.spellLevels.forEach(l => l.spells.forEach(s => linkAction(s.id, s.name, true)));
@@ -148,6 +151,9 @@ export function synchronize(c: Character): Character {
   let next = c;
   const values = { ...c.statistics.values };
   calculations(c).forEach(d => {
+    if (!values[d.key] && /^(attack|spell|list):/.test(d.key) && readValue(c, d.key).trim()) values[d.key] = { mode: "manual", calculated: d.value, sources: d.sources, signature: d.signature };
+  });
+  calculations({ ...c, statistics: { ...c.statistics, values } }).forEach(d => {
     const previous = values[d.key];
     const linkedEntry = /^(attack|spell|list):/.test(d.key);
     const state: DerivedState = { ...previous, mode: previous?.mode ?? (linkedEntry && readValue(c, d.key).trim() ? "manual" : "auto"), calculated: d.value, sources: d.sources, signature: d.signature };
@@ -181,6 +187,10 @@ export function prepareStatisticsChange(previous: Character, proposed: Character
   const derived = calculations(candidate);
   const affected = derived.filter(d => values[d.key]?.mode === "manual" && !edited.has(d.key) && before.statistics?.values[d.key] && d.signature !== before.statistics.values[d.key]?.signature)
     .map(d => ({ key: d.key, label: d.label, current: readValue(candidate, d.key), calculated: d.value }));
+  const previewValues = { ...values };
+  affected.forEach(a => { const state = previewValues[a.key]; if (state) previewValues[a.key] = { ...state, mode: "auto" }; });
+  const preview = calculations({ ...candidate, statistics: { ...candidate.statistics, values: previewValues } });
+  affected.forEach(a => { a.calculated = preview.find(d => d.key === a.key)?.value ?? null; });
   const sources: string[] = [];
   ABILITIES.forEach(a => { if (before.sheet.abilities[a.key].score !== proposed.sheet.abilities[a.key].score) sources.push(`${a.label} score`); });
   if (JSON.stringify(before.classes) !== JSON.stringify(proposed.classes)) sources.push("Class information");
@@ -196,5 +206,6 @@ export function resolveOverrides(c: Character, affected: AffectedOverride[], upd
     const state = values[a.key];
     if (state) values[a.key] = { ...state, mode: update && a.calculated !== null ? "auto" : "manual", overrideBehavior: update && a.calculated !== null ? "update" : "keep" };
   });
-  return synchronize({ ...c, statistics: { ...stats, values } });
+  const { pending: _pending, ...rest } = stats;
+  return synchronize({ ...c, statistics: { ...rest, values } });
 }

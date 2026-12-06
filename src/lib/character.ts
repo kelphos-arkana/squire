@@ -1,7 +1,7 @@
 // Squire character data model. Generic envelope (id, system, identity) + per-system sheet data.
 // D&D 5e is the first system; add new systems by extending GameSystemId and SheetData.
 import { useSyncExternalStore } from "react";
-import type { Statistics } from "./statistics";
+import { prepareStatisticsChange, type Statistics } from "./statistics";
 
 export type GameSystemId = "dnd5e" | "other";
 export const GAME_SYSTEMS: { id: GameSystemId; label: string }[] = [
@@ -110,7 +110,16 @@ export const characterStore = {
   subscribe(l: () => void) { listeners.add(l); return () => listeners.delete(l); },
   upsert(c: Character) {
     const list = load(); const i = list.findIndex((x) => x.id === c.id);
-    const next = { ...c, updatedAt: Date.now() };
+    const previous = list[i];
+    let saved = c;
+    // Older editors (including the selector) submit unchanged statistics metadata. Protect their
+    // manual edits too; source-change decisions are presented when the character sheet opens.
+    if (previous?.statistics && JSON.stringify(previous.statistics) === JSON.stringify(c.statistics)) {
+      const prepared = prepareStatisticsChange(previous, c);
+      saved = prepared.next;
+      if (prepared.affected.length && saved.statistics) saved = { ...saved, statistics: { ...saved.statistics, pending: { affected: prepared.affected, sources: prepared.sources } } };
+    }
+    const next = { ...saved, updatedAt: Date.now() };
     save(i === -1 ? [...list, next] : list.map((x) => (x.id === c.id ? next : x)));
   },
   remove(id: string) { save(load().filter((x) => x.id !== id)); },

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { Character } from "@/lib/character";
@@ -9,6 +9,9 @@ import { CharacterSheet } from "./CharacterSheet";
 export function ConnectedSheet({ character, onChange }: { character: Character; onChange: (c: Character) => void }) {
   const current = useMemo(() => initializeStatistics(character), [character]);
   const [pending, setPending] = useState<ReturnType<typeof prepareStatisticsChange> | null>(null);
+  useEffect(() => {
+    if (current.statistics?.pending) setPending({ next: current, ...current.statistics.pending });
+  }, [current]);
   const change = (next: Character) => {
     const prepared = prepareStatisticsChange(current, next);
     if (prepared.affected.length) setPending(prepared);

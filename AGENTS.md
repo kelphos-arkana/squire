@@ -33,6 +33,7 @@ use the editor.
 - Character data lives in browser localStorage via `src/lib/character.ts` store — spec asked for simple persistence without external services.
 - Character = generic envelope (`system`, identity, classes[]) + per-system `sheet`; add RPG systems by extending `GameSystemId` — don't hardwire D&D 5e elsewhere.
 - Sheet values stay free-text; D&D derived statistics are synchronized through `src/lib/statistics.ts`, with stable-ID metadata, protected manual overrides and explicit configuration for effects. Legacy nonempty values initialize as manual to preserve player data.
+- The character store protects edits from older editors too; unresolved source-change decisions persist until the sheet presents them, so selector edits cannot silently reset overrides.
 - Collapsible sections use `components/squire/Section.tsx` (whole heading row is one button with arrows both sides) — single focus stop, big target.
 
 - Combat and spell editors hold local drafts until explicit save, then upsert by ID through the existing character store; this prevents duplicate edits and keeps characters isolated.

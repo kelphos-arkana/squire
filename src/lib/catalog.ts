@@ -1,8 +1,8 @@
 // Content catalogs: official SRD 5.1 entries + player homebrew. Catalog entries never live inside a
 // character; applying one copies data into the character (with an `origin` link) so edits stay isolated.
 import { useSyncExternalStore } from "react";
-import { ABILITIES, SKILLS, uid, type AbilityKey, type Character, type Dnd5eSheet, type Origin } from "./character";
-import { SRD } from "./srd";
+import { ABILITIES, SKILLS, uid, type AbilityKey, type Character, type ClassEntry, type Dnd5eSheet, type Origin } from "./character";
+import { SRD, SUBCLASS_LEVELS } from "./srd";
 
 export const CATEGORIES = [
   ["race", "Races"], ["subrace", "Subraces"], ["class", "Classes"], ["subclass", "Subclasses"], ["background", "Backgrounds"], ["alignment", "Alignments"],
@@ -189,8 +189,10 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
       : { id: uid(), name: setup.className.trim(), level: String(level) };
     c = { ...c, classes: [...c.classes, classEntry] };
   }
-  if (level >= 1 && setup.subclass.trim() && setup.className.trim()) {
-    const sub = entryFor("subclass", setup.subclass);
+  if (setup.subclass.trim() && setup.className.trim()) {
+    // Custom classes may define their own progression; SRD classes gate on their catalog level.
+    const requiredLevel = setup.className.startsWith("custom:") ? 1 : SUBCLASS_LEVELS[setup.className.trim()] ?? 1;
+    const sub = level >= requiredLevel ? entryFor("subclass", setup.subclass) : undefined;
     if (sub) {
       const desc = [sub.description, sub.values, sub.effects].filter(Boolean).join("\n");
       const kind = `Subclass of ${clsNameOf(c)}`;
@@ -199,7 +201,8 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
   }
   const bg = entryFor("background", setup.background);
   if (bg) c = applyChanges(c, [setChange(c, "background", bg.name)]);
-  if (c.classes.length === 1) c = { ...c, level: c.classes[0].level };
+  const firstClass = c.classes[0];
+  if (c.classes.length === 1 && firstClass) c = { ...c, level: firstClass.level };
   return c;
 }
 const clsNameOf = (c: Character) => c.classes[c.classes.length - 1]?.name ?? "";

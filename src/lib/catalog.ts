@@ -149,7 +149,62 @@ export function changesFor(entry: CatalogEntry, c: Character): Change[] {
 }
 export const applyChanges = (c: Character, changes: Change[]) => changes.reduce((x, ch) => ch.apply(x), c);
 
-// ---- Per-character assignment state (derived from the character; the catalog itself never changes) ----
+// ---- Initial character setup (creation screen) --------------------------------------------------
+export interface InitialSetup {
+  name: string; race: string; subrace: string; className: string; classLevel: string; subclass: string; background: string;
+}
+/**
+ * Writes the initial-setup choices straight into the character's existing sheet fields. Returns the
+ * character unchanged if validation fails. Custom values are character-specific: they are never
+ * added to the homebrew catalog here.
+ */
+export function applyInitialSetup(base: Character, setup: InitialSetup): Character {
+  const name = setup.name.trim();
+  if (!name) return base;
+  const level = Math.min(20, Math.max(1, Number.parseInt(setup.classLevel, 10) || 1));
+  const custom = (category: CategoryId, value: string): CatalogEntry =>
+    ({ id: `initial:${category}:${value.toLowerCase()}`, source: "homebrew", category, name: value });
+  const entryFor = (category: CategoryId, value: string): CatalogEntry | undefined => {
+    if (value.startsWith("custom:")) {
+      const n = value.slice("custom:".length).trim();
+      return n ? custom(category, n) : undefined;
+    }
+    const v = value.trim();
+    if (!v) return undefined;
+    return allEntries(homebrewStore.list()).find((e) => e.category === category && e.name === v) ?? custom(category, v);
+  };
+
+  let c: Character = { ...base, name };
+  const race = entryFor("race", setup.race);
+  if (race) c = applyChanges(c, [setChange(c, "race", race.name)]);
+  const subrace = entryFor("subrace", setup.subrace);
+  if (subrace) {
+    const origin: Origin = { source: subrace.source, entryId: subrace.id };
+    c = sheet(c, { traits: [...c.sheet.traits, { id: uid(), name: subrace.name, kind: `Subrace${race ? ` of ${race.name}` : ""}`, description: [subrace.description].filter(Boolean).join("\n"), origin }] });
+  }
+  if (setup.className.trim()) {
+    const cls = entryFor("class", setup.className);
+    const classEntry: ClassEntry = cls
+      ? { id: uid(), name: cls.name, level: String(level), ...(cls.hitDie ? { hitDie: cls.hitDie } : {}), origin: { source: cls.source, entryId: cls.id } }
+      : { id: uid(), name: setup.className.trim(), level: String(level) };
+    c = { ...c, classes: [...c.classes, classEntry] };
+  }
+  if (level >= 1 && setup.subclass.trim() && setup.className.trim()) {
+    const sub = entryFor("subclass", setup.subclass);
+    if (sub) {
+      const desc = [sub.description, sub.values, sub.effects].filter(Boolean).join("\n");
+      const kind = `Subclass of ${clsNameOf(c)}`;
+      c = sheet(c, { traits: [...c.sheet.traits, { id: uid(), name: sub.name, kind, description: desc, origin: { source: sub.source, entryId: sub.id } }] });
+    }
+  }
+  const bg = entryFor("background", setup.background);
+  if (bg) c = applyChanges(c, [setChange(c, "background", bg.name)]);
+  if (c.classes.length === 1) c = { ...c, level: c.classes[0].level };
+  return c;
+}
+const clsNameOf = (c: Character) => c.classes[c.classes.length - 1]?.name ?? "";
+
+// ---- Per-character assignment state (derived from the character; the catalog never changes) ----
 export const PRIMARY: CategoryId[] = ["race", "subrace", "class", "subclass", "background"];
 /** Current value(s) of each primary choice for this character; empty array = not chosen yet. */
 export function assignments(c: Character, entries: CatalogEntry[]): Record<string, string[]> {

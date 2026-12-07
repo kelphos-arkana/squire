@@ -5,7 +5,7 @@ import { TextField } from "./fields";
 
 export interface CharacterFormValues { name: string; image: string }
 
-async function resizeImage(file: File): Promise<string> {
+export async function resizeImage(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
   const img = new Image();
   await new Promise((r, j) => { img.onload = r; img.onerror = j; img.src = url; });

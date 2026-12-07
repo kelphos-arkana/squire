@@ -5,6 +5,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { CharacterForm, type CharacterFormValues } from "@/components/squire/CharacterForm";
+import { InitialSetupForm } from "@/components/squire/InitialSetupForm";
 import { characterStore, classLabel, newCharacter, systemLabel, useCharacters, type Character } from "@/lib/character";
 
 export const Route = createFileRoute("/")({
@@ -15,6 +16,7 @@ export const Route = createFileRoute("/")({
 function Index() {
   const characters = useCharacters();
   const [formFor, setFormFor] = useState<Character | "new" | null>(null);
+  const [setupFor, setSetupFor] = useState(false);
   const [toDelete, setToDelete] = useState<Character | null>(null);
 
   const submit = (v: CharacterFormValues) => {
@@ -31,7 +33,7 @@ function Index() {
       {characters === null ? null : characters.length === 0 ? (
         <div className="mx-auto mt-10 max-w-md border-2 border-foreground p-6 text-center">
           <p className="text-lg">You don't have any characters yet.</p>
-          <button className="squire-btn squire-btn-primary mt-4" onClick={() => setFormFor("new")}>
+          <button className="squire-btn squire-btn-primary mt-4" onClick={() => setSetupFor(true)}>
             <Plus aria-hidden className="size-5" /> Create your first character
           </button>
         </div>
@@ -57,7 +59,7 @@ function Index() {
             </li>
           ))}
           <li>
-            <button onClick={() => setFormFor("new")} className="squire-card flex aspect-[3/4] w-full flex-col items-start justify-between p-4 text-left hover:bg-accent">
+            <button onClick={() => setSetupFor(true)} className="squire-card flex aspect-[3/4] w-full flex-col items-start justify-between p-4 text-left hover:bg-accent">
               <span className="font-display text-2xl font-semibold leading-tight">New character</span>
               <Plus aria-hidden className="size-20 self-center" strokeWidth={1.5} />
               <span />
@@ -68,6 +70,9 @@ function Index() {
 
       {formFor && (
         <CharacterForm key={formFor === "new" ? "new" : formFor.id} open onOpenChange={(o) => !o && setFormFor(null)} initial={formFor === "new" ? undefined : formFor} onSubmit={submit} />
+      )}
+      {setupFor && (
+        <InitialSetupForm open onOpenChange={(o) => !o && setSetupFor(false)} onSubmit={(c) => { characterStore.upsert(c); setSetupFor(false); }} />
       )}
       <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
         <AlertDialogContent className="rounded-none border-2 border-foreground">

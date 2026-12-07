@@ -8,14 +8,14 @@ const apply = (c: ReturnType<typeof newCharacter>, cat: string, name: string) =>
 
 describe("assignments", () => {
   it("marks race, class and background as assigned for that character only", () => {
-    let a = newCharacter({ name: "A", system: "dnd5e", className: "", level: "1", image: "" });
-    const b = newCharacter({ name: "B", system: "dnd5e", className: "", level: "1", image: "" });
+    let a = newCharacter({ name: "A", image: "" });
+    const b = newCharacter({ name: "B", image: "" });
     a = apply(apply(apply(a, "race", "Elf"), "class", "Sorcerer"), "background", "Acolyte");
     expect(assignments(a, all)).toMatchObject({ race: ["Elf"], class: ["Sorcerer"], background: ["Acolyte"] });
     expect(assignments(b, all)).toMatchObject({ race: [], class: [], background: [] });
   });
   it("keeps multiclassing: a second class is added alongside the first", () => {
-    let a = newCharacter({ name: "A", system: "dnd5e", className: "", level: "1", image: "" });
+    let a = newCharacter({ name: "A", image: "" });
     a = apply(apply(a, "class", "Sorcerer"), "class", "Wizard");
     expect(assignments(a, all)["class"]).toEqual(["Sorcerer", "Wizard"]);
   });

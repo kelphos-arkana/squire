@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { GAME_SYSTEMS, type Character, type GameSystemId } from "@/lib/character";
+import type { Character } from "@/lib/character";
 import { TextField } from "./fields";
 
-export interface CharacterFormValues { name: string; system: GameSystemId; className: string; level: string; image: string }
+export interface CharacterFormValues { name: string; image: string }
 
 async function resizeImage(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
@@ -18,10 +18,7 @@ async function resizeImage(file: File): Promise<string> {
 }
 
 export function CharacterForm({ open, onOpenChange, initial, onSubmit }: { open: boolean; onOpenChange: (o: boolean) => void; initial?: Character | undefined; onSubmit: (v: CharacterFormValues) => void }) {
-  const [v, setV] = useState<CharacterFormValues>(() => ({
-    name: initial?.name ?? "", system: initial?.system ?? "dnd5e",
-    className: initial?.classes.map((c) => c.name).join(" / ") ?? "", level: initial?.level ?? "1", image: initial?.image ?? "",
-  }));
+  const [v, setV] = useState<CharacterFormValues>(() => ({ name: initial?.name ?? "", image: initial?.image ?? "" }));
   const [error, setError] = useState("");
   const set = (p: Partial<CharacterFormValues>) => setV((x) => ({ ...x, ...p }));
   const submit = (e: FormEvent) => {
@@ -34,27 +31,19 @@ export function CharacterForm({ open, onOpenChange, initial, onSubmit }: { open:
       <DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
         <DialogHeader>
           <DialogTitle className="font-display text-3xl">{initial ? "Edit character" : "New character"}</DialogTitle>
-          <DialogDescription>You can change all of this later.</DialogDescription>
+          <DialogDescription>{initial ? "Update this character’s name or photograph." : "Add class, level, and other details on the character sheet."}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-          <TextField label="Name" value={v.name} onChange={(name) => { set({ name }); setError(""); }} />
+          <TextField label="Character name" value={v.name} onChange={(name) => { set({ name }); setError(""); }} />
           {error && <p role="alert" className="font-semibold text-destructive">⚠ {error}</p>}
-          <div className="flex flex-col gap-1">
-            <label htmlFor="cf-system" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Game system</label>
-            <select id="cf-system" value={v.system} onChange={(e) => set({ system: e.target.value as GameSystemId })} className="squire-input">
-              {GAME_SYSTEMS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-            </select>
-          </div>
-          <TextField label="Class (use / for multiclass)" value={v.className} onChange={(className) => set({ className })} />
-          <TextField label="Level" value={v.level} inputMode="numeric" onChange={(level) => set({ level })} />
           <div className="flex flex-col gap-2">
-            <label htmlFor="cf-image" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Image (optional)</label>
+            <label htmlFor="cf-image" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Character photograph (optional)</label>
             <input id="cf-image" type="file" accept="image/*" className="squire-input"
               onChange={async (e) => { const f = e.target.files?.[0]; if (f) set({ image: await resizeImage(f) }); }} />
             {v.image && (
               <div className="flex items-center gap-3">
-                <img src={v.image} alt="Selected character image" className="size-20 border border-foreground object-cover" />
-                <button type="button" className="squire-btn" onClick={() => set({ image: "" })}>Remove image</button>
+                <img src={v.image} alt="Selected character photograph" className="size-20 border border-foreground object-cover" />
+                <button type="button" className="squire-btn" onClick={() => set({ image: "" })}>Remove photograph</button>
               </div>
             )}
           </div>

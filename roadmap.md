@@ -2,3 +2,5 @@
 - [x] Sheet calculation controls, source-change confirmation, modifiers and explicit HP/armor/attack configuration
 - [x] Calculation tests, existing regressions, desktop/phone browser verification
 - [x] Commit verified statistics integration
+- [x] Simplify character creation to name and optional photograph only
+- [x] Verify class selection, multiclassing, existing data, character separation, and persistence

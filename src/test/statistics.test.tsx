@@ -7,7 +7,7 @@ import { abilityModifier, calculations, initializeStatistics, prepareStatisticsC
 import { ConnectedSheet } from "@/components/squire/ConnectedSheet";
 
 afterEach(cleanup);
-const fresh = () => initializeStatistics(newCharacter({ name: "Statistics test", className: "Fighter", level: "1", image: "", system: "dnd5e" }));
+const fresh = () => initializeStatistics({ ...newCharacter({ name: "Statistics test", image: "" }), level: "1", classes: [{ id: "fighter", name: "Fighter", level: "1" }] });
 const score = (c: Character, key: typeof ABILITIES[number]["key"], value: string) => ({ ...c, sheet: { ...c.sheet, abilities: { ...c.sheet.abilities, [key]: { ...c.sheet.abilities[key], score: value } } } });
 const change = (c: Character, next: Character) => prepareStatisticsChange(c, next).next;
 const restore = (c: Character, key: string) => synchronize(restoreAutomatic(c, key));
@@ -111,7 +111,8 @@ describe("D&D 2014 connected statistics", () => {
     expect(c.sheet.initiative).toBe("+4"); expect(c.sheet.abilities.dex.mod).toBe("+2"); expect(c.statistics?.modifiers).toHaveLength(3);
   });
   it("retains every nonempty legacy value, free text and unrelated sheet data", () => {
-    const legacy = newCharacter({ name: "Old", className: "Custom", level: "7", system: "dnd5e", image: "" }); delete legacy.statistics;
+    const legacy = newCharacter({ name: "Old", image: "" });
+    legacy.classes = [{ id: "legacy-class", name: "Custom", level: "7" }]; legacy.level = "7"; delete legacy.statistics;
     legacy.sheet.abilities.dex = { score: "14", mod: "+9" }; legacy.sheet.initiative = "+12"; legacy.sheet.hpMax = "many"; legacy.sheet.items = [{ id: "x", name: "Relic", quantity: "one", notes: "Unusual" }];
     const original = structuredClone(legacy); const c = initializeStatistics(legacy);
     expect(c.sheet.abilities.dex).toEqual(original.sheet.abilities.dex); expect(c.sheet.initiative).toBe("+12"); expect(c.sheet.hpMax).toBe("many"); expect(c.sheet.items).toEqual(original.sheet.items); expect(c.level).toBe("7");

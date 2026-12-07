@@ -112,8 +112,8 @@ describe("Combat and spell rules", () => {
     expect(engine).toHaveBeenCalledTimes(1);
   });
   it("persists and deletes attacks and spells without mixing characters", () => {
-    const a = newCharacter({ name: "A", system: "dnd5e", className: "", level: "1", image: "" });
-    const b = newCharacter({ name: "B", system: "dnd5e", className: "", level: "1", image: "" });
+    const a = newCharacter({ name: "A", image: "" });
+    const b = newCharacter({ name: "B", image: "" });
     a.sheet.attacks = [toAttack({ ...blankAction(false), name: "Sword" })];
     const firstLevel = a.sheet.spellLevels[1];
     if (!firstLevel) throw new Error("Missing level 1");

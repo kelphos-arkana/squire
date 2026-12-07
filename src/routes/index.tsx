@@ -5,7 +5,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { CharacterForm, type CharacterFormValues } from "@/components/squire/CharacterForm";
-import { characterStore, classLabel, newCharacter, systemLabel, uid, useCharacters, type Character } from "@/lib/character";
+import { characterStore, classLabel, newCharacter, systemLabel, useCharacters, type Character } from "@/lib/character";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Squire — Who are you today?" }, { name: "description", content: "Choose or create your tabletop RPG character." }, { property: "og:title", content: "Squire — Who are you today?" }, { property: "og:description", content: "Choose your character and open an accessible, editable tabletop RPG sheet." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -19,11 +19,7 @@ function Index() {
 
   const submit = (v: CharacterFormValues) => {
     if (formFor === "new") characterStore.upsert(newCharacter(v));
-    else if (formFor) {
-      const names = v.className.split("/").map((s) => s.trim());
-      const classes = names.map((name, i) => ({ id: formFor.classes[i]?.id ?? uid(), name, level: formFor.classes[i]?.level ?? v.level }));
-      characterStore.upsert({ ...formFor, name: v.name, system: v.system, level: v.level, image: v.image, classes });
-    }
+    else if (formFor) characterStore.upsert({ ...formFor, name: v.name, image: v.image });
     setFormFor(null);
   };
 

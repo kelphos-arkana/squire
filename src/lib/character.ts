@@ -80,11 +80,12 @@ export function emptySheet(): Dnd5eSheet {
   };
 }
 
-export function newCharacter(input: { name: string; system: GameSystemId; className: string; level: string; image: string }): Character {
+export function newCharacter(input: { name: string; image: string; system?: GameSystemId }): Character {
+  const system = input.system ?? "dnd5e";
   return {
-    id: uid(), system: input.system, name: input.name, image: input.image, level: input.level,
-    classes: [{ id: uid(), name: input.className, level: input.level }], sheet: emptySheet(), updatedAt: Date.now(),
-    ...(input.system === "dnd5e" ? { statistics: { version: 1 as const, values: {} } } : {}),
+    id: uid(), system, name: input.name, image: input.image, level: "",
+    classes: [], sheet: emptySheet(), updatedAt: Date.now(),
+    ...(system === "dnd5e" ? { statistics: { version: 1 as const, values: {} } } : {}),
   };
 }
 

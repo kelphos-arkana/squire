@@ -1,7 +1,7 @@
 // Content catalogs: official SRD 5.1 entries + player homebrew. Catalog entries never live inside a
 // character; applying one copies data into the character (with an `origin` link) so edits stay isolated.
 import { useSyncExternalStore } from "react";
-import { ABILITIES, SKILLS, uid, type AbilityKey, type Character, type ClassEntry, type Dnd5eSheet, type Origin } from "./character";
+import { ABILITIES, SKILLS, uid, type AbilityKey, type Character, type Dnd5eSheet, type Origin } from "./character";
 import { SRD, SUBCLASS_LEVELS } from "./srd";
 
 export const CATEGORIES = [
@@ -152,11 +152,14 @@ export const applyChanges = (c: Character, changes: Change[]) => changes.reduce(
 // ---- Initial character setup (creation screen) --------------------------------------------------
 export interface InitialSetup {
   name: string; race: string; subrace: string; className: string; classLevel: string; subclass: string; background: string;
+  raceEntry?: CatalogEntry | undefined; subraceEntry?: CatalogEntry | undefined; classEntry?: CatalogEntry | undefined;
+  subclassEntry?: CatalogEntry | undefined; backgroundEntry?: CatalogEntry | undefined;
 }
 /**
- * Writes the initial-setup choices straight into the character's existing sheet fields. Returns the
- * character unchanged if validation fails. Custom values are character-specific: they are never
- * added to the homebrew catalog here.
+ * Writes the initial-setup choices straight into the character's existing sheet fields. Accepts
+ * either a catalog name (looked up in SRD + homebrew) or a full custom CatalogEntry produced by the
+ * dedicated custom content editors. Custom values are character-specific: they are never added to
+ * the homebrew catalog here.
  */
 export function applyInitialSetup(base: Character, setup: InitialSetup): Character {
   const name = setup.name.trim();
@@ -164,7 +167,8 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
   const level = Math.min(20, Math.max(1, Number.parseInt(setup.classLevel, 10) || 1));
   const custom = (category: CategoryId, value: string): CatalogEntry =>
     ({ id: `initial:${category}:${value.toLowerCase()}`, source: "homebrew", category, name: value });
-  const entryFor = (category: CategoryId, value: string): CatalogEntry | undefined => {
+  const entryFor = (category: CategoryId, value: string, customEntry?: CatalogEntry): CatalogEntry | undefined => {
+    if (customEntry && customEntry.name.trim()) return { ...customEntry, category };
     if (value.startsWith("custom:")) {
       const n = value.slice("custom:".length).trim();
       return n ? custom(category, n) : undefined;
@@ -175,32 +179,33 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
   };
 
   let c: Character = { ...base, name };
-  const race = entryFor("race", setup.race);
-  if (race) c = applyChanges(c, [setChange(c, "race", race.name)]);
-  const subrace = entryFor("subrace", setup.subrace);
-  if (subrace) {
-    const origin: Origin = { source: subrace.source, entryId: subrace.id };
-    c = sheet(c, { traits: [...c.sheet.traits, { id: uid(), name: subrace.name, kind: `Subrace${race ? ` of ${race.name}` : ""}`, description: [subrace.description].filter(Boolean).join("\n"), origin }] });
-  }
+  const race = entryFor("race", setup.race, setup.raceEntry);
+  if (race) c = applyChanges(c, changesFor(race, c).filter((ch) => ch.id.startsWith("set-race")));
+  const subrace = entryFor("subrace", setup.subrace, setup.subraceEntry);
+  if (subrace) c = applyChanges(c, changesFor(subrace, c));
   if (setup.className.trim()) {
-    const cls = entryFor("class", setup.className);
-    const classEntry: ClassEntry = cls
-      ? { id: uid(), name: cls.name, level: String(level), ...(cls.hitDie ? { hitDie: cls.hitDie } : {}), origin: { source: cls.source, entryId: cls.id } }
-      : { id: uid(), name: setup.className.trim(), level: String(level) };
-    c = { ...c, classes: [...c.classes, classEntry] };
+    const cls = entryFor("class", setup.className, setup.classEntry);
+    if (cls) {
+      const classChange = changesFor(cls, c).find((ch) => ch.id === "class");
+      if (classChange) {
+        c = classChange.apply(c);
+        const added = c.classes[c.classes.length - 1];
+        if (added) c = { ...c, classes: [...c.classes.slice(0, -1), { ...added, level: String(level) }] };
+      }
+    }
   }
   if (setup.subclass.trim() && setup.className.trim()) {
     // Custom classes may define their own progression; SRD classes gate on their catalog level.
-    const requiredLevel = setup.className.startsWith("custom:") ? 1 : SUBCLASS_LEVELS[setup.className.trim()] ?? 1;
-    const sub = level >= requiredLevel ? entryFor("subclass", setup.subclass) : undefined;
-    if (sub) {
-      const desc = [sub.description, sub.values, sub.effects].filter(Boolean).join("\n");
-      const kind = `Subclass of ${clsNameOf(c)}`;
-      c = sheet(c, { traits: [...c.sheet.traits, { id: uid(), name: sub.name, kind, description: desc, origin: { source: sub.source, entryId: sub.id } }] });
-    }
+    const requiredLevel = setup.className.startsWith("custom:") || setup.classEntry ? 1 : SUBCLASS_LEVELS[setup.className.trim()] ?? 1;
+    const sub = level >= requiredLevel ? entryFor("subclass", setup.subclass, setup.subclassEntry) : undefined;
+    if (sub) c = applyChanges(c, changesFor(sub, c));
   }
-  const bg = entryFor("background", setup.background);
-  if (bg) c = applyChanges(c, [setChange(c, "background", bg.name)]);
+  const bg = entryFor("background", setup.background, setup.backgroundEntry);
+  if (bg) {
+    const bgChanges = changesFor(bg, c);
+    c = applyChanges(c, bgChanges.filter((ch) => ch.id.startsWith("set-background")));
+    if (bgChanges.some((ch) => ch.id.startsWith("set-background"))) c = applyChanges(c, bgChanges.filter((ch) => !ch.id.startsWith("set-background")));
+  }
   const firstClass = c.classes[0];
   if (c.classes.length === 1 && firstClass) c = { ...c, level: firstClass.level };
   return c;

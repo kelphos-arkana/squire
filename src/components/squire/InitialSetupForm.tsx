@@ -1,20 +1,21 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { newCharacter, type Character } from "@/lib/character";
-import { applyInitialSetup } from "@/lib/catalog";
+import { applyInitialSetup, type CatalogEntry } from "@/lib/catalog";
 import { SRD, SUBCLASS_LEVELS } from "@/lib/srd";
 import { resizeImage } from "./CharacterForm";
 import { TextField } from "./fields";
+import { CustomRaceForm, CustomSubraceForm, CustomClassForm, CustomSubclassForm, CustomBackgroundForm } from "./CustomContentForms";
 
 const CUSTOM = "custom:";
 const of = (category: string, parent?: string) =>
   SRD.filter((e) => e.category === category && (!parent || e.parent === parent)).map((e) => e.name).sort((a, b) => a.localeCompare(b));
+type CustomCategory = "race" | "subrace" | "class" | "subclass" | "background";
 
 function ChoiceField({ label, options, value, onChange, allowEmpty, disabled, hint }: {
   label: string; options: string[]; value: string; onChange: (v: string) => void; allowEmpty?: boolean; disabled?: boolean; hint?: string | undefined;
 }) {
   const isCustom = value.startsWith(CUSTOM);
-  const customName = isCustom ? value.slice(CUSTOM.length) : "";
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <label className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{label}</label>
@@ -23,10 +24,7 @@ function ChoiceField({ label, options, value, onChange, allowEmpty, disabled, hi
         {options.map((o) => <option key={o} value={o}>{o}</option>)}
         <option value={CUSTOM}>Custom…</option>
       </select>
-      {isCustom && (
-        <input className="squire-input" placeholder={`Custom ${label.toLowerCase()}`} value={customName}
-          onChange={(e) => onChange(`${CUSTOM}${e.target.value}`)} aria-label={`Custom ${label.toLowerCase()} name`} />
-      )}
+      {isCustom && <p className="text-sm text-muted-foreground">Custom {label.toLowerCase()} selected. Use the “Define custom {label.toLowerCase()}” button below to edit it.</p>}
       {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
     </div>
   );
@@ -42,6 +40,9 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
   const [subclass, setSubclass] = useState("");
   const [background, setBackground] = useState("");
   const [error, setError] = useState("");
+  const [customForm, setCustomForm] = useState<CustomCategory | null>(null);
+  // Full custom entries produced by the dedicated editors (character-specific; never added to the global catalog).
+  const [customEntries, setCustomEntries] = useState<Partial<Record<CustomCategory, CatalogEntry>>>({});
   const isCustom = (v: string) => v === "" || v.startsWith(CUSTOM);
 
   const races = useMemo(() => of("race"), []);
@@ -50,8 +51,8 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
   const subraces = useMemo(() => (isCustom(race) ? [] : of("subrace", race)), [race]);
   const subclasses = useMemo(() => (isCustom(cls) ? [] : of("subclass", cls)), [cls]);
   const isClassCustom = cls.startsWith(CUSTOM);
-  const subclassLevel = isClassCustom ? 1 : SUBCLASS_LEVELS[cls] ?? 3;
-  const canChooseSubclass = isClassCustom || (Number.parseInt(level, 10) >= subclassLevel && subclasses.length > 0);
+  const subclassLevel = isClassCustom || customEntries.class ? 1 : SUBCLASS_LEVELS[cls] ?? 3;
+  const canChooseSubclass = isClassCustom || !!customEntries.class || (Number.parseInt(level, 10) >= subclassLevel && subclasses.length > 0);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -59,16 +60,75 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
     const base = newCharacter({ name: name.trim(), image });
     const character = applyInitialSetup(base, {
       name: name.trim(),
-      race: race,
+      race,
       subrace: isCustom(race) ? "" : subrace,
       className: cls,
       classLevel: level,
       subclass: canChooseSubclass ? subclass : "",
       background,
+      raceEntry: customEntries.race,
+      subraceEntry: customEntries.subrace,
+      classEntry: customEntries.class,
+      subclassEntry: customEntries.subclass,
+      backgroundEntry: customEntries.background,
     });
     onSubmit(character);
     onOpenChange(false);
   };
+
+  const openCustom = (cat: CustomCategory) => {
+    // Entering the editor marks the category as custom so the value reflects the editor's result.
+    if (cat === "race") setRace(CUSTOM);
+    if (cat === "subrace") setSubrace(CUSTOM);
+    if (cat === "class") { setCls(CUSTOM); setSubclass(""); }
+    if (cat === "subclass") setSubclass(CUSTOM);
+    if (cat === "background") setBackground(CUSTOM);
+    setCustomForm(cat);
+  };
+  const customSaved = (entry: CatalogEntry | undefined, cat: CustomCategory) => {
+    if (!entry) return;
+    setCustomEntries((m) => ({ ...m, [cat]: entry }));
+    setCustomForm(null);
+  };
+  const parentRaces = useMemo(() => [...races, ...customEntries.race?.name ? [customEntries.race.name] : []], [races, customEntries.race]);
+  const parentClasses = useMemo(() => [...classes, ...customEntries.class?.name ? [customEntries.class.name] : []], [classes, customEntries.class]);
+
+  if (customForm === "race") {
+    return <Dialog open onOpenChange={(o) => !o && setCustomForm(null)}><DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
+      <DialogHeader><DialogTitle className="font-display text-3xl">Define custom race</DialogTitle><DialogDescription>All fields are optional except the name. This content is saved with this character only.</DialogDescription></DialogHeader>
+      <CustomRaceForm onCancel={() => setCustomForm(null)} onSave={(e) => customSaved(e, "race")} />
+    </DialogContent></Dialog>;
+  }
+  if (customForm === "subrace") {
+    return <Dialog open onOpenChange={(o) => !o && setCustomForm(null)}><DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
+      <DialogHeader><DialogTitle className="font-display text-3xl">Define custom subrace</DialogTitle><DialogDescription>All fields are optional except the name. It complements the chosen race; both sets of benefits coexist.</DialogDescription></DialogHeader>
+      <CustomSubraceForm parentRaces={parentRaces} onCancel={() => setCustomForm(null)} onSave={(e) => customSaved(e, "subrace")} />
+    </DialogContent></Dialog>;
+  }
+  if (customForm === "class") {
+    return <Dialog open onOpenChange={(o) => !o && setCustomForm(null)}><DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
+      <DialogHeader><DialogTitle className="font-display text-3xl">Define custom class</DialogTitle><DialogDescription>All fields are optional except the name. Configure progression, spellcasting and multiclassing as needed.</DialogDescription></DialogHeader>
+      <CustomClassForm onCancel={() => setCustomForm(null)} onSave={(e) => customSaved(e, "class")} />
+    </DialogContent></Dialog>;
+  }
+  if (customForm === "subclass") {
+    return <Dialog open onOpenChange={(o) => !o && setCustomForm(null)}><DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
+      <DialogHeader><DialogTitle className="font-display text-3xl">Define custom subclass</DialogTitle><DialogDescription>All fields are optional except the name. It complements the chosen class.</DialogDescription></DialogHeader>
+      <CustomSubclassForm parentClasses={parentClasses} onCancel={() => setCustomForm(null)} onSave={(e) => customSaved(e, "subclass")} />
+    </DialogContent></Dialog>;
+  }
+  if (customForm === "background") {
+    return <Dialog open onOpenChange={(o) => !o && setCustomForm(null)}><DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
+      <DialogHeader><DialogTitle className="font-display text-3xl">Define custom background</DialogTitle><DialogDescription>All fields are optional except the name.</DialogDescription></DialogHeader>
+      <CustomBackgroundForm onCancel={() => setCustomForm(null)} onSave={(e) => customSaved(e, "background")} />
+    </DialogContent></Dialog>;
+  }
+
+  const editorButton = (cat: CustomCategory, label: string, enabled = true) => (
+    <button type="button" className="squire-btn self-start" disabled={!enabled} onClick={() => openCustom(cat)}>
+      Define custom {label}
+    </button>
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -81,15 +141,27 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
           <TextField label="Character name" value={name} onChange={(v) => { setName(v); setError(""); }} />
           {error && <p role="alert" className="font-semibold text-destructive">⚠ {error}</p>}
 
-          <ChoiceField label="Race" options={races} value={race} onChange={(v) => { setRace(v); setSubrace(""); }} allowEmpty />
+          <div className="flex flex-col gap-2">
+            <ChoiceField label="Race" options={races} value={race} onChange={(v) => { setRace(v); setSubrace(""); }} allowEmpty />
+            {editorButton("race", "race")}
+          </div>
           {!isCustom(race) && subraces.length > 0 && (
-            <ChoiceField label="Subrace" options={subraces} value={subrace} onChange={setSubrace} allowEmpty />
+            <div className="flex flex-col gap-2">
+              <ChoiceField label="Subrace" options={subraces} value={subrace} onChange={setSubrace} allowEmpty />
+              {editorButton("subrace", "subrace")}
+            </div>
           )}
           {!isCustom(race) && subraces.length === 0 && race !== "" && (
-            <p className="text-sm text-muted-foreground">{race} has no subraces.</p>
+            <div className="flex flex-col gap-2">
+              <p className="text-sm text-muted-foreground">{race} has no subraces.</p>
+              {editorButton("subrace", "subrace")}
+            </div>
           )}
 
-          <ChoiceField label="Class" options={classes} value={cls} onChange={(v) => { setCls(v); setSubclass(""); }} allowEmpty />
+          <div className="flex flex-col gap-2">
+            <ChoiceField label="Class" options={classes} value={cls} onChange={(v) => { setCls(v); setSubclass(""); }} allowEmpty />
+            {editorButton("class", "class")}
+          </div>
           <div className="flex min-w-0 flex-col gap-1">
             <label className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Class level</label>
             <select className="squire-input" value={level} onChange={(e) => setLevel(e.target.value)}>
@@ -98,17 +170,23 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
           </div>
 
           {cls !== "" && canChooseSubclass && (
-            <ChoiceField
-              label={`Subclass (from level ${subclassLevel})`}
-              options={cls.startsWith(CUSTOM) ? [] : subclasses}
-              value={subclass} onChange={setSubclass} allowEmpty hint={cls.startsWith(CUSTOM) ? undefined : `Available at level ${subclassLevel}.`}
-            />
+            <div className="flex flex-col gap-2">
+              <ChoiceField
+                label={`Subclass (from level ${subclassLevel})`}
+                options={cls.startsWith(CUSTOM) ? [] : subclasses}
+                value={subclass} onChange={setSubclass} allowEmpty hint={cls.startsWith(CUSTOM) ? undefined : `Available at level ${subclassLevel}.`}
+              />
+              {editorButton("subclass", "subclass")}
+            </div>
           )}
           {cls !== "" && !canChooseSubclass && !cls.startsWith(CUSTOM) && (
             <p className="text-sm text-muted-foreground">{cls} chooses a subclass at level {subclassLevel}.</p>
           )}
 
-          <ChoiceField label="Background" options={backgrounds} value={background} onChange={setBackground} allowEmpty />
+          <div className="flex flex-col gap-2">
+            <ChoiceField label="Background" options={backgrounds} value={background} onChange={setBackground} allowEmpty />
+            {editorButton("background", "background")}
+          </div>
 
           <div className="flex flex-col gap-2">
             <label htmlFor="isf-image" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Character photograph (optional)</label>

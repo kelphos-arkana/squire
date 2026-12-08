@@ -117,7 +117,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
     // Entering the editor marks the category as custom so the value reflects the editor's result.
     if (cat === "race") setRace(CUSTOM);
     if (cat === "subrace") setSubrace(CUSTOM);
-    if (cat === "class") { setCls(CUSTOM); setSubclass(""); }
+    if (cat === "class") { setCls(CUSTOM); setSubclass(""); setClassSkills([]); }
     if (cat === "subclass") setSubclass(CUSTOM);
     if (cat === "background") setBackground(CUSTOM);
     setCustomForm(cat);

@@ -113,10 +113,18 @@ export function calculations(character: Character): Calculation[] {
     }
   }
   add("sheet:hpMax", "Maximum hit points", maxHP, ["ability:con", "level"], [hp, c.classes.map(k => [k.id, k.level, k.hitDie])], false);
-  const armor = stats?.armor ?? { rule: "unarmored", base: "10", shield: "0", itemId: "" };
+  const armor = stats?.armor ?? { rule: "unarmored" as const, base: "10", shield: "0", itemId: "" };
+  const equippedArmor = c.sheet.items.find(i => i.id === armor.itemId);
+  // Read the selected armor's rules from its saved item details as well as the
+  // configuration fields. This keeps AC correct even if those fields were stale
+  // or the item was added from a catalog/homebrew source.
+  const itemArmorClass = equippedArmor?.notes.match(/(?:^|[;\\n])\\s*Armor class:\\s*(\\d+)/i)?.[1];
+  const itemArmorCategory = equippedArmor?.notes.match(/(?:^|[;\\n])\\s*Category:\\s*(light|medium|heavy) armor/i)?.[1]?.toLowerCase();
+  const armorBase = itemArmorClass ?? armor.base;
+  const armorRule = itemArmorCategory ?? armor.rule;
   const dex = get("ability:dex");
-  const armorDex = armor.rule === "heavy" || armor.rule === "custom" ? 0 : dex === null ? null : armor.rule === "medium" ? Math.min(2, dex) : dex;
-  add("sheet:ac", "Armor class", sum(numberValue(armor.base), armorDex, numberValue(armor.shield)), armor.rule === "heavy" || armor.rule === "custom" ? [] : ["ability:dex"], [armor, c.sheet.items.find(i => i.id === armor.itemId)], false);
+  const armorDex = armorRule === "heavy" || armorRule === "custom" ? 0 : dex === null ? null : armorRule === "medium" ? Math.min(2, dex) : dex;
+  add("sheet:ac", "Armor class", sum(numberValue(armorBase), armorDex, numberValue(armor.shield)), armorRule === "heavy" || armorRule === "custom" ? [] : ["ability:dex"], [armor, equippedArmor, armorBase, armorRule], false);
   c.sheet.spellLists.forEach(list => {
     const ability = list.abilityKey ?? ABILITIES.find(a => a.label.toLowerCase() === list.ability.toLowerCase() || a.key === list.ability.toLowerCase())?.key;
     const mod = ability ? get(`ability:${ability}`) : null;

@@ -87,6 +87,10 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       <Section title="Combat">
         <ManagedActions actions={s.attacks.map(fromAttack)}
           renderStatistics={(a) => <ActionStatistics character={character} onChange={onChange} id={a.id} name={a.name} />}
+          getDamageAbilityModifier={(a) => {
+            const ability = character.statistics?.links?.[a.id]?.ability;
+            return ability ? character.sheet.abilities[ability]?.mod ?? "" : "";
+          }}
           onSave={(action) => set({ attacks: upsertAction(s.attacks, toAttack(action)) })}
           onDelete={(id) => set({ attacks: s.attacks.filter((a) => a.id !== id) })} />
       </Section>

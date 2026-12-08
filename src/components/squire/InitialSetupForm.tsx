@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ABILITIES, SKILLS, newCharacter, type AbilityKey, type Character } from "@/lib/character";
 import { applyInitialSetup, type CatalogEntry } from "@/lib/catalog";
@@ -57,6 +57,8 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
   const [subclass, setSubclass] = useState("");
   const [background, setBackground] = useState("");
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLock = useRef(false);
   const [abilityScores, setAbilityScores] = useState<Partial<Record<AbilityKey, number>>>({});
   const [abilityChoices, setAbilityChoices] = useState<AbilityKey[]>([]);
   const [abilityMethod, setAbilityMethod] = useState<"manual" | "rolling" | "pointBuy" | "standardArray">("standardArray");
@@ -82,35 +84,49 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (submitLock.current) return;
     if (!name.trim()) { setError("Please give your character a name."); return; }
     if (!abilityConfirmed) { setError("Please confirm your ability scores before creating the character."); return; }
     if (!cls.trim()) { setError("Please choose a class."); return; }
     if (classSkills.length !== primarySkillCount) { setError("Choose exactly " + primarySkillCount + " class skill proficiencies."); return; }
     if (additionalClasses.some((entry) => !entry.name.trim()) || Number(level) + additionalClasses.reduce((sum, entry) => sum + Number(entry.level), 0) > 20) { setError("Complete each additional class and keep the total character level at 20 or below."); return; }
     if (!hitPointsConfirmed || !hitPoints) { setError("Please confirm your hit points before creating the character."); return; }
-    const base = newCharacter({ name: name.trim(), image });
-    const character = applyInitialSetup(base, {
-      name: name.trim(),
-      race,
-      subrace: isCustom(race) ? "" : subrace,
-      className: cls,
-      classLevel: level,
-      additionalClasses: additionalClasses.map((entry) => ({ ...entry, entry: SRD.find((e) => e.category === "class" && e.name === entry.name), subclassEntry: SRD.find((e) => e.category === "subclass" && e.name === entry.subclass) })),
-      classSkills,
-      hitPoints,
-      subclass: canChooseSubclass ? subclass : "",
-      background,
-      raceEntry: customEntries.race,
-      subraceEntry: customEntries.subrace,
-      classEntry: customEntries.class,
-      subclassEntry: customEntries.subclass,
-      backgroundEntry: customEntries.background,
-      abilityScores,
-      abilityChoices,
-      abilityMethod,
+
+    // Let React paint the pending state before building and saving the character.
+    submitLock.current = true;
+    setIsSubmitting(true);
+    setError("");
+    requestAnimationFrame(() => {
+      try {
+        const base = newCharacter({ name: name.trim(), image });
+        const character = applyInitialSetup(base, {
+          name: name.trim(),
+          race,
+          subrace: isCustom(race) ? "" : subrace,
+          className: cls,
+          classLevel: level,
+          additionalClasses: additionalClasses.map((entry) => ({ ...entry, entry: SRD.find((e) => e.category === "class" && e.name === entry.name), subclassEntry: SRD.find((e) => e.category === "subclass" && e.name === entry.subclass) })),
+          classSkills,
+          hitPoints,
+          subclass: canChooseSubclass ? subclass : "",
+          background,
+          raceEntry: customEntries.race,
+          subraceEntry: customEntries.subrace,
+          classEntry: customEntries.class,
+          subclassEntry: customEntries.subclass,
+          abilityScores,
+          abilityChoices,
+          abilityMethod,
+        });
+        onSubmit(character);
+        onOpenChange(false);
+      } catch (cause) {
+        console.error("Unable to create character:", cause);
+        setError("The character could not be created. Please try again.");
+        submitLock.current = false;
+        setIsSubmitting(false);
+      }
     });
-    onSubmit(character);
-    onOpenChange(false);
   };
 
   const openCustom = (cat: CustomCategory) => {
@@ -206,6 +222,20 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
             </select>
           </div>
 
+          {cls !== "" && canChooseSubclass && (
+            <div className="flex flex-col gap-2">
+              <ChoiceField
+                label={`Subclass (from level ${subclassLevel})`}
+                options={cls.startsWith(CUSTOM) ? [] : subclasses}
+                value={subclass} onChange={setSubclass} allowEmpty hint={cls.startsWith(CUSTOM) ? undefined : `Available at level ${subclassLevel}.`}
+              />
+              {editorButton("subclass", "subclass")}
+            </div>
+          )}
+          {cls !== "" && !canChooseSubclass && !cls.startsWith(CUSTOM) && (
+            <p className="text-sm text-muted-foreground">{cls} chooses a subclass at level {subclassLevel}.</p>
+          )}
+
           <div className="flex flex-col gap-3 border border-border p-3">
             <div><strong>Multiclass</strong><p className="text-sm text-muted-foreground">Add another class and choose how many levels it contributes. Total character level cannot exceed 20.</p></div>
             {additionalClasses.map((entry, index) => <div key={index} className="flex flex-col gap-2 border-t border-border pt-3">
@@ -250,20 +280,6 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
               </div>
               <p className="text-sm font-semibold">{classSkills.length} / {primarySkillCount} selected</p>
             </div>
-          )}
-
-          {cls !== "" && canChooseSubclass && (
-            <div className="flex flex-col gap-2">
-              <ChoiceField
-                label={`Subclass (from level ${subclassLevel})`}
-                options={cls.startsWith(CUSTOM) ? [] : subclasses}
-                value={subclass} onChange={setSubclass} allowEmpty hint={cls.startsWith(CUSTOM) ? undefined : `Available at level ${subclassLevel}.`}
-              />
-              {editorButton("subclass", "subclass")}
-            </div>
-          )}
-          {cls !== "" && !canChooseSubclass && !cls.startsWith(CUSTOM) && (
-            <p className="text-sm text-muted-foreground">{cls} chooses a subclass at level {subclassLevel}.</p>
           )}
 
           <div className="flex flex-col gap-2">
@@ -313,7 +329,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
           })()}
 
           <div className="flex flex-wrap gap-3 pt-2">
-            <button type="submit" className="squire-btn squire-btn-primary" disabled={!abilityConfirmed || !hitPointsConfirmed}>Create character</button>
+            <button type="submit" className="squire-btn squire-btn-primary" disabled={!abilityConfirmed || !hitPointsConfirmed || isSubmitting}>{isSubmitting ? "Creating character…" : "Create character"}</button>
             <button type="button" className="squire-btn" onClick={() => onOpenChange(false)}>Cancel</button>
           </div>
         </form>

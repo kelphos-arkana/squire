@@ -98,6 +98,7 @@ export function ManagedActions({
           onSave={(a) => {
             onSave(a);
             setDraft(null);
+            setExpandedControls((current) => current.filter((id) => id !== a.id));
             setNotice(`${noun} saved.`);
           }}
         />
@@ -135,7 +136,8 @@ export function ManagedActions({
                 onClick={() => {
                   onDelete(deleting.id);
                   setDeleting(null);
-                  if (draft?.id === deleting.id) setDraft(null);\n                  setExpandedControls((current) => current.filter((id) => id !== deleting.id));
+                  if (draft?.id === deleting.id) setDraft(null);
+                  setExpandedControls((current) => current.filter((id) => id !== deleting.id));
                   setNotice(`${noun} deleted.`);
                 }}
               >

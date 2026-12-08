@@ -87,6 +87,15 @@ export function EditableList<T extends { id: string }>({ items, onChange, make, 
       <button type="button" onClick={addItem} className="squire-btn self-start">
         <Plus aria-hidden className="size-5" /> {addLabel}
       </button>
+      <Dialog open={selectedDetails !== null} onOpenChange={(open) => { if (!open) setSelectedDetails(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{selectedDetails?.title}</DialogTitle>
+            <DialogDescription>Details</DialogDescription>
+          </DialogHeader>
+          <div className="whitespace-pre-wrap text-base leading-relaxed">{selectedDetails?.content}</div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

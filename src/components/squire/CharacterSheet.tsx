@@ -8,6 +8,8 @@ import { CheckField, EditableList, Grid, TextField } from "./fields";
 import { ManagedActions } from "./ManagedActions";
 import { CatalogBrowser } from "./CatalogBrowser";
 import { fromAttack, fromSpell, saveSpell, toAttack, upsertAction, type Action } from "@/lib/actions";
+import { SRD } from "@/lib/srd";
+import type { CatalogEntry } from "@/lib/catalog";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
 
@@ -128,7 +130,8 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       </Section>
 
       <Section title="Magic">
-        <h3 className="mb-2 font-display text-xl font-semibold">Spellcasting classes</h3>
+        <ClassSpellBrowser character={character} onChange={onChange} />
+        <h3 className="mb-2 mt-6 font-display text-xl font-semibold">Spellcasting classes</h3>
         <EditableList<SpellList> items={s.spellLists} onChange={(spellLists) => set({ spellLists })} addLabel="Add spell list" itemLabel={(l) => l.className || "spell list"}
           make={() => ({ id: uid(), className: "", ability: "", saveDC: "", attackBonus: "" })}
           render={(l, u) => (<Grid>
@@ -159,6 +162,92 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
         </div>
       </Section>
     </div>
+  );
+}
+
+
+function ClassSpellBrowser({ character, onChange }: { character: Character; onChange: (c: Character) => void }) {
+  const spellEntries = SRD.filter((entry) => entry.category === "spell" && entry.spell?.classes?.length);
+  const casterClasses = character.classes.filter((cls) => spellEntries.some((spell) => spell.spell?.classes?.includes(cls.name)));
+  const [selectedClass, setSelectedClass] = useState(casterClasses[0]?.name ?? "");
+  const [query, setQuery] = useState("");
+  const activeClass = casterClasses.some((cls) => cls.name === selectedClass) ? selectedClass : casterClasses[0]?.name ?? "";
+  const known = new Set(character.sheet.spellLevels.flatMap((level) => level.spells.map((spell) => spell.name.toLowerCase())));
+  const results = spellEntries.filter((entry) =>
+    entry.spell?.classes?.includes(activeClass) &&
+    (!query.trim() || entry.name.toLowerCase().includes(query.trim().toLowerCase())),
+  );
+  const addSpell = (entry: CatalogEntry) => {
+    if (!entry.spell || known.has(entry.name.toLowerCase())) return;
+    const classEntry = character.classes.find((cls) => cls.name === activeClass);
+    const classCatalog = SRD.find((item) => item.category === "class" && item.name === activeClass);
+    const abilityKey = classCatalog?.spellcasting;
+    const ability = ABILITIES.find((item) => item.key === abilityKey);
+    const existingList = character.sheet.spellLists.find((list) => list.className.toLowerCase() === activeClass.toLowerCase());
+    const listId = existingList?.id ?? uid();
+    const list = existingList ?? {
+      id: listId, className: activeClass, ability: ability?.label ?? "", abilityKey,
+      saveDC: "", attackBonus: "", origin: classEntry?.origin,
+    };
+    const levelIndex = Math.min(9, Math.max(0, Number.parseInt(entry.spell.level, 10) || 0));
+    const spellId = uid();
+    const details = (entry.details ?? []).map(([label, value]) => label + ": " + value).join("\n");
+    const nextSpell = {
+      id: spellId, name: entry.name, description: [entry.description, details].filter(Boolean).join("\n"),
+      level: String(levelIndex), castingAttribute: ability?.label ?? "", attackDie: "d20",
+      bonus: "", saveAbility: entry.spell.saveAbility, saveDC: "",
+      damage: entry.spell.damage, damageType: entry.spell.damageType,
+      rollMode: entry.spell.rollMode, damageAbilityModifier: entry.spell.damageAbilityModifier,
+      origin: { source: entry.source, entryId: entry.id },
+    };
+    const nextLevels = character.sheet.spellLevels.map((level, index) =>
+      index === levelIndex ? { ...level, spells: [...level.spells, nextSpell] } : level,
+    );
+    const nextStatistics = character.statistics ? {
+      ...character.statistics,
+      links: {
+        ...character.statistics.links,
+        ...(abilityKey ? { [spellId]: { ability: abilityKey, proficient: true, spellListId: listId } } : {}),
+      },
+    } : character.statistics;
+    onChange({
+      ...character,
+      sheet: {
+        ...character.sheet,
+        spellLists: existingList ? character.sheet.spellLists : [...character.sheet.spellLists, list],
+        spellLevels: nextLevels,
+      },
+      ...(nextStatistics ? { statistics: nextStatistics } : {}),
+    });
+  };
+
+  return (
+    <fieldset className="border border-foreground p-3">
+      <legend className="px-1 font-display text-lg font-semibold">Class spell list</legend>
+      {casterClasses.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Add a spellcasting class to see its available SRD spells here.</p>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1 text-sm font-semibold uppercase text-muted-foreground">Class
+              <select className="squire-input normal-case text-foreground" value={activeClass} onChange={(event) => setSelectedClass(event.target.value)}>
+                {casterClasses.map((cls) => <option key={cls.id} value={cls.name}>{cls.name}</option>)}
+              </select>
+            </label>
+            <TextField label="Find a spell" value={query} onChange={setQuery} />
+          </div>
+          <p className="mt-3 text-sm text-muted-foreground">{results.length} available SRD spell{results.length === 1 ? "" : "s"} for {activeClass}. Spells already on your sheet are hidden.</p>
+          <ul className="mt-2 flex max-h-72 flex-col gap-2 overflow-y-auto">
+            {results.map((entry) => (
+              <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2">
+                <span className="min-w-0"><strong>{entry.name}</strong><span className="ml-2 text-sm text-muted-foreground">{entry.spell?.level === "0" ? "Cantrip" : "Level " + entry.spell?.level}</span></span>
+                <Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => addSpell(entry)}>Add spell</Button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </fieldset>
   );
 }
 
@@ -252,6 +341,13 @@ function SpellLevelGroup({ index, level, onChange, onSave, character, onCharacte
       )}
       <ManagedActions spell level={String(index)} actions={level.spells.map((spell) => fromSpell(spell, index))}
         renderStatistics={(a) => <ActionStatistics spell character={character} onChange={onCharacterChange} id={a.id} name={a.name} />}
+        getDamageAbilityModifier={(a) => {
+          if (!a.damageType.toLowerCase().includes("healing") || !a.damageAbilityModifier) return "";
+          const link = character.statistics?.links?.[a.id];
+          const fallback = ABILITIES.find((ability) => ability.label.toLowerCase() === a.castingAttribute.toLowerCase() || ability.key === a.castingAttribute.toLowerCase())?.key;
+          const ability = link?.ability ?? fallback;
+          return ability ? character.sheet.abilities[ability]?.mod ?? "" : "";
+        }}
         onSave={onSave} onDelete={(id) => onChange({ ...level, spells: level.spells.filter((spell) => spell.id !== id) })} />
     </Section>
   );

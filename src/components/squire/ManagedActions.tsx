@@ -109,7 +109,7 @@ export function ManagedActions({
         {notice}
       </p>
       {selected && (
-        <ActionDialog action={selected} spell={spell} damageAbilityModifier={spell ? "" : getDamageAbilityModifier?.(selected) ?? ""} onClose={() => setSelected(null)} />
+        <ActionDialog action={selected} spell={spell} damageAbilityModifier={getDamageAbilityModifier?.(selected) ?? ""} onClose={() => setSelected(null)} />
       )}
       {deleting && (
         <Dialog

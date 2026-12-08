@@ -13,7 +13,7 @@ export interface Statistics {
   skills?: Record<string, { ability: AbilityKey; expertise: boolean }>;
   links?: Record<string, { ability: AbilityKey; proficient: boolean; spellListId?: string }>;
   hp?: { method: "average" | "rolled"; firstClassId: string; rolls: Record<string, string[]> };
-  armor?: { rule: "unarmored" | "light" | "medium" | "heavy" | "custom"; base: string; shield: string; itemId: string };
+  armor?: { rule: "unarmored" | "light" | "medium" | "heavy" | "custom"; base: string; shield: string; itemId: string; type?: string };
   modifiers?: { id: string; target: string; label: string; value: string; enabled: boolean }[];
   pending?: { affected: AffectedOverride[]; sources: string[] };
 }
@@ -114,13 +114,9 @@ export function calculations(character: Character): Calculation[] {
   }
   add("sheet:hpMax", "Maximum hit points", maxHP, ["ability:con", "level"], [hp, c.classes.map(k => [k.id, k.level, k.hitDie])], false);
   const armor = stats?.armor ?? { rule: "unarmored" as const, base: "10", shield: "0", itemId: "" };
-  const equippedArmor = c.sheet.items.find(i => i.id === armor.itemId);
-  // Resolve the selected item's AC and category from its saved details. This
-  // avoids relying on stale configuration values when armor is equipped.
-  const itemArmorClass = equippedArmor?.notes.match(/Armor class:\s*(\d+)/i)?.[1];
-  const itemArmorCategory = equippedArmor?.notes.match(/Category:\s*(light|medium|heavy) armor/i)?.[1]?.toLowerCase();
-  const armorBase = itemArmorClass ?? armor.base;
-  const armorRule = itemArmorCategory ?? armor.rule;
+  // Armor AC comes from the selected armor type, independently of backpack items.
+  const armorBase = armor.base;
+  const armorRule = armor.rule;
   const dex = get("ability:dex");
   const armorDex = armorRule === "heavy" || armorRule === "custom" ? 0 : dex === null ? null : armorRule === "medium" ? Math.min(2, dex) : dex;
   add("sheet:ac", "Armor class", sum(numberValue(armorBase), armorDex, numberValue(armor.shield)), armorRule === "heavy" || armorRule === "custom" ? [] : ["ability:dex"], [armor, equippedArmor, armorBase, armorRule], false);

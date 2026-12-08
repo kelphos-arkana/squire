@@ -22,7 +22,22 @@ export function Section({ title, children, level = 2, defaultOpen = false }: { t
           <span className="flex items-center justify-center border-l-2 border-foreground"><Arrow aria-hidden className="size-7" /></span>
         </button>
       </H>
-      {open && <div id={id} className="border-t-2 border-foreground p-4">{children}</div>}
+      {open && (
+        <div id={id} className="border-t-2 border-foreground p-4">
+          {children}
+          <div className="mt-5 border-t border-border pt-3">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label={`Collapse ${title} section`}
+              className="flex min-h-12 w-full items-center justify-center gap-2 border border-foreground px-4 py-2 font-semibold hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ArrowUp aria-hidden className="size-5" />
+              <span>Collapse section</span>
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

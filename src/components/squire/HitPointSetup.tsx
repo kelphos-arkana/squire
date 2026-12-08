@@ -15,65 +15,88 @@ export function HitPointSetup({ classes, constitutionScore, onChange }: {
 }) {
   const [method, setMethod] = useState<"average" | "rolling">("average");
   const [rolls, setRolls] = useState<Record<string, number[]>>({});
+  const [confirmed, setConfirmed] = useState(false);
   const conMod = Math.floor((constitutionScore - 10) / 2);
+
   const levels = useMemo(() => {
     let characterLevel = 0;
-    return classes.flatMap((entry) => Array.from({ length: entry.level }, (_, index) => {
+    return classes.flatMap((entry) => Array.from({ length: Math.max(0, entry.level) }, (_, index) => {
       characterLevel += 1;
       const key = `${entry.className}:${index + 1}`;
-      const isFirstLevel = characterLevel === 1;
-      const dieRoll = rolls[key] ?? (isFirstLevel ? [sides(entry.hitDie)] : [average(entry.hitDie)]);
-      const dieValue = isFirstLevel ? sides(entry.hitDie) : dieRoll[0]!;
-      return { className: entry.className, level: index + 1, hitDie: entry.hitDie, rolls: isFirstLevel ? [sides(entry.hitDie)] : dieRoll, hp: Math.max(1, dieValue + conMod) };
+      const firstLevel = characterLevel === 1;
+      const dieValue = firstLevel ? sides(entry.hitDie) : (rolls[key]?.[0] ?? average(entry.hitDie));
+      return {
+        className: entry.className,
+        level: index + 1,
+        hitDie: entry.hitDie,
+        rolls: [dieValue],
+        hp: Math.max(1, dieValue + conMod),
+      };
     }));
-  }, [classes, conMod, method, rolls]);
-  const publish = (nextMethod = method, nextRolls = rolls, done = false) => {
-    setMethod(nextMethod);
-    setRolls(nextRolls);
-    const updated = levels.map((entry) => {
-      const key = `${entry.className}:${entry.level}`;
-      const isFirst = levels.findIndex((x) => x.className === entry.className && x.level === entry.level) === 0;
-      const dieValue = isFirst ? sides(entry.hitDie) : (nextRolls[key]?.[0] ?? average(entry.hitDie));
-      return { ...entry, rolls: isFirst ? [sides(entry.hitDie)] : [dieValue], hp: Math.max(1, dieValue + conMod) };
-    });
-    onChange({ method: nextMethod, constitutionModifier: conMod, levels: updated, total: updated.reduce((sum, x) => sum + x.hp, 0) }, done);
-  };
-  const rerollAll = () => {
+  }, [classes, conMod, rolls]);
+
+  const allRolled = method === "average" || levels.slice(1).every((entry) => !!rolls[`${entry.className}:${entry.level}`]);
+  const currentTotal = levels.reduce((sum, entry) => sum + entry.hp, 0);
+
+  const rollAll = () => {
     const next: Record<string, number[]> = {};
     let characterLevel = 0;
-    classes.forEach((entry) => Array.from({ length: entry.level }, (_, index) => {
-      characterLevel += 1;
-      if (characterLevel > 1) next[`${entry.className}:${index + 1}`] = [roll(entry.hitDie)];
-    }));
-    setRolls(next);
-    const updated = levels.map((entry) => {
-      const key = `${entry.className}:${entry.level}`;
-      const isFirst = levels.indexOf(entry) === 0;
-      const value = isFirst ? sides(entry.hitDie) : next[key]?.[0] ?? average(entry.hitDie);
-      return { ...entry, rolls: [value], hp: Math.max(1, value + conMod) };
+    classes.forEach((entry) => {
+      for (let index = 0; index < entry.level; index += 1) {
+        characterLevel += 1;
+        if (characterLevel > 1) next[`${entry.className}:${index + 1}`] = [roll(entry.hitDie)];
+      }
     });
-    onChange({ method: "rolling", constitutionModifier: conMod, levels: updated, total: updated.reduce((sum, x) => sum + x.hp, 0) }, false);
+    setRolls(next);
+    setConfirmed(false);
+    onChange(undefined, false);
   };
-  const currentTotal = levels.reduce((sum, x) => sum + x.hp, 0);
-  const allRolled = method !== "rolling" || levels.slice(1).every((entry) => !!rolls[`${entry.className}:${entry.level}`]);
+
+  const confirm = () => {
+    if (!allRolled || confirmed) return;
+    const resultLevels = levels.map((entry, index) => {
+      const key = `${entry.className}:${entry.level}`;
+      const firstLevel = index === 0;
+      const dieValue = firstLevel ? sides(entry.hitDie) : method === "rolling" ? (rolls[key]?.[0] ?? average(entry.hitDie)) : average(entry.hitDie);
+      return {
+        ...entry,
+        rolls: [dieValue],
+        hp: Math.max(1, dieValue + conMod),
+      };
+    });
+    const result: HitPointResult = {
+      method,
+      constitutionModifier: conMod,
+      levels: resultLevels,
+      total: resultLevels.reduce((sum, entry) => sum + entry.hp, 0),
+    };
+    setConfirmed(true);
+    onChange(result, true);
+  };
 
   return <section className="flex flex-col gap-3">
     <div><h3 className="font-display text-xl font-bold">Hit points</h3>
       <p className="text-sm text-muted-foreground">Your first character level uses the maximum hit die. Every later class level uses its class hit die plus your Constitution modifier.</p></div>
     <label className="flex flex-col gap-1 text-sm font-semibold">Hit point method
-      <select className="squire-input" value={method} onChange={(e) => { setMethod(e.target.value as "average" | "rolling"); setConfirmed(false); setRolls({}); onChange(undefined, false); }}>
+      <select className="squire-input" value={method} onChange={(event) => {
+        const nextMethod = event.target.value as "average" | "rolling";
+        setMethod(nextMethod);
+        setRolls({});
+        setConfirmed(false);
+        onChange(undefined, false);
+      }}>
         <option value="average">Use average</option><option value="rolling">Roll hit dice</option>
       </select>
     </label>
     <p className="text-sm">Constitution score: <strong>{constitutionScore}</strong> (modifier {conMod >= 0 ? "+" : ""}{conMod})</p>
-    {method === "rolling" && <button type="button" className="squire-btn self-start" onClick={rerollAll}>Roll hit dice</button>}
+    {method === "rolling" && <button type="button" className="squire-btn self-start" onClick={rollAll}>Roll hit dice</button>}
     <div className="flex flex-col gap-2">
-      {levels.map((entry, index) => <div key={index} className="flex items-center justify-between gap-3 border-b border-border py-2 text-sm">
+      {levels.map((entry, index) => <div key={`${entry.className}-${entry.level}`} className="flex items-center justify-between gap-3 border-b border-border py-2 text-sm">
         <div><strong>{entry.className} {entry.level}</strong><div className="text-muted-foreground">{index === 0 ? "Maximum" : method === "average" ? "Average" : rolls[`${entry.className}:${entry.level}`] ? "Rolled" : "Average preview"} {entry.hitDie}: {entry.rolls[0]}</div></div>
         <strong>{entry.hp} HP</strong>
       </div>)}
     </div>
     <div className="border border-foreground p-3 flex items-center justify-between"><strong>Total hit points</strong><strong className="text-xl">{currentTotal}</strong></div>
-    <button type="button" className="squire-btn squire-btn-primary" disabled={!allRolled} onClick={() => publish(method, rolls, true)}>Confirm hit points</button>
+    <button type="button" className="squire-btn squire-btn-primary" disabled={!allRolled || confirmed} onClick={confirm}>{confirmed ? "Hit points confirmed" : "Confirm hit points"}</button>
   </section>;
 }

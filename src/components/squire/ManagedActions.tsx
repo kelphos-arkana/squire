@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { Pencil, Plus, Save, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { blankAction, needsAttack, needsSave, type Action, type RollMode } from "@/lib/actions";
@@ -25,6 +25,7 @@ export function ManagedActions({
   const [selected, setSelected] = useState<Action | null>(null);
   const [deleting, setDeleting] = useState<Action | null>(null);
   const [notice, setNotice] = useState("");
+  const [expandedControls, setExpandedControls] = useState<string[]>([]);
   const noun = spell ? "Spell" : "Attack";
   return (
     <div className="flex flex-col gap-3">
@@ -39,30 +40,39 @@ export function ManagedActions({
             >
               {a.name || (spell ? "Unnamed spell" : "Unnamed attack")}
             </Button>
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {a.damage.trim() && <span className="mr-auto text-sm text-muted-foreground">Damage: {a.damage}{a.damageType ? ` ${a.damageType}` : ""}</span>}
               <Button
                 variant="outline"
                 className="squire-btn h-auto"
-                aria-label={`Edit ${a.name || noun}`}
+                aria-expanded={expandedControls.includes(a.id)}
+                aria-label={`${expandedControls.includes(a.id) ? "Hide" : "Show"} controls for ${a.name || noun}`}
                 onClick={() => {
-                  setDraft({ ...a });
-                  setNotice("");
+                  const isOpen = expandedControls.includes(a.id);
+                  setExpandedControls((current) => isOpen ? current.filter((id) => id !== a.id) : [a.id]);
+                  if (!isOpen) { setDraft({ ...a }); setNotice(""); }
+                  else if (draft?.id === a.id) setDraft(null);
                 }}
               >
                 <Pencil aria-hidden />
-                Edit
-              </Button>
-              <Button
-                variant="outline"
-                className="squire-btn h-auto"
-                aria-label={`Delete ${a.name || noun}`}
-                onClick={() => setDeleting(a)}
-              >
-                <Trash2 aria-hidden />
-                Delete
+                {expandedControls.includes(a.id) ? "Done" : "Edit"}
+                {expandedControls.includes(a.id) ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
               </Button>
             </div>
-            {renderStatistics?.(a)}
+            {expandedControls.includes(a.id) && (
+              <div className="mt-3 border-t border-border pt-3">
+                <Button
+                  variant="outline"
+                  className="squire-btn h-auto"
+                  aria-label={`Delete ${a.name || noun}`}
+                  onClick={() => setDeleting(a)}
+                >
+                  <Trash2 aria-hidden />
+                  Delete
+                </Button>
+                {renderStatistics?.(a)}
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -84,10 +94,11 @@ export function ManagedActions({
           key={draft.id}
           initial={draft}
           spell={spell}
-          onCancel={() => setDraft(null)}
+          onCancel={() => { setDraft(null); setExpandedControls((current) => current.filter((id) => id !== draft.id)); }}
           onSave={(a) => {
             onSave(a);
             setDraft(null);
+            setExpandedControls((current) => current.filter((id) => id !== a.id));
             setNotice(`${noun} saved.`);
           }}
         />
@@ -126,6 +137,7 @@ export function ManagedActions({
                   onDelete(deleting.id);
                   setDeleting(null);
                   if (draft?.id === deleting.id) setDraft(null);
+                  setExpandedControls((current) => current.filter((id) => id !== deleting.id));
                   setNotice(`${noun} deleted.`);
                 }}
               >

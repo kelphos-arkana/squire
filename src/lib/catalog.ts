@@ -142,7 +142,14 @@ export function changesFor(entry: CatalogEntry, c: Character): Change[] {
     const lvl = Math.min(9, Math.max(0, Number.parseInt(sp.level, 10) || 0));
     const details = (entry.details ?? []).map(([k, v]) => `${k}: ${v}`).join("\n");
     out.push({ id: "spell", label: `Magic: add “${entry.name}” to ${lvl === 0 ? "Cantrips" : `Level ${lvl}`}`, detail: "Uses the existing spell list; you can edit it there.", defaultOn: true,
-      apply: (x) => sheet(x, { spellLevels: x.sheet.spellLevels.map((L, i) => (i === lvl ? { ...L, spells: [...L.spells, { id: uid(), name: entry.name, description: [desc, details].filter(Boolean).join("\n"), level: String(lvl), attackDie: "d20", rollMode: sp.rollMode, saveAbility: sp.saveAbility, damage: sp.damage, damageType: sp.damageType, origin }] } : L)) }) });
+      apply: (x) => {
+        const spellList = x.sheet.spellLists.find((list) => sp.classes?.includes(list.className));
+        const spellId = uid();
+        const abilityKey = spellList?.abilityKey ?? ABILITIES.find((a) => a.label.toLowerCase() === spellList?.ability.toLowerCase() || a.key === spellList?.ability.toLowerCase())?.key;
+        const next = sheet(x, { spellLevels: x.sheet.spellLevels.map((L, i) => (i === lvl ? { ...L, spells: [...L.spells, { id: spellId, name: entry.name, description: [desc, details].filter(Boolean).join("\n"), level: String(lvl), castingAttribute: spellList?.ability ?? "", attackDie: "d20", rollMode: sp.rollMode, saveAbility: sp.saveAbility, damage: sp.damage, damageType: sp.damageType, damageAbilityModifier: sp.damageAbilityModifier, origin }] } : L)) });
+        if (!next.statistics || !spellList || !abilityKey) return next;
+        return { ...next, statistics: { ...next.statistics, links: { ...next.statistics.links, [spellId]: { ability: abilityKey, proficient: true, spellListId: spellList.id } } } };
+      } });
   }
   if (!out.length) out.push(traitChange(entry.name, kindOf, desc, origin));
   return out;

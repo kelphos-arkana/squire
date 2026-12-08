@@ -206,9 +206,11 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
     const desc = [subrace.description, ...[...(subrace.traits ?? []).map((t) => `${t.name}: ${t.description}`)]].filter(Boolean).join("\n");
     c = sheet(c, { traits: [...c.sheet.traits, { id: uid(), name: subrace.name, kind: `Subrace${race ? ` of ${race.name}` : ""}`, description: desc, origin }] });
   }
-  if (setup.className.trim()) {
-    const cls = entryFor("class", setup.className, setup.classEntry);
-    if (cls) {
+  const primaryClassEntry = setup.className.trim()
+    ? entryFor("class", setup.className, setup.classEntry)
+    : undefined;
+  if (primaryClassEntry) {
+    const cls = primaryClassEntry;
       // Apply proficiencies, equipment and spellcasting, then only the features earned by `level`.
       const clsChanges = changesFor(cls, c);
       const levelTagged = clsChanges.map((ch) => {
@@ -253,7 +255,7 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
       c = { ...c, classes: c.classes.map((classEntry) => classEntry.name === extraEntry.name ? { ...classEntry, subclass: extraSubclass.name } : classEntry) };
     }
   }
-  if (setup.subclass.trim() && setup.className.trim()) {
+  if (setup.subclass.trim() && primaryClassEntry) {
     // Custom classes may define their own progression; SRD classes gate on their catalog level.
     const requiredLevel = setup.className.startsWith("custom:") || setup.classEntry ? 1 : SUBCLASS_LEVELS[setup.className.trim()] ?? 1;
     const sub = level >= requiredLevel ? entryFor("subclass", setup.subclass, setup.subclassEntry) : undefined;
@@ -265,7 +267,7 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
         return { ch, level: feat?.level };
       });
       c = applyChanges(c, levelTagged.filter(({ level: fl }) => !fl || Number.parseInt(fl, 10) <= level).map(({ ch }) => ch));
-      c = { ...c, classes: c.classes.map((classEntry) => classEntry.name === cls.name ? { ...classEntry, subclass: sub.name } : classEntry) };
+      c = { ...c, classes: c.classes.map((classEntry) => classEntry.name === primaryClassEntry.name ? { ...classEntry, subclass: sub.name } : classEntry) };
     }
   }
   const bg = entryFor("background", setup.background, setup.backgroundEntry);

@@ -155,7 +155,7 @@ export function CustomRaceForm({ onSave, onCancel }: { onSave: (e: CatalogEntry)
   const speedLine = [speed.trim(), movementText && `Other movement: ${movementText}`].filter(Boolean).join("; ");
   const entry: CatalogEntry = {
     id: `initial:race:${name.trim().toLowerCase()}`, source: "homebrew", category: "race", name: name.trim(), description,
-    ...(size ? { size } : {}), speed: speedLine || undefined,
+    ...(size ? { size } : {}), ...(speedLine ? { speed: speedLine } : {}),
     languages: nonEmpty(languages).join("\n"), tools: nonEmpty(tools).join("\n"),
     armorWeapons: [...nonEmpty(armor), ...nonEmpty(weapons)].join("\n"),
     skills: nonEmpty(skills).map((s) => SKILLS.find((k) => k.label.toLowerCase() === s.toLowerCase() || k.key === s.toLowerCase())?.key).filter((k): k is string => !!k),
@@ -302,10 +302,11 @@ export function CustomClassForm({ onSave, onCancel }: { onSave: (e: CatalogEntry
   const [multiclassProfs, setMulticlassProfs] = useState<string[]>([]);
 
   const saveAbility = ABILITIES.find((a) => a.key === primaryAbility || a.label.toLowerCase() === spellAbility.toLowerCase())?.key;
+  const skillChoicesText = [skillCount.trim() && `Choose ${skillCount.trim()}`, skillChoices.trim()].filter(Boolean).join(": ");
   const entry: CatalogEntry = {
     id: `initial:class:${name.trim().toLowerCase()}`, source: "homebrew", category: "class", name: name.trim(), description,
     ...(hitDie ? { hitDie } : {}), ...(hasSpellcasting && saveAbility ? { spellcasting: saveAbility } : {}),
-    saves, skillChoices: [skillCount.trim() && `Choose ${skillCount.trim()}`, skillChoices.trim()].filter(Boolean).join(": ") || undefined,
+    saves, ...(skillChoicesText ? { skillChoices: skillChoicesText } : {}),
     armorWeapons: [...nonEmpty(armor), ...nonEmpty(weapons)].join("\n"), tools: nonEmpty(tools).join("\n"),
     items: equipment.filter((p) => p.name.trim()).map((p) => `${p.name.trim()}${p.description.trim() ? ` (${p.description.trim()})` : ""}`),
     traits: [
@@ -407,7 +408,7 @@ export function CustomSubclassForm({ onSave, onCancel, parentClasses }: { onSave
     ...(parent.trim() ? { parent: parent.trim() } : {}),
     traits: [
       listToTrait("Additional proficiencies", profs), listToTrait("Spells", spells), listToTrait("Feats", feats), listToTrait("Resource pools", resources),
-      ...pairsToTraits(features, "subclass feature"),
+      ...pairsToTraits(features),
     ].filter((t): t is { name: string; description: string } => !!t),
     details: [
       ["Subclass selection level", level.trim() || "1"],

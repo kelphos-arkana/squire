@@ -182,7 +182,13 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
   const race = entryFor("race", setup.race, setup.raceEntry);
   if (race) c = applyChanges(c, changesFor(race, c).filter((ch) => ch.id.startsWith("set-race")));
   const subrace = entryFor("subrace", setup.subrace, setup.subraceEntry);
-  if (subrace) c = applyChanges(c, changesFor(subrace, c));
+  if (subrace) {
+    // changesFor(subrace) would overwrite the race field with the subrace name; keep it as a trait instead.
+    c = applyChanges(c, changesFor(subrace, c).filter((ch) => !ch.id.startsWith("set-race")));
+    const origin: Origin = { source: subrace.source, entryId: subrace.id };
+    const desc = [subrace.description, ...[...(subrace.traits ?? []).map((t) => `${t.name}: ${t.description}`)]].filter(Boolean).join("\n");
+    c = sheet(c, { traits: [...c.sheet.traits, { id: uid(), name: subrace.name, kind: `Subrace${race ? ` of ${race.name}` : ""}`, description: desc, origin }] });
+  }
   if (setup.className.trim()) {
     const cls = entryFor("class", setup.className, setup.classEntry);
     if (cls) {

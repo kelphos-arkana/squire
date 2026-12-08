@@ -64,6 +64,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim()) { setError("Please give your character a name."); return; }
+    if (!abilityConfirmed) { setError("Please confirm your ability scores before creating the character."); return; }
     const base = newCharacter({ name: name.trim(), image });
     const character = applyInitialSetup(base, {
       name: name.trim(),
@@ -152,12 +153,12 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
           {error && <p role="alert" className="font-semibold text-destructive">⚠ {error}</p>}
 
           <div className="flex flex-col gap-2">
-            <ChoiceField label="Race" options={races} value={race} onChange={(v) => { setRace(v); setSubrace(""); }} allowEmpty />
+            <ChoiceField label="Race" options={races} value={race} onChange={(v) => { setRace(v); setSubrace(""); setAbilityConfirmed(false); }} allowEmpty />
             {editorButton("race", "race")}
           </div>
           {!isCustom(race) && subraces.length > 0 && (
             <div className="flex flex-col gap-2">
-              <ChoiceField label="Subrace" options={subraces} value={subrace} onChange={setSubrace} allowEmpty />
+              <ChoiceField label="Subrace" options={subraces} value={subrace} onChange={(v) => { setSubrace(v); setAbilityConfirmed(false); }} allowEmpty />
               {editorButton("subrace", "subrace")}
             </div>
           )}
@@ -218,7 +219,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
             choiceBonus={raceAbilityEntry?.abilityBonusChoices ?? subraceAbilityEntry?.abilityBonusChoices}
             onChange={(base, choices, method, confirmed) => {
               setAbilityScores(base); setAbilityChoices(choices); setAbilityMethod(method);
-              if (confirmed) setAbilityConfirmed(true);
+              setAbilityConfirmed(!!confirmed);
             }}
           />
 

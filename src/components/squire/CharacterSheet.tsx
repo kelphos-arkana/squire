@@ -117,6 +117,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       <Section title="Traits & Abilities">
         <EditableList items={s.traits} onChange={(traits) => set({ traits })} addLabel="Add trait or ability" itemLabel={(t) => t.name || "trait"}
           make={() => ({ id: uid(), name: "", kind: "", description: "" })}
+          details={(t) => t.description.trim() ? <><span className="mb-2 block text-sm font-semibold uppercase text-muted-foreground">{t.kind || "Trait or ability"}</span>{t.description}</> : null}
           render={(t, u) => (<><Grid><TextField label="Name" value={t.name} onChange={(name) => u({ name })} /><TextField label="Type (feat, racial, class…)" value={t.kind} onChange={(kind) => u({ kind })} /></Grid><TextField label="Description" value={t.description} onChange={(description) => u({ description })} multiline /></>)} />
       </Section>
 

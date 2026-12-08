@@ -115,13 +115,12 @@ export function calculations(character: Character): Calculation[] {
   add("sheet:hpMax", "Maximum hit points", maxHP, ["ability:con", "level"], [hp, c.classes.map(k => [k.id, k.level, k.hitDie])], false);
   const armor = stats?.armor ?? { rule: "unarmored" as const, base: "10", shield: "0", itemId: "" };
   const equippedArmor = c.sheet.items.find(i => i.id === armor.itemId);
-  // Read the selected armor's rules from its saved item details as well as the
-  // configuration fields. This keeps AC correct even if those fields were stale
-  // or the item was added from a catalog/homebrew source.
+  // Resolve the selected item's AC and category from its saved details. This
+  // avoids relying on stale configuration values when armor is equipped.
   const itemArmorClass = equippedArmor?.notes.match(/(?:^|;)\s*Armor class:\s*(\d+)/i)?.[1];
   const itemArmorCategory = equippedArmor?.notes.match(/(?:^|;)\s*Category:\s*(light|medium|heavy) armor/i)?.[1]?.toLowerCase();
-  const itemArmorClass = equippedArmor?.notes.match(/(?:^|;)\s*Armor class:\s*(\d+)/i)?.[1];
-  const itemArmorCategory = equippedArmor?.notes.match(/(?:^|;)\s*Category:\s*(light|medium|heavy) armor/i)?.[1]?.toLowerCase();
+  const armorBase = itemArmorClass ?? armor.base;
+  const armorRule = itemArmorCategory ?? armor.rule;
   const dex = get("ability:dex");
   const armorDex = armorRule === "heavy" || armorRule === "custom" ? 0 : dex === null ? null : armorRule === "medium" ? Math.min(2, dex) : dex;
   add("sheet:ac", "Armor class", sum(numberValue(armorBase), armorDex, numberValue(armor.shield)), armorRule === "heavy" || armorRule === "custom" ? [] : ["ability:dex"], [armor, equippedArmor, armorBase, armorRule], false);

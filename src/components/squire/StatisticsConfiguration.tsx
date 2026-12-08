@@ -3,7 +3,6 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ABILITIES, uid, type AbilityKey, type Character } from "@/lib/character";
 import { calculations, type Statistics } from "@/lib/statistics";
-import { SRD } from "@/lib/srd";
 import { Grid, TextField, CheckField } from "./fields";
 import { DerivedControls } from "./StatisticsContext";
 
@@ -30,6 +29,25 @@ export function StatisticsConfiguration({ character: c, onChange, kind }: { char
   const hp = stats.hp;
   const armor = stats.armor ?? { rule: "unarmored" as const, base: "10", shield: "0", itemId: "" };
   const armorItems = c.sheet.items.filter(i => SRD.find(e => e.id === i.origin?.entryId)?.category === "armor");
+  const armorTypes = [
+    { value: "unarmored", label: "Unarmored — AC 10 + DEX", rule: "unarmored", base: "10" },
+    { value: "padded", label: "Padded (Light) — AC 11 + DEX", rule: "light", base: "11" },
+    { value: "leather", label: "Leather (Light) — AC 11 + DEX", rule: "light", base: "11" },
+    { value: "studded-leather", label: "Studded leather (Light) — AC 12 + DEX", rule: "light", base: "12" },
+    { value: "hide", label: "Hide (Medium) — AC 12 + DEX (max +2)", rule: "medium", base: "12" },
+    { value: "chain-shirt", label: "Chain shirt (Medium) — AC 13 + DEX (max +2)", rule: "medium", base: "13" },
+    { value: "scale-mail", label: "Scale mail (Medium) — AC 14 + DEX (max +2)", rule: "medium", base: "14" },
+    { value: "breastplate", label: "Breastplate (Medium) — AC 14 + DEX (max +2)", rule: "medium", base: "14" },
+    { value: "half-plate", label: "Half plate (Medium) — AC 15 + DEX (max +2)", rule: "medium", base: "15" },
+    { value: "ring-mail", label: "Ring mail (Heavy) — AC 14", rule: "heavy", base: "14" },
+    { value: "chain-mail", label: "Chain mail (Heavy) — AC 16", rule: "heavy", base: "16" },
+    { value: "splint", label: "Splint (Heavy) — AC 17", rule: "heavy", base: "17" },
+    { value: "plate", label: "Plate (Heavy) — AC 18", rule: "heavy", base: "18" },
+    { value: "custom", label: "Custom armor", rule: "custom", base: armor.base },
+  ] as const;
+  const legacyType = armor.itemId ? "custom" : "unarmored";
+  const selectedArmor = armorTypes.find(option => option.value === (armor as typeof armor & { type?: string }).type)
+    ?? armorTypes.find(option => option.value === legacyType)!;
   return <div className="mt-5 flex flex-col gap-4">
     <fieldset className="border border-foreground p-3"><legend className="px-1 font-display text-lg font-semibold">Hit point calculation</legend>
       <Choice label="Hit point method" value={hp?.method ?? "none"} options={[{ value: "none", label: "Not configured" }, { value: "average", label: "Fixed average per level" }, { value: "rolled", label: "Enter rolls per level" }]} onChange={method => {
@@ -41,18 +59,11 @@ export function StatisticsConfiguration({ character: c, onChange, kind }: { char
       </>}
     </fieldset>
     <fieldset className="border border-foreground p-3"><legend className="px-1 font-display text-lg font-semibold">Armor configuration</legend><Grid>
-      <Choice label="Armor from backpack" value={armor.itemId} options={[{ value: "", label: "Manual / unarmored configuration" }, ...armorItems.map(i => ({ value: i.id, label: i.name }))]} onChange={itemId => {
-        const item = c.sheet.items.find(i => i.id === itemId);
-        const entry = SRD.find(e => e.id === item?.origin?.entryId);
-        const detail = (label: string) => entry?.details?.find(([key]) => key.toLowerCase() === label.toLowerCase())?.[1]
-          ?? item?.notes.match(new RegExp(`${label}:\\s*([^;\\n]+)`, "i"))?.[1];
-        const category = detail("Category")?.toLowerCase();
-        const base = detail("Armor class")?.match(/^\s*(\d+)/)?.[1];
-        const rule = category?.startsWith("light") ? "light" : category?.startsWith("medium") ? "medium" : category?.startsWith("heavy") ? "heavy" : "unarmored";
-        set({ armor: itemId && base ? { ...armor, itemId, base, rule } : { ...armor, itemId: "", rule: "unarmored", base: "10" } });
+      <Choice label="Armor type" value={selectedArmor.value} options={armorTypes.map(option => ({ value: option.value, label: option.label }))} onChange={type => {
+        const selected = armorTypes.find(option => option.value === type) ?? armorTypes[0];
+        set({ armor: { ...armor, type, itemId: "", rule: selected.rule, base: selected.base } });
       }} />
-      <Choice label="Armor rule" value={armor.rule} options={[{ value: "unarmored", label: "Unarmored: base + Dexterity" }, { value: "light", label: "Light: base + Dexterity" }, { value: "medium", label: "Medium: base + Dexterity (cap +2)" }, { value: "heavy", label: "Heavy: fixed base" }, { value: "custom", label: "Custom: base and configured bonuses" }]} onChange={rule => set({ armor: { ...armor, rule: rule as typeof armor.rule } })} />
-      <TextField label="Armor base" value={armor.base} commitOnBlur onChange={base => set({ armor: { ...armor, base } })} />
+      {selectedArmor.value === "custom" && <TextField label="Armor base" value={armor.base} commitOnBlur onChange={base => set({ armor: { ...armor, base } })} />}
       <TextField label="Shield AC bonus" value={armor.shield} commitOnBlur onChange={shield => set({ armor: { ...armor, shield } })} />
     </Grid></fieldset>
   </div>;

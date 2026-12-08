@@ -16,20 +16,39 @@ export function ActionDialog({
   damageAbilityModifier?: string;
 }) {
   const [attack, setAttack] = useState<DiceResult | null>(null);
+  const [attackRolls, setAttackRolls] = useState<DiceResult[]>([]);
+  const [chosenAttack, setChosenAttack] = useState(0);
+  const [attackMode, setAttackMode] = useState<"normal" | "advantage" | "disadvantage">("normal");
   const [damage, setDamage] = useState<DiceResult | null>(null);
   const [error, setError] = useState("");
   const attackRequired = needsAttack(action);
   const hasDamage = !!action.damage.trim();
 
-  const execute = (kind: "attack" | "damage") => {
+  const executeAttack = (mode: "normal" | "advantage" | "disadvantage") => {
     setError("");
     try {
-      if (kind === "attack") {
-        setAttack(rollDice(action.attackDie, [action.bonus, action.attackModifier]));
-        setDamage(null);
-      } else {
-        setDamage(rollDice(action.damage, [action.damageModifier, damageAbilityModifier]));
-      }
+      const count = mode === "normal" ? 1 : 2;
+      const rolls = Array.from({ length: count }, () => rollDice(action.attackDie, [action.bonus, action.attackModifier]));
+      const faceValues = rolls.map(sumFaces);
+      const chosen = mode === "advantage"
+        ? faceValues.indexOf(Math.max(...faceValues))
+        : mode === "disadvantage"
+          ? faceValues.indexOf(Math.min(...faceValues))
+          : 0;
+      setAttackRolls(rolls);
+      setChosenAttack(chosen);
+      setAttackMode(mode);
+      setAttack(rolls[chosen] ?? null);
+      setDamage(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to roll these dice.");
+    }
+  };
+
+  const executeDamage = () => {
+    setError("");
+    try {
+      setDamage(rollDice(action.damage, [action.damageModifier, damageAbilityModifier]));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to roll these dice.");
     }
@@ -55,14 +74,22 @@ export function ActionDialog({
 
         {attackRequired && (
           <section className="flex flex-col items-center gap-4 py-2">
-            {attack && <AttackResult result={attack} />}
+            {attack && <AttackResult result={attack} rolls={attackRolls} chosenIndex={chosenAttack} mode={attackMode} />}
             <Button
               className="squire-btn squire-btn-primary h-auto min-h-14 w-full whitespace-normal text-lg"
-              onClick={() => execute("attack")}
+              onClick={() => executeAttack("normal")}
             >
               <Dices aria-hidden />
               {attack ? "Roll for attack" : "Attack roll"}
             </Button>
+            <div className="grid w-full grid-cols-2 gap-2">
+              <Button variant="outline" className="squire-btn h-auto min-h-11 w-full whitespace-normal px-2 text-sm" onClick={() => executeAttack("advantage")}>
+                Roll Advantage
+              </Button>
+              <Button variant="outline" className="squire-btn h-auto min-h-11 w-full whitespace-normal px-2 text-sm" onClick={() => executeAttack("disadvantage")}>
+                Roll Disadvantage
+              </Button>
+            </div>
           </section>
         )}
 
@@ -71,7 +98,7 @@ export function ActionDialog({
             {damage && <DamageResult result={damage} damageType={action.damageType} />}
             <Button
               className="squire-btn squire-btn-primary h-auto min-h-14 w-full whitespace-normal text-lg"
-              onClick={() => execute("damage")}
+              onClick={executeDamage}
             >
               <Dices aria-hidden />
               Roll for damage
@@ -89,18 +116,25 @@ export function ActionDialog({
   );
 }
 
-function AttackResult({ result }: { result: DiceResult }) {
-  const faceValue = sumFaces(result);
+function AttackResult({ result, rolls, chosenIndex, mode }: { result: DiceResult; rolls: DiceResult[]; chosenIndex: number; mode: "normal" | "advantage" | "disadvantage" }) {
   const sides = getSides(result.dice[0]?.notation || "d20");
 
   return (
     <div role="status" aria-live="polite" aria-atomic="true" className="flex w-full flex-col items-center gap-3 py-2">
-      <DieFace sides={sides} value={faceValue} />
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        {rolls.map((roll, index) => (
+          <div key={index} className="flex flex-col items-center gap-1">
+            <DieFace sides={sides} value={sumFaces(roll)} />
+            {rolls.length > 1 && <span className={`text-xs font-semibold ${index === chosenIndex ? "text-foreground" : "text-muted-foreground"}`}>{index === chosenIndex ? "Kept" : "Discarded"}</span>}
+          </div>
+        ))}
+      </div>
+      {mode !== "normal" && <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{mode === "advantage" ? "Advantage" : "Disadvantage"}</p>}
       <div className="text-center">
         <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Total</p>
         <p className="font-display text-4xl font-bold tabular-nums">{result.total}</p>
       </div>
-      <RollBreakdown result={result} />
+      <RollBreakdown result={result} additionalRolls={rolls.length > 1 ? rolls.filter((_, index) => index !== chosenIndex) : []} />
     </div>
   );
 }
@@ -165,7 +199,7 @@ function sumFaces(result: DiceResult) {
   return result.dice.reduce((sum, die) => sum + die.values.reduce((a, b) => a + b, 0), 0);
 }
 
-function RollBreakdown({ result }: { result: DiceResult }) {
+function RollBreakdown({ result, additionalRolls = [] }: { result: DiceResult; additionalRolls?: DiceResult[] }) {
   return (
     <details className="w-full rounded-md border border-border text-left text-sm">
       <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 font-semibold [&::-webkit-details-marker]:hidden">
@@ -173,6 +207,7 @@ function RollBreakdown({ result }: { result: DiceResult }) {
         <ChevronDown aria-hidden className="size-4 shrink-0" />
       </summary>
       <div className="flex flex-col gap-2 border-t border-border px-3 py-3">
+        {additionalRolls.map((roll, rollIndex) => <div key={`discarded-${rollIndex}`} className="flex justify-between gap-3"><span className="text-muted-foreground">Discarded d20</span><span className="font-medium tabular-nums">{sumFaces(roll)}</span></div>)}
         {result.dice.map((die, index) => (
           <div key={`${die.notation}-${index}`} className="flex justify-between gap-3">
             <span className="text-muted-foreground">{die.notation}</span>

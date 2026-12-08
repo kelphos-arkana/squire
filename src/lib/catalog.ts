@@ -182,7 +182,7 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
   const custom = (category: CategoryId, value: string): CatalogEntry =>
     ({ id: `initial:${category}:${value.toLowerCase()}`, source: "homebrew", category, name: value });
   const entryFor = (category: CategoryId, value: string, customEntry?: CatalogEntry): CatalogEntry | undefined => {
-    if (customEntry && customEntry.name.trim()) return { ...customEntry, category };
+    if (value.startsWith("custom:") && customEntry && customEntry.name.trim()) return { ...customEntry, category };
     if (value.startsWith("custom:")) {
       const n = value.slice("custom:".length).trim();
       return n ? custom(category, n) : undefined;

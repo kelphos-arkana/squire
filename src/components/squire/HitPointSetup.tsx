@@ -55,6 +55,7 @@ export function HitPointSetup({ classes, constitutionScore, onChange }: {
     onChange({ method: "rolling", constitutionModifier: conMod, levels: updated, total: updated.reduce((sum, x) => sum + x.hp, 0) }, false);
   };
   const currentTotal = levels.reduce((sum, x) => sum + x.hp, 0);
+  const allRolled = method !== "rolling" || levels.slice(1).every((entry) => !!rolls[`${entry.className}:${entry.level}`]);
 
   return <section className="flex flex-col gap-3">
     <div><h3 className="font-display text-xl font-bold">Hit points</h3>
@@ -68,11 +69,11 @@ export function HitPointSetup({ classes, constitutionScore, onChange }: {
     {method === "rolling" && <button type="button" className="squire-btn self-start" onClick={rerollAll}>Roll hit dice</button>}
     <div className="flex flex-col gap-2">
       {levels.map((entry, index) => <div key={index} className="flex items-center justify-between gap-3 border-b border-border py-2 text-sm">
-        <div><strong>{entry.className} {entry.level}</strong><div className="text-muted-foreground">{index === 0 ? "Maximum" : method === "average" ? "Average" : "Rolled"} {entry.hitDie}: {entry.rolls[0]}</div></div>
+        <div><strong>{entry.className} {entry.level}</strong><div className="text-muted-foreground">{index === 0 ? "Maximum" : method === "average" ? "Average" : rolls[`${entry.className}:${entry.level}`] ? "Rolled" : "Average preview"} {entry.hitDie}: {entry.rolls[0]}</div></div>
         <strong>{entry.hp} HP</strong>
       </div>)}
     </div>
     <div className="border border-foreground p-3 flex items-center justify-between"><strong>Total hit points</strong><strong className="text-xl">{currentTotal}</strong></div>
-    <button type="button" className="squire-btn squire-btn-primary" onClick={() => publish(method, rolls, true)}>Confirm hit points</button>
+    <button type="button" className="squire-btn squire-btn-primary" disabled={!allRolled} onClick={() => publish(method, rolls, true)}>Confirm hit points</button>
   </section>;
 }

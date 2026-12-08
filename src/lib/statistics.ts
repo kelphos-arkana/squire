@@ -119,7 +119,7 @@ export function calculations(character: Character): Calculation[] {
   const armorRule = armor.rule;
   const dex = get("ability:dex");
   const armorDex = armorRule === "heavy" || armorRule === "custom" ? 0 : dex === null ? null : armorRule === "medium" ? Math.min(2, dex) : dex;
-  add("sheet:ac", "Armor class", sum(numberValue(armorBase), armorDex, numberValue(armor.shield)), armorRule === "heavy" || armorRule === "custom" ? [] : ["ability:dex"], [armor, equippedArmor, armorBase, armorRule], false);
+  add("sheet:ac", "Armor class", sum(numberValue(armorBase), armorDex, numberValue(armor.shield)), armorRule === "heavy" || armorRule === "custom" ? [] : ["ability:dex"], [armor, armorBase, armorRule], false);
   c.sheet.spellLists.forEach(list => {
     const ability = list.abilityKey ?? ABILITIES.find(a => a.label.toLowerCase() === list.ability.toLowerCase() || a.key === list.ability.toLowerCase())?.key;
     const mod = ability ? get(`ability:${ability}`) : null;

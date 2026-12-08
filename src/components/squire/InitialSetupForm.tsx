@@ -1,11 +1,12 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { newCharacter, type Character } from "@/lib/character";
+import { ABILITIES, newCharacter, type AbilityKey, type Character } from "@/lib/character";
 import { applyInitialSetup, type CatalogEntry } from "@/lib/catalog";
 import { SRD, SUBCLASS_LEVELS } from "@/lib/srd";
 import { resizeImage } from "./CharacterForm";
 import { TextField } from "./fields";
 import { CustomRaceForm, CustomSubraceForm, CustomClassForm, CustomSubclassForm, CustomBackgroundForm } from "./CustomContentForms";
+import { AbilityScoreSetup } from "./AbilityScoreSetup";
 
 const CUSTOM = "custom:";
 const of = (category: string, parent?: string) =>
@@ -40,6 +41,10 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
   const [subclass, setSubclass] = useState("");
   const [background, setBackground] = useState("");
   const [error, setError] = useState("");
+  const [abilityScores, setAbilityScores] = useState<Partial<Record<AbilityKey, number>>>({});
+  const [abilityChoices, setAbilityChoices] = useState<AbilityKey[]>([]);
+  const [abilityMethod, setAbilityMethod] = useState<"manual" | "rolling" | "pointBuy" | "standardArray">("standardArray");
+  const [abilityConfirmed, setAbilityConfirmed] = useState(false);
   const [customForm, setCustomForm] = useState<CustomCategory | null>(null);
   // Full custom entries produced by the dedicated editors (character-specific; never added to the global catalog).
   const [customEntries, setCustomEntries] = useState<Partial<Record<CustomCategory, CatalogEntry>>>({});
@@ -71,6 +76,9 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
       classEntry: customEntries.class,
       subclassEntry: customEntries.subclass,
       backgroundEntry: customEntries.background,
+      abilityScores,
+      abilityChoices,
+      abilityMethod,
     });
     onSubmit(character);
     onOpenChange(false);
@@ -200,8 +208,20 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
             )}
           </div>
 
+          <AbilityScoreSetup
+            fixedBonuses={Object.fromEntries(ABILITIES.map((a) => [a.key,
+              (customEntries.race?.abilityBonuses?.[a.key] ?? SRD.find((e) => e.category === "race" && e.name === race)?.abilityBonuses?.[a.key] ?? 0) +
+              (customEntries.subrace?.abilityBonuses?.[a.key] ?? SRD.find((e) => e.category === "subrace" && e.name === subrace)?.abilityBonuses?.[a.key] ?? 0)
+            ])) as Partial<Record<AbilityKey, number>>}
+            choiceBonus={customEntries.race?.abilityBonusChoices ?? SRD.find((e) => e.category === "race" && e.name === race)?.abilityBonusChoices ?? customEntries.subrace?.abilityBonusChoices ?? SRD.find((e) => e.category === "subrace" && e.name === subrace)?.abilityBonusChoices}
+            onChange={(base, choices, method, confirmed) => {
+              setAbilityScores(base); setAbilityChoices(choices); setAbilityMethod(method);
+              if (confirmed) setAbilityConfirmed(true);
+            }}
+          />
+
           <div className="flex flex-wrap gap-3 pt-2">
-            <button type="submit" className="squire-btn squire-btn-primary">Create character</button>
+            <button type="submit" className="squire-btn squire-btn-primary" disabled={!abilityConfirmed}>Create character</button>
             <button type="button" className="squire-btn" onClick={() => onOpenChange(false)}>Cancel</button>
           </div>
         </form>

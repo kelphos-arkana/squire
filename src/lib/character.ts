@@ -56,9 +56,12 @@ export interface Dnd5eSheet {
   appearance: string; personality: string; ideals: string; bonds: string; flaws: string;
 }
 
+export interface AbilityScoreGeneration { method: "manual" | "rolling" | "pointBuy" | "standardArray"; base: Record<AbilityKey, number>; bonuses: Record<AbilityKey, number>; final: Record<AbilityKey, number>; }
+
 export interface Character {
   id: string; system: GameSystemId; name: string; image: string;
   classes: ClassEntry[]; level: string; sheet: Dnd5eSheet; updatedAt: number; statistics?: Statistics;
+  abilityScoreGeneration?: AbilityScoreGeneration;
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);

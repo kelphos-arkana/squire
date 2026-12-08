@@ -60,6 +60,32 @@ describe("initial character setup", () => {
     expect(homebrewStore.list().length).toBe(homebrewBefore);
   });
 
+  it("stores base scores and applies race and subrace bonuses once", () => {
+    const c = setup({ race: "Dwarf", subrace: "Hill Dwarf", abilityMethod: "standardArray", abilityScores: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 } });
+    expect(c.abilityScoreGeneration).toMatchObject({
+      base: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 },
+      bonuses: { str: 0, dex: 0, con: 2, int: 0, wis: 1, cha: 0 },
+      final: { str: 15, dex: 14, con: 15, int: 12, wis: 11, cha: 8 },
+    });
+    expect(c.sheet.abilities.con.score).toBe("15");
+    expect(c.sheet.abilities.wis.score).toBe("11");
+  });
+
+  it("applies Half-Elf flexible increases to two different chosen abilities", () => {
+    const c = setup({ race: "Half-Elf", abilityMethod: "manual", abilityScores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 15 }, abilityChoices: ["str", "wis"] });
+    expect(c.sheet.abilities.cha.score).toBe("17");
+    expect(c.sheet.abilities.str.score).toBe("11");
+    expect(c.sheet.abilities.wis.score).toBe("11");
+    expect(c.abilityScoreGeneration?.bonuses).toMatchObject({ cha: 2, str: 1, wis: 1 });
+  });
+
+  it("keeps later manual score edits without recalculating the generated breakdown", () => {
+    const c = setup({ race: "Elf", abilityScores: { str: 10, dex: 14, con: 10, int: 10, wis: 10, cha: 10 } });
+    const edited = { ...c, sheet: { ...c.sheet, abilities: { ...c.sheet.abilities, dex: { ...c.sheet.abilities.dex, score: "19" } } } };
+    expect(edited.sheet.abilities.dex.score).toBe("19");
+    expect(edited.abilityScoreGeneration?.final.dex).toBe(16);
+  });
+
   it("requires a name", () => {
     const b = base();
     expect(applyInitialSetup(b, { name: "  ", race: "", subrace: "", className: "Warlock", classLevel: "3", subclass: "", background: "" })).toBe(b);

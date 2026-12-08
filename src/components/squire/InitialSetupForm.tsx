@@ -1,11 +1,12 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { newCharacter, type Character } from "@/lib/character";
+import { ABILITIES, newCharacter, type AbilityKey, type Character } from "@/lib/character";
 import { applyInitialSetup, type CatalogEntry } from "@/lib/catalog";
 import { SRD, SUBCLASS_LEVELS } from "@/lib/srd";
 import { resizeImage } from "./CharacterForm";
 import { TextField } from "./fields";
 import { CustomRaceForm, CustomSubraceForm, CustomClassForm, CustomSubclassForm, CustomBackgroundForm } from "./CustomContentForms";
+import { AbilityScoreSetup } from "./AbilityScoreSetup";
 
 const CUSTOM = "custom:";
 const of = (category: string, parent?: string) =>
@@ -40,6 +41,10 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
   const [subclass, setSubclass] = useState("");
   const [background, setBackground] = useState("");
   const [error, setError] = useState("");
+  const [abilityScores, setAbilityScores] = useState<Partial<Record<AbilityKey, number>>>({});
+  const [abilityChoices, setAbilityChoices] = useState<AbilityKey[]>([]);
+  const [abilityMethod, setAbilityMethod] = useState<"manual" | "rolling" | "pointBuy" | "standardArray">("standardArray");
+  const [abilityConfirmed, setAbilityConfirmed] = useState(false);
   const [customForm, setCustomForm] = useState<CustomCategory | null>(null);
   // Full custom entries produced by the dedicated editors (character-specific; never added to the global catalog).
   const [customEntries, setCustomEntries] = useState<Partial<Record<CustomCategory, CatalogEntry>>>({});
@@ -53,10 +58,13 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
   const isClassCustom = cls.startsWith(CUSTOM);
   const subclassLevel = isClassCustom || customEntries.class ? 1 : SUBCLASS_LEVELS[cls] ?? 3;
   const canChooseSubclass = isClassCustom || !!customEntries.class || (Number.parseInt(level, 10) >= subclassLevel && subclasses.length > 0);
+  const raceAbilityEntry = race.startsWith(CUSTOM) ? customEntries.race : SRD.find((e) => e.category === "race" && e.name === race);
+  const subraceAbilityEntry = subrace.startsWith(CUSTOM) ? customEntries.subrace : SRD.find((e) => e.category === "subrace" && e.name === subrace);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim()) { setError("Please give your character a name."); return; }
+    if (!abilityConfirmed) { setError("Please confirm your ability scores before creating the character."); return; }
     const base = newCharacter({ name: name.trim(), image });
     const character = applyInitialSetup(base, {
       name: name.trim(),
@@ -71,6 +79,9 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
       classEntry: customEntries.class,
       subclassEntry: customEntries.subclass,
       backgroundEntry: customEntries.background,
+      abilityScores,
+      abilityChoices,
+      abilityMethod,
     });
     onSubmit(character);
     onOpenChange(false);
@@ -142,12 +153,12 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
           {error && <p role="alert" className="font-semibold text-destructive">⚠ {error}</p>}
 
           <div className="flex flex-col gap-2">
-            <ChoiceField label="Race" options={races} value={race} onChange={(v) => { setRace(v); setSubrace(""); }} allowEmpty />
+            <ChoiceField label="Race" options={races} value={race} onChange={(v) => { setRace(v); setSubrace(""); setAbilityConfirmed(false); }} allowEmpty />
             {editorButton("race", "race")}
           </div>
           {!isCustom(race) && subraces.length > 0 && (
             <div className="flex flex-col gap-2">
-              <ChoiceField label="Subrace" options={subraces} value={subrace} onChange={setSubrace} allowEmpty />
+              <ChoiceField label="Subrace" options={subraces} value={subrace} onChange={(v) => { setSubrace(v); setAbilityConfirmed(false); }} allowEmpty />
               {editorButton("subrace", "subrace")}
             </div>
           )}
@@ -200,8 +211,20 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
             )}
           </div>
 
+          <AbilityScoreSetup
+            fixedBonuses={Object.fromEntries(ABILITIES.map((a) => [a.key,
+              (raceAbilityEntry?.abilityBonuses?.[a.key] ?? 0) +
+              (subraceAbilityEntry?.abilityBonuses?.[a.key] ?? 0)
+            ])) as Partial<Record<AbilityKey, number>>}
+            choiceBonus={raceAbilityEntry?.abilityBonusChoices ?? subraceAbilityEntry?.abilityBonusChoices}
+            onChange={(base, choices, method, confirmed) => {
+              setAbilityScores(base); setAbilityChoices(choices); setAbilityMethod(method);
+              setAbilityConfirmed(!!confirmed);
+            }}
+          />
+
           <div className="flex flex-wrap gap-3 pt-2">
-            <button type="submit" className="squire-btn squire-btn-primary">Create character</button>
+            <button type="submit" className="squire-btn squire-btn-primary" disabled={!abilityConfirmed}>Create character</button>
             <button type="button" className="squire-btn" onClick={() => onOpenChange(false)}>Cancel</button>
           </div>
         </form>

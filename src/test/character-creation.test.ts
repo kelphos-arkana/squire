@@ -65,6 +65,15 @@ describe("initial character setup", () => {
     expect(applyInitialSetup(b, { name: "  ", race: "", subrace: "", className: "Warlock", classLevel: "3", subclass: "", background: "" })).toBe(b);
   });
 
+  it("marks official skills proficient from a custom background", () => {
+    const bg = { id: "initial:background:scout", source: "homebrew" as const, category: "background" as const, name: "Scout", description: "", skills: ["perception", "survival"] };
+    const c = setup({ background: "custom:Scout", backgroundEntry: bg });
+    expect(c.sheet.background).toBe("Scout");
+    expect(c.sheet.skills.perception).toMatchObject({ proficient: true });
+    expect(c.sheet.skills.survival).toMatchObject({ proficient: true });
+    expect(c.sheet.skills.athletics).toMatchObject({ proficient: false });
+  });
+
   it("grants only class features for levels reached and never duplicates traits", () => {
     const withFeat = (cls: string) => {
       const e = entries.find((x) => x.category === "class" && x.name === cls);

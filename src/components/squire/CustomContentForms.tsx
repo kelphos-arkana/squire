@@ -81,6 +81,25 @@ function PairList({ label, items, onChange, withLevel = false }: { label: string
   );
 }
 
+/** Official 5e skill selector: checkboxes for the 18 skills with their ability; optional max selections. */
+function SkillSelect({ label, values, onChange, max }: { label: string; values: string[]; onChange: (v: string[]) => void; max?: number | undefined }) {
+  const atMax = max !== undefined && values.length >= max;
+  return (
+    <Field label={`${label}${atMax ? ` (up to ${max})` : ""}`}>
+      <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+        {SKILLS.map((s) => (
+          <label key={s.key} className="flex items-center gap-2">
+            <input type="checkbox" className="size-5 accent-foreground" checked={values.includes(s.key)}
+              disabled={atMax && !values.includes(s.key)}
+              onChange={() => onChange(values.includes(s.key) ? values.filter((v) => v !== s.key) : [...values, s.key])} />
+            <span>{s.label} <span className="text-sm text-muted-foreground">({ABILITIES.find((a) => a.key === s.ability)?.short})</span></span>
+          </label>
+        ))}
+      </div>
+    </Field>
+  );
+}
+
 function AbilityIncreases({ values, onChange }: { values: Partial<Record<AbilityKey, string>>; onChange: (v: Partial<Record<AbilityKey, string>>) => void }) {
   return (
     <Field label="Ability score increases">
@@ -158,7 +177,7 @@ export function CustomRaceForm({ onSave, onCancel }: { onSave: (e: CatalogEntry)
     ...(size ? { size } : {}), ...(speedLine ? { speed: speedLine } : {}),
     languages: nonEmpty(languages).join("\n"), tools: nonEmpty(tools).join("\n"),
     armorWeapons: [...nonEmpty(armor), ...nonEmpty(weapons)].join("\n"),
-    skills: nonEmpty(skills).map((s) => SKILLS.find((k) => k.label.toLowerCase() === s.toLowerCase() || k.key === s.toLowerCase())?.key).filter((k): k is string => !!k),
+    skills: nonEmpty(skills),
     traits: [
       bonusText && { name: "Ability Score Increase", description: bonusText },
       listToTrait("Senses", senses), listToTrait("Damage Resistances", resistances), listToTrait("Damage Immunities", immunities),
@@ -190,7 +209,7 @@ export function CustomRaceForm({ onSave, onCancel }: { onSave: (e: CatalogEntry)
       <Collapsible title="Ability scores, languages and proficiencies">
         <AbilityIncreases values={increases} onChange={setIncreases} />
         <ListField label="Languages" values={languages} onChange={setLanguages} placeholder="Common, Elvish, a custom language…" />
-        <ListField label="Skill proficiencies" values={skills} onChange={setSkills} placeholder="Perception, History, custom skill…" />
+        <SkillSelect label="Skill proficiencies" values={skills} onChange={setSkills} />
         <ListField label="Weapon proficiencies" values={weapons} onChange={setWeapons} placeholder="Simple weapons, longbows…" />
         <ListField label="Armor proficiencies" values={armor} onChange={setArmor} placeholder="Light armor, shields…" />
         <ListField label="Tool proficiencies" values={tools} onChange={setTools} placeholder="Thieves' tools, alchemist's supplies…" />
@@ -237,7 +256,7 @@ export function CustomSubraceForm({ onSave, onCancel, parentRaces }: { onSave: (
     ...(parent.trim() ? { parent: parent.trim() } : {}),
     languages: nonEmpty(languages).join("\n"), tools: nonEmpty(tools).join("\n"),
     armorWeapons: [...nonEmpty(armor), ...nonEmpty(weapons)].join("\n"),
-    skills: nonEmpty(skills).map((s) => SKILLS.find((k) => k.label.toLowerCase() === s.toLowerCase() || k.key === s.toLowerCase())?.key).filter((k): k is string => !!k),
+    skills: nonEmpty(skills),
     traits: [
       bonusText && { name: "Ability Score Increase", description: bonusText },
       listToTrait("Additional movement", movement), listToTrait("Senses", senses), listToTrait("Damage Resistances", resistances),
@@ -263,7 +282,7 @@ export function CustomSubraceForm({ onSave, onCancel, parentRaces }: { onSave: (
         <AbilityIncreases values={increases} onChange={setIncreases} />
         <ListField label="Additional movement speeds" values={movement} onChange={setMovement} />
         <ListField label="Additional languages" values={languages} onChange={setLanguages} />
-        <ListField label="Additional skill proficiencies" values={skills} onChange={setSkills} />
+        <SkillSelect label="Additional skill proficiencies" values={skills} onChange={setSkills} />
         <ListField label="Additional weapon proficiencies" values={weapons} onChange={setWeapons} />
         <ListField label="Additional armor proficiencies" values={armor} onChange={setArmor} />
         <ListField label="Additional tool proficiencies" values={tools} onChange={setTools} />
@@ -291,7 +310,7 @@ export function CustomClassForm({ onSave, onCancel }: { onSave: (e: CatalogEntry
   const [armor, setArmor] = useState<string[]>([]);
   const [weapons, setWeapons] = useState<string[]>([]);
   const [tools, setTools] = useState<string[]>([]);
-  const [skillChoices, setSkillChoices] = useState("");
+  const [skillChoices, setSkillChoices] = useState<string[]>([]);
   const [skillCount, setSkillCount] = useState("");
   const [equipment, setEquipment] = useState<Pair[]>([]);
   const [currency, setCurrency] = useState("");
@@ -302,7 +321,7 @@ export function CustomClassForm({ onSave, onCancel }: { onSave: (e: CatalogEntry
   const [multiclassProfs, setMulticlassProfs] = useState<string[]>([]);
 
   const saveAbility = ABILITIES.find((a) => a.key === primaryAbility || a.label.toLowerCase() === spellAbility.toLowerCase())?.key;
-  const skillChoicesText = [skillCount.trim() && `Choose ${skillCount.trim()}`, skillChoices.trim()].filter(Boolean).join(": ");
+  const skillChoicesText = [skillCount.trim() && `Choose ${skillCount.trim()}`, skillChoices.map((k) => SKILLS.find((s) => s.key === k)?.label).filter(Boolean).join(", ")].filter(Boolean).join(": ");
   const entry: CatalogEntry = {
     id: `initial:class:${name.trim().toLowerCase()}`, source: "homebrew", category: "class", name: name.trim(), description,
     ...(hitDie ? { hitDie } : {}), ...(hasSpellcasting && saveAbility ? { spellcasting: saveAbility } : {}),
@@ -352,10 +371,8 @@ export function CustomClassForm({ onSave, onCancel }: { onSave: (e: CatalogEntry
         <ListField label="Armor proficiencies" values={armor} onChange={setArmor} />
         <ListField label="Weapon proficiencies" values={weapons} onChange={setWeapons} />
         <ListField label="Tool proficiencies" values={tools} onChange={setTools} />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Text label="Available skill choices" value={skillChoices} onChange={setSkillChoices} placeholder="Choose from: Arcana, Nature…" />
-          <Text label="Number of skill choices" value={skillCount} onChange={setSkillCount} placeholder="2" />
-        </div>
+        <SkillSelect label="Available skill choices" values={skillChoices} onChange={setSkillChoices} max={Number.parseInt(skillCount, 10) || undefined} />
+        <Text label="Number of skill choices allowed" value={skillCount} onChange={setSkillCount} placeholder="2 (leave empty for no limit)" />
       </Collapsible>
       <Collapsible title="Starting equipment">
         <PairList label="Equipment entries" items={equipment} onChange={setEquipment} />
@@ -466,7 +483,7 @@ export function CustomBackgroundForm({ onSave, onCancel }: { onSave: (e: Catalog
   const entry: CatalogEntry = {
     id: `initial:background:${name.trim().toLowerCase()}`, source: "homebrew", category: "background", name: name.trim(), description,
     languages: nonEmpty(languages).join("\n"), tools: nonEmpty(tools).join("\n"),
-    skills: nonEmpty(skills).map((s) => SKILLS.find((k) => k.label.toLowerCase() === s.toLowerCase() || k.key === s.toLowerCase())?.key).filter((k): k is string => !!k),
+    skills: nonEmpty(skills),
     items: equipment.filter((p) => p.name.trim()).map((p) => `${p.name.trim()}${p.description.trim() ? ` (${p.description.trim()})` : ""}`),
     traits: [listToTrait("Feats", feats), ...pairsToTraits(features)].filter((t): t is { name: string; description: string } => !!t),
     details: [
@@ -482,7 +499,7 @@ export function CustomBackgroundForm({ onSave, onCancel }: { onSave: (e: Catalog
       <Text label="Background name (required)" value={name} onChange={setName} placeholder="e.g. Wandering Chef" />
       <Text label="Description" value={description} onChange={setDescription} multiline />
       <Collapsible title="Proficiencies" defaultOpen>
-        <ListField label="Skill proficiencies" values={skills} onChange={setSkills} placeholder="Insight, Survival, custom skill…" />
+        <SkillSelect label="Skill proficiencies" values={skills} onChange={setSkills} />
         <ListField label="Tool proficiencies" values={tools} onChange={setTools} />
         <ListField label="Languages" values={languages} onChange={setLanguages} />
       </Collapsible>

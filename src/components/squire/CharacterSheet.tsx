@@ -98,7 +98,8 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             ))}
           </div>
         </fieldset>
-        <EditableList items={s.items} onChange={(items) => set({ items })} addLabel="Add item" itemLabel={(i) => i.name || "item"}
+        <EditableList items={s.items} onChange={(items) => set({ items })} addLabel="Add item" itemLabel={(i) => i.name || "Unnamed item"}
+          summary={(i) => <><span>Quantity: {i.quantity || "1"}</span>{i.notes.trim() ? <p className="mt-1 whitespace-pre-wrap">{i.notes}</p> : null}</>}
           make={() => ({ id: uid(), name: "", quantity: "1", notes: "" })}
           render={(i, u) => (<><Grid><TextField label="Item" value={i.name} onChange={(name) => u({ name })} /><TextField label="Quantity" value={i.quantity} onChange={(quantity) => u({ quantity })} /></Grid><TextField label="Notes" value={i.notes} onChange={(notes) => u({ notes })} /></>)} />
       </Section>

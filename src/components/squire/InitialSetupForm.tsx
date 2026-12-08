@@ -211,7 +211,13 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
             {additionalClasses.map((entry, index) => <div key={index} className="flex flex-col gap-2 border-t border-border pt-3">
               <ChoiceField label={`Additional class ${index + 1}`} options={classes.filter((name) => name !== cls && !additionalClasses.some((other, i) => i !== index && other.name === name))} value={entry.name} onChange={(value) => { setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, name: value, subclass: "" } : item)); setHitPoints(undefined); setHitPointsConfirmed(false); }} allowEmpty />
               {entry.name && Number(entry.level) >= (SUBCLASS_LEVELS[entry.name] ?? 99) && (
-                <ChoiceField label={entry.name + " subclass (from level " + SUBCLASS_LEVELS[entry.name] + ")"} options={of("subclass", entry.name)} value={entry.subclass} onChange={(value) => setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, subclass: value } : item))} allowEmpty />
+                <div className="flex min-w-0 flex-col gap-1">
+                  <label className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{entry.name} subclass (from level {SUBCLASS_LEVELS[entry.name]})</label>
+                  <select className="squire-input" value={entry.subclass} onChange={(event) => setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, subclass: event.target.value } : item))}>
+                    <option value="">—</option>
+                    {of("subclass", entry.name).map((option) => <option key={option} value={option}>{option}</option>)}
+                  </select>
+                </div>
               )}
               {entry.name && Number(entry.level) < (SUBCLASS_LEVELS[entry.name] ?? 99) && (
                 <p className="text-sm text-muted-foreground">{entry.name} chooses a subclass at level {SUBCLASS_LEVELS[entry.name] ?? "—"}.</p>

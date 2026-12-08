@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Dices, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { needsAttack, needsSave, rollDice, type Action, type DiceResult } from "@/lib/actions";
 
 export function ActionDialog({
@@ -18,191 +18,98 @@ export function ActionDialog({
   const [error, setError] = useState("");
   const attackRequired = needsAttack(action);
   const hasDamage = !!action.damage.trim();
+
   const execute = (kind: "attack" | "damage") => {
     setError("");
     try {
-      if (kind === "attack")
+      if (kind === "attack") {
         setAttack(rollDice(action.attackDie, [action.bonus, action.attackModifier]));
-      else setDamage(rollDice(action.damage, [action.damageModifier]));
+        setDamage(null);
+      } else {
+        setDamage(rollDice(action.damage, [action.damageModifier]));
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to roll these dice.");
     }
   };
+
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[85dvh] w-[calc(100%-1.5rem)] overflow-y-auto rounded-none border-2 border-foreground p-4 sm:p-6 [&>button:last-child]:size-11 [&>button:last-child]:right-1 [&>button:last-child]:top-1">
-        <DialogTitle className="pr-10 font-display text-2xl tracking-normal break-words">
+        <DialogTitle className="pr-10 text-center font-display text-2xl tracking-normal break-words">
           {action.name || (spell ? "Spell" : "Combat action")}
         </DialogTitle>
-        <DialogDescription className="text-base">
-          {attackRequired
-            ? "Roll confirms only the attack dice. Damage is rolled separately; you decide whether the attack hits."
-            : hasDamage
-              ? "Roll Damage confirms only the damage dice. No target saving throw will be rolled."
-              : "No dice roll is configured for this action."}
-        </DialogDescription>
-        <div className="flex flex-col gap-3 break-words">
-          {spell && (
-            <p>
-              <strong>Spell level:</strong> {action.level || "—"}
-              {action.castingAttribute && (
-                <>
-                  <br />
-                  <strong>Casting attribute:</strong> {action.castingAttribute}
-                </>
-              )}
-            </p>
-          )}
-          {needsSave(action) && (
-            <div className="border-2 border-foreground p-3">
+
+        {(needsSave(action) || action.effects) && (
+          <div className="flex flex-col gap-2 text-sm">
+            {needsSave(action) && (
               <p>
-                <strong>Target saving throw:</strong> {action.saveAbility || "Not specified"}
+                <strong>Saving throw:</strong> {action.saveAbility || "Not specified"} · <strong>DC:</strong> {action.saveDC || "—"}
               </p>
-              <p>
-                <strong>Save DC:</strong> {action.saveDC || "Not specified"}
-              </p>
-              <p>The target makes this saving throw.</p>
-            </div>
-          )}
-          {action.effects && (
-            <p className="whitespace-pre-wrap">
-              <strong>Effects / notes:</strong> {action.effects}
-            </p>
-          )}
-          {attackRequired && (
-            <div className="flex flex-col gap-2">
-              <p>
-                <strong>{spell ? "Spell attack" : "Attack"} dice:</strong>{" "}
-                {action.attackDie || "Not specified"}
-              </p>
-              <p>
-                <strong>{spell ? "Spell attack bonus" : "Attack bonus"}:</strong>{" "}
-                {action.bonus || "0"}
-              </p>
-              {action.attackModifier && (
-                <p>
-                  <strong>Additional attack modifier:</strong> {action.attackModifier}
-                </p>
-              )}
-              {attack && (
-                <Result
-                  result={attack}
-                  damage={false}
-                  damageType=""
-                  bonus={action.bonus}
-                  extra={action.attackModifier}
-                  spell={spell}
-                />
-              )}
-              <Button
-                className="squire-btn squire-btn-primary h-auto whitespace-normal"
-                onClick={() => execute("attack")}
-              >
-                <Dices aria-hidden />
-                {attack ? "Roll Again" : "Roll"}
-              </Button>
-            </div>
-          )}
-          {hasDamage && (
-            <div className="flex flex-col gap-2">
-              <p>
-                <strong>Damage dice:</strong> {action.damage}
-                {action.damageType && ` (${action.damageType})`}
-              </p>
-              <p>
-                <strong>Additional damage modifier:</strong> {action.damageModifier || "0"}
-              </p>
-              {damage && (
-                <Result
-                  result={damage}
-                  damage
-                  damageType={action.damageType}
-                  bonus=""
-                  extra=""
-                  spell={spell}
-                />
-              )}
-              {(!attackRequired || attack) && (
-                <>
-                  <p>
-                    Confirm a separate damage roll: {action.damage}
-                    {action.damageModifier && `; modifier ${action.damageModifier}`}.
-                  </p>
-                  <Button
-                    className="squire-btn squire-btn-primary h-auto whitespace-normal"
-                    onClick={() => execute("damage")}
-                  >
-                    <Dices aria-hidden />
-                    {damage ? "Roll Damage Again" : "Roll Damage"}
-                  </Button>
-                </>
-              )}
-            </div>
-          )}
-        </div>
-        {error && (
-          <p role="alert" className="font-semibold">
-            {error}
-          </p>
+            )}
+            {action.effects && <p className="whitespace-pre-wrap">{action.effects}</p>}
+          </div>
         )}
-        <Button variant="outline" className="squire-btn h-auto" onClick={onClose}>
+
+        {attackRequired && (
+          <section className="flex flex-col items-center gap-4 py-2">
+            {attack && <AttackResult result={attack} />}
+            <Button
+              className="squire-btn squire-btn-primary h-auto min-h-14 w-full whitespace-normal text-lg"
+              onClick={() => execute("attack")}
+            >
+              <Dices aria-hidden />
+              {attack ? "Roll for attack" : "Attack roll"}
+            </Button>
+          </section>
+        )}
+
+        {hasDamage && (!attackRequired || attack) && (
+          <section className="flex flex-col items-center gap-3 border-t border-border pt-4">
+            {damage && <DamageResult result={damage} damageType={action.damageType} />}
+            <Button
+              className="squire-btn squire-btn-primary h-auto min-h-14 w-full whitespace-normal text-lg"
+              onClick={() => execute("damage")}
+            >
+              <Dices aria-hidden />
+              {damage ? "Roll for damage" : "Roll for damage"}
+            </Button>
+          </section>
+        )}
+
+        {error && <p role="alert" className="font-semibold">{error}</p>}
+        <Button variant="outline" className="squire-btn h-auto w-full" onClick={onClose}>
           <X aria-hidden />
-          Cancel
+          Close
         </Button>
       </DialogContent>
     </Dialog>
   );
 }
-function Result({
-  result,
-  damage,
-  damageType,
-  bonus,
-  extra,
-  spell,
-}: {
-  result: DiceResult;
-  damage: boolean;
-  damageType: string;
-  bonus: string;
-  extra: string;
-  spell: boolean;
-}) {
+
+function AttackResult({ result }: { result: DiceResult }) {
+  const dieValues = result.dice.flatMap((die) => die.values);
+  const faceValue = dieValues.length === 1 ? dieValues[0] : dieValues.reduce((sum, value) => sum + value, 0);
+
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      aria-atomic="true"
-      className="border-2 border-foreground bg-card p-3"
-    >
-      <h3 className="font-display text-xl font-semibold">
-        {damage ? "Damage result" : "Attack result"}
-      </h3>
-      {result.dice.map((die, i) => (
-        <p key={i}>
-          <strong>{die.notation}:</strong> {die.values.join(" + ")}
-        </p>
-      ))}
-      {!damage && (
-        <>
-          <p>
-            {spell ? "Spell attack bonus" : "Attack bonus"}: {bonus || "0"}
-          </p>
-          {extra && <p>Additional attack modifier: {extra}</p>}
-        </>
-      )}
-      <p>
-        {damage ? "Modifier" : "Combined modifiers"}: {result.modifier >= 0 ? "+" : ""}
-        {result.modifier}
-      </p>
-      <p className="mt-2 text-2xl font-bold">
-        {damage ? "Total damage" : "Total"}: {result.total}
-        {damage && damageType ? ` ${damageType} damage` : ""}
+    <div role="status" aria-live="polite" aria-atomic="true" className="flex w-full flex-col items-center gap-3 py-2">
+      <div className="flex size-36 items-center justify-center rounded-full border-4 border-foreground bg-card">
+        <span className="font-display text-6xl font-bold tabular-nums">{faceValue}</span>
+      </div>
+      <div className="text-center">
+        <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Total</p>
+        <p className="font-display text-4xl font-bold tabular-nums">{result.total}</p>
+      </div>
+    </div>
+  );
+}
+
+function DamageResult({ result, damageType }: { result: DiceResult; damageType: string }) {
+  return (
+    <div role="status" aria-live="polite" aria-atomic="true" className="w-full py-2 text-center">
+      <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Damage</p>
+      <p className="font-display text-4xl font-bold tabular-nums">
+        {result.total}{damageType ? ` ${damageType}` : ""}
       </p>
     </div>
   );

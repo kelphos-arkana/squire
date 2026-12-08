@@ -34,7 +34,7 @@ export interface ClassEntry { id: string; name: string; level: string; hitDie?: 
 export interface Attack { id: string; name: string; bonus: string; damage: string; damageType: string; effects: string; saveRequired: boolean; saveAbility: string; saveDC: string; attackDie?: string; rollMode?: "attack" | "save" | "both" | "neither"; attackModifier?: string; damageModifier?: string; damageAbilityModifier?: boolean; origin?: Origin }
 export interface Item { id: string; name: string; quantity: string; notes: string; origin?: Origin }
 export interface NamedEntry { id: string; name: string; description: string }
-export interface Spell { id: string; name: string; description: string; level?: string; castingAttribute?: string; attackDie?: string; bonus?: string; saveAbility?: string; saveDC?: string; damage?: string; damageType?: string; rollMode?: "attack" | "save" | "both" | "neither"; attackModifier?: string; damageModifier?: string; origin?: Origin }
+export interface Spell { id: string; name: string; description: string; level?: string; castingAttribute?: string; attackDie?: string; bonus?: string; saveAbility?: string; saveDC?: string; damage?: string; damageType?: string; rollMode?: "attack" | "save" | "both" | "neither"; attackModifier?: string; damageModifier?: string; damageAbilityModifier?: boolean; origin?: Origin }
 export interface SpellList { id: string; className: string; ability: string; saveDC: string; attackBonus: string; abilityKey?: AbilityKey | undefined; origin?: Origin }
 export interface SpellLevel { max: string; current: string; spells: Spell[] }
 

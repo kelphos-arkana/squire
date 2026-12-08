@@ -162,12 +162,12 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
           {error && <p role="alert" className="font-semibold text-destructive">⚠ {error}</p>}
 
           <div className="flex flex-col gap-2">
-            <ChoiceField label="Race" options={races} value={race} onChange={(v) => { setRace(v); setSubrace(""); setAbilityConfirmed(false); }} allowEmpty />
+            <ChoiceField label="Race" options={races} value={race} onChange={(v) => { setRace(v); setSubrace(""); setAbilityConfirmed(false); setHitPoints(undefined); setHitPointsConfirmed(false); }} allowEmpty />
             {editorButton("race", "race")}
           </div>
           {!isCustom(race) && subraces.length > 0 && (
             <div className="flex flex-col gap-2">
-              <ChoiceField label="Subrace" options={subraces} value={subrace} onChange={(v) => { setSubrace(v); setAbilityConfirmed(false); }} allowEmpty />
+              <ChoiceField label="Subrace" options={subraces} value={subrace} onChange={(v) => { setSubrace(v); setAbilityConfirmed(false); setHitPoints(undefined); setHitPointsConfirmed(false); }} allowEmpty />
               {editorButton("subrace", "subrace")}
             </div>
           )}

@@ -168,7 +168,7 @@ function RollBreakdown({ result }: { result: DiceResult }) {
     <details className="w-full rounded-md border border-border text-left text-sm">
       <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 font-semibold [&::-webkit-details-marker]:hidden">
         <span>Show roll breakdown</span>
-        <ChevronDown aria-hidden className="size-4 shrink-0 transition-transform [[open]>&]:rotate-180" />
+        <ChevronDown aria-hidden className="size-4 shrink-0" />
       </summary>
       <div className="flex flex-col gap-2 border-t border-border px-3 py-3">
         {result.dice.map((die, index) => (

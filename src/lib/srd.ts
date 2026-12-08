@@ -143,9 +143,30 @@ const S: (string | number)[][] = [
   ["Polymorph", 4, "Transmutation", "1 action", "60 ft.", "Concentration, up to 1 hour", "save", "Wisdom", "", "", "Transform a creature into a new beast form."],
   ["Cone of Cold", 5, "Evocation", "1 action", "Self (60-foot cone)", "Instantaneous", "save", "Constitution", "8d8", "cold", "A blast of cold air."],
 ];
-const SPELLS = S.map(([name, level, school, time, range, duration, rollMode, save, damage, damageType, summary]) =>
-  e("spell", String(name), { description: String(summary), details: [["Level", level === 0 ? "Cantrip" : String(level)], ["School", String(school)], ["Casting time", String(time)], ["Range", String(range)], ["Duration", String(duration)]],
-    spell: { level: String(level), rollMode: rollMode as "attack", saveAbility: String(save), damage: String(damage), damageType: String(damageType) } }));
+const SPELL_CLASSES: Record<string, string[]> = {
+  "Acid Splash": ["Sorcerer", "Wizard"], "Fire Bolt": ["Sorcerer", "Wizard"],
+  "Light": ["Bard", "Cleric", "Sorcerer", "Wizard"], "Mage Hand": ["Bard", "Sorcerer", "Warlock", "Wizard"],
+  "Prestidigitation": ["Bard", "Sorcerer", "Warlock", "Wizard"], "Ray of Frost": ["Sorcerer", "Wizard"],
+  "Sacred Flame": ["Cleric"], "Shocking Grasp": ["Sorcerer", "Wizard"], "Vicious Mockery": ["Bard"],
+  "Eldritch Blast": ["Warlock"], "Guidance": ["Cleric", "Druid"],
+  "Bless": ["Cleric", "Paladin"], "Burning Hands": ["Sorcerer", "Wizard"],
+  "Cure Wounds": ["Bard", "Cleric", "Druid", "Paladin", "Ranger"],
+  "Detect Magic": ["Bard", "Cleric", "Druid", "Paladin", "Ranger", "Sorcerer", "Warlock", "Wizard"],
+  "Healing Word": ["Bard", "Cleric", "Druid"], "Magic Missile": ["Wizard"],
+  "Shield": ["Sorcerer", "Wizard"], "Sleep": ["Bard", "Sorcerer", "Wizard"],
+  "Thunderwave": ["Bard", "Druid", "Sorcerer", "Wizard"],
+  "Hold Person": ["Bard", "Cleric", "Druid", "Sorcerer", "Warlock", "Wizard"],
+  "Invisibility": ["Bard", "Sorcerer", "Warlock", "Wizard"], "Misty Step": ["Sorcerer", "Warlock", "Wizard"],
+  "Scorching Ray": ["Sorcerer", "Wizard"], "Spiritual Weapon": ["Cleric"],
+  "Counterspell": ["Sorcerer", "Warlock", "Wizard"], "Fireball": ["Sorcerer", "Wizard"],
+  "Lightning Bolt": ["Sorcerer", "Wizard"], "Revivify": ["Cleric", "Paladin"],
+  "Polymorph": ["Bard", "Druid", "Sorcerer", "Wizard"], "Cone of Cold": ["Sorcerer", "Wizard"],
+};
+const SPELLS = S.map(([name, level, school, time, range, duration, rollMode, save, damage, damageType, summary]) => {
+  const spellName = String(name);
+  return e("spell", spellName, { description: String(summary), details: [["Level", level === 0 ? "Cantrip" : String(level)], ["School", String(school)], ["Casting time", String(time)], ["Range", String(range)], ["Duration", String(duration)]],
+    spell: { level: String(level), rollMode: rollMode as "attack" | "save" | "both" | "neither", saveAbility: String(save), damage: String(damage), damageType: String(damageType), classes: SPELL_CLASSES[spellName] ?? [], damageAbilityModifier: damageType === "healing" } });
+});
 
 export const SRD: CatalogEntry[] = [
   ...RACES, ...SUBRACES, ...CLASSES, ...SUBCLASSES, ...BACKGROUNDS, ...ALIGNMENTS,

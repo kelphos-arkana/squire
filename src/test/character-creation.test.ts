@@ -91,6 +91,32 @@ describe("initial character setup", () => {
     expect(applyInitialSetup(b, { name: "  ", race: "", subrace: "", className: "Warlock", classLevel: "3", subclass: "", background: "" })).toBe(b);
   });
 
+  it("stores a separate subclass for each multiclass and applies starting-class skill choices", () => {
+    const wizard = entry("Wizard");
+    const wizardSubclass = entries.find((candidate) => candidate.category === "subclass" && candidate.name === "School of Evocation");
+    if (!wizardSubclass) throw new Error("Missing School of Evocation subclass");
+    const c = setup({
+      className: "Fighter",
+      classLevel: "3",
+      subclass: "Champion",
+      additionalClasses: [{ name: "Wizard", level: "2", entry: wizard, subclass: "School of Evocation", subclassEntry: wizardSubclass }],
+      classSkills: ["athletics", "perception"],
+    });
+    expect(c.classes).toMatchObject([
+      { name: "Fighter", level: "3", subclass: "Champion" },
+      { name: "Wizard", level: "2", subclass: "School of Evocation" },
+    ]);
+    expect(c.sheet.skills.athletics.proficient).toBe(true);
+    expect(c.sheet.skills.perception.proficient).toBe(true);
+    expect(c.sheet.traits.some((trait) => trait.name === "Sculpt Spells" && trait.kind.startsWith("Subclass"))).toBe(true);
+  });
+
+  it("does not grant class skill proficiencies unless they were selected", () => {
+    const c = setup({ className: "Fighter", classLevel: "1" });
+    expect(c.sheet.skills.athletics.proficient).toBe(false);
+    expect(c.sheet.skills.perception.proficient).toBe(false);
+  });
+
   it("marks official skills proficient from a custom background", () => {
     const bg = { id: "initial:background:scout", source: "homebrew" as const, category: "background" as const, name: "Scout", description: "", skills: ["perception", "survival"] };
     const c = setup({ background: "custom:Scout", backgroundEntry: bg });

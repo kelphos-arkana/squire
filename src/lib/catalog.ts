@@ -164,7 +164,7 @@ export function dedupeTraitChanges(c: Character, changes: Change[]): Change[] {
 
 // ---- Initial character setup (creation screen) --------------------------------------------------
 export interface InitialSetup {
-  name: string; race: string; subrace: string; className: string; classLevel: string; subclass: string; background: string; additionalClasses?: { name: string; level: string; entry?: CatalogEntry }[]; hitPoints?: { method: "average" | "rolling"; constitutionModifier: number; levels: { className: string; level: number; hitDie: string; rolls: number[]; hp: number }[]; total: number };
+  name: string; race: string; subrace: string; className: string; classLevel: string; subclass: string; background: string; classSkills?: string[]; additionalClasses?: { name: string; level: string; subclass?: string; entry?: CatalogEntry; subclassEntry?: CatalogEntry }[]; hitPoints?: { method: "average" | "rolling"; constitutionModifier: number; levels: { className: string; level: number; hitDie: string; rolls: number[]; hp: number }[]; total: number };
   raceEntry?: CatalogEntry | undefined; subraceEntry?: CatalogEntry | undefined; classEntry?: CatalogEntry | undefined;
   abilityScores?: Partial<Record<AbilityKey, number>>; abilityChoices?: AbilityKey[]; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray";
   subclassEntry?: CatalogEntry | undefined; backgroundEntry?: CatalogEntry | undefined;
@@ -218,6 +218,9 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
       if (added) c = { ...c, classes: [...c.classes.slice(0, -1), { ...added, level: String(level) }] };
     }
   }
+  // Class skill choices belong to the starting class; multiclassing into another class does not grant its initial skill choices under 2014 rules.
+  for (const key of setup.classSkills ?? []) { if (SKILLS.some((skill) => skill.key === key)) c = applyChanges(c, [skillChange(key)]); }
+
   // Additional class entries are applied independently; their levels and hit dice remain attached to each class.
   for (const extraClass of setup.additionalClasses ?? []) {
     const extraLevel = Math.min(20, Math.max(1, Number.parseInt(extraClass.level, 10) || 1));
@@ -232,6 +235,20 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
     c = applyChanges(c, tagged.filter(({ level: fl }) => !fl || Number.parseInt(fl, 10) <= extraLevel).map(({ ch }) => ch));
     const addedClass = c.classes[c.classes.length - 1];
     if (addedClass) c = { ...c, classes: [...c.classes.slice(0, -1), { ...addedClass, level: String(extraLevel), hitDie: extraEntry.hitDie }] };
+    const requiredSubclassLevel = extraClass.entry?.source === "homebrew" ? 1 : SUBCLASS_LEVELS[extraClass.name] ?? 99;
+    const extraSubclass = extraClass.subclass?.trim() && extraLevel >= requiredSubclassLevel
+      ? entryFor("subclass", extraClass.subclass, extraClass.subclassEntry)
+      : undefined;
+    if (extraSubclass) {
+      const subclassChanges = dedupeTraitChanges(c, changesFor(extraSubclass, c).filter((ch) => !ch.id.startsWith("set-race")));
+      const eligible = subclassChanges.map((ch) => {
+        const m = ch.label.match(/Traits & Abilities: add “(.+)”$/);
+        const feat = m && extraSubclass.traits?.find((t) => t.name === m[1]!);
+        return { ch, level: feat?.level };
+      });
+      c = applyChanges(c, eligible.filter(({ level: featureLevel }) => !featureLevel || Number.parseInt(featureLevel, 10) <= extraLevel).map(({ ch }) => ch));
+      c = { ...c, classes: c.classes.map((classEntry) => classEntry.name === extraEntry.name ? { ...classEntry, subclass: extraSubclass.name } : classEntry) };
+    }
   }
   if (setup.subclass.trim() && setup.className.trim()) {
     // Custom classes may define their own progression; SRD classes gate on their catalog level.
@@ -245,6 +262,7 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
         return { ch, level: feat?.level };
       });
       c = applyChanges(c, levelTagged.filter(({ level: fl }) => !fl || Number.parseInt(fl, 10) <= level).map(({ ch }) => ch));
+      c = { ...c, classes: c.classes.map((classEntry) => classEntry.name === cls.name ? { ...classEntry, subclass: sub.name } : classEntry) };
     }
   }
   const bg = entryFor("background", setup.background, setup.backgroundEntry);

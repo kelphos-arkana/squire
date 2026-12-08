@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ABILITIES, newCharacter, type AbilityKey, type Character } from "@/lib/character";
+import { ABILITIES, SKILLS, newCharacter, type AbilityKey, type Character } from "@/lib/character";
 import { applyInitialSetup, type CatalogEntry } from "@/lib/catalog";
 import { SRD, SUBCLASS_LEVELS } from "@/lib/srd";
 import { resizeImage } from "./CharacterForm";
@@ -12,6 +12,17 @@ import { HitPointSetup, type HitPointResult } from "./HitPointSetup";
 const CUSTOM = "custom:";
 const of = (category: string, parent?: string) =>
   SRD.filter((e) => e.category === category && (!parent || e.parent === parent)).map((e) => e.name).sort((a, b) => a.localeCompare(b));
+const classSkillChoices = (entry: CatalogEntry | undefined) => {
+  const raw = entry?.skillChoices ?? "";
+  const match = raw.match(/choose\s+(?:any\s+)?(\d+)/i);
+  const count = match ? Number(match[1]) : 0;
+  if (!count) return { count: 0, options: [] as string[] };
+  const listed = raw.includes(":") ? raw.slice(raw.indexOf(":") + 1).trim() : "";
+  const options = listed
+    ? listed.split(",").map((label) => SKILLS.find((skill) => skill.label.toLowerCase() === label.trim().toLowerCase())?.key).filter((key): key is string => !!key)
+    : SKILLS.map((skill) => skill.key);
+  return { count, options };
+};
 type CustomCategory = "race" | "subrace" | "class" | "subclass" | "background";
 
 function ChoiceField({ label, options, value, onChange, allowEmpty, disabled, hint }: {
@@ -39,7 +50,8 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
   const [subrace, setSubrace] = useState("");
   const [cls, setCls] = useState("");
   const [level, setLevel] = useState("1");
-  const [additionalClasses, setAdditionalClasses] = useState<{ name: string; level: string }[]>([]);
+  const [additionalClasses, setAdditionalClasses] = useState<{ name: string; level: string; subclass: string }[]>([]);
+  const [classSkills, setClassSkills] = useState<string[]>([]);
   const [hitPoints, setHitPoints] = useState<HitPointResult | undefined>();
   const [hitPointsConfirmed, setHitPointsConfirmed] = useState(false);
   const [subclass, setSubclass] = useState("");
@@ -59,6 +71,9 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
   const backgrounds = useMemo(() => of("background"), []);
   const subraces = useMemo(() => (isCustom(race) ? [] : of("subrace", race)), [race]);
   const subclasses = useMemo(() => (isCustom(cls) ? [] : of("subclass", cls)), [cls]);
+  const primaryClassEntry = customEntries.class ?? SRD.find((e) => e.category === "class" && e.name === cls);
+  const primarySkillChoice = classSkillChoices(primaryClassEntry);
+  const primarySkillCount = primarySkillChoice.count;
   const isClassCustom = cls.startsWith(CUSTOM);
   const subclassLevel = isClassCustom || customEntries.class ? 1 : SUBCLASS_LEVELS[cls] ?? 3;
   const canChooseSubclass = isClassCustom || !!customEntries.class || (Number.parseInt(level, 10) >= subclassLevel && subclasses.length > 0);
@@ -70,6 +85,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
     if (!name.trim()) { setError("Please give your character a name."); return; }
     if (!abilityConfirmed) { setError("Please confirm your ability scores before creating the character."); return; }
     if (!cls.trim()) { setError("Please choose a class."); return; }
+    if (classSkills.length !== primarySkillCount) { setError("Choose exactly " + primarySkillCount + " class skill proficiencies."); return; }
     if (additionalClasses.some((entry) => !entry.name.trim()) || Number(level) + additionalClasses.reduce((sum, entry) => sum + Number(entry.level), 0) > 20) { setError("Complete each additional class and keep the total character level at 20 or below."); return; }
     if (!hitPointsConfirmed || !hitPoints) { setError("Please confirm your hit points before creating the character."); return; }
     const base = newCharacter({ name: name.trim(), image });
@@ -79,7 +95,8 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
       subrace: isCustom(race) ? "" : subrace,
       className: cls,
       classLevel: level,
-      additionalClasses: additionalClasses.map((entry) => ({ ...entry, entry: SRD.find((e) => e.category === "class" && e.name === entry.name) })),
+      additionalClasses: additionalClasses.map((entry) => ({ ...entry, entry: SRD.find((e) => e.category === "class" && e.name === entry.name), subclassEntry: SRD.find((e) => e.category === "subclass" && e.name === entry.subclass) })),
+      classSkills,
       hitPoints,
       subclass: canChooseSubclass ? subclass : "",
       background,
@@ -100,7 +117,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
     // Entering the editor marks the category as custom so the value reflects the editor's result.
     if (cat === "race") setRace(CUSTOM);
     if (cat === "subrace") setSubrace(CUSTOM);
-    if (cat === "class") { setCls(CUSTOM); setSubclass(""); }
+    if (cat === "class") { setCls(CUSTOM); setSubclass(""); setClassSkills([]); }
     if (cat === "subclass") setSubclass(CUSTOM);
     if (cat === "background") setBackground(CUSTOM);
     setCustomForm(cat);
@@ -179,7 +196,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
           )}
 
           <div className="flex flex-col gap-2">
-            <ChoiceField label="Class" options={classes} value={cls} onChange={(v) => { setCls(v); setSubclass(""); setHitPoints(undefined); setHitPointsConfirmed(false); }} allowEmpty />
+            <ChoiceField label="Class" options={classes} value={cls} onChange={(v) => { setCls(v); setSubclass(""); setClassSkills([]); setHitPoints(undefined); setHitPointsConfirmed(false); }} allowEmpty />
             {editorButton("class", "class")}
           </div>
           <div className="flex min-w-0 flex-col gap-1">
@@ -192,7 +209,19 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
           <div className="flex flex-col gap-3 border border-border p-3">
             <div><strong>Multiclass</strong><p className="text-sm text-muted-foreground">Add another class and choose how many levels it contributes. Total character level cannot exceed 20.</p></div>
             {additionalClasses.map((entry, index) => <div key={index} className="flex flex-col gap-2 border-t border-border pt-3">
-              <ChoiceField label={`Additional class ${index + 1}`} options={classes.filter((name) => name !== cls && !additionalClasses.some((other, i) => i !== index && other.name === name))} value={entry.name} onChange={(value) => { setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, name: value } : item)); setHitPoints(undefined); setHitPointsConfirmed(false); }} allowEmpty />
+              <ChoiceField label={`Additional class ${index + 1}`} options={classes.filter((name) => name !== cls && !additionalClasses.some((other, i) => i !== index && other.name === name))} value={entry.name} onChange={(value) => { setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, name: value, subclass: "" } : item)); setHitPoints(undefined); setHitPointsConfirmed(false); }} allowEmpty />
+              {entry.name && Number(entry.level) >= (SUBCLASS_LEVELS[entry.name] ?? 99) && (
+                <div className="flex min-w-0 flex-col gap-1">
+                  <label className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{entry.name} subclass (from level {SUBCLASS_LEVELS[entry.name]})</label>
+                  <select className="squire-input" value={entry.subclass} onChange={(event) => setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, subclass: event.target.value } : item))}>
+                    <option value="">—</option>
+                    {of("subclass", entry.name).map((option) => <option key={option} value={option}>{option}</option>)}
+                  </select>
+                </div>
+              )}
+              {entry.name && Number(entry.level) < (SUBCLASS_LEVELS[entry.name] ?? 99) && (
+                <p className="text-sm text-muted-foreground">{entry.name} chooses a subclass at level {SUBCLASS_LEVELS[entry.name] ?? "—"}.</p>
+              )}
               <label className="flex flex-col gap-1 text-sm font-semibold">Class levels
                 <select className="squire-input" value={entry.level} onChange={(e) => { setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, level: e.target.value } : item)); setHitPoints(undefined); setHitPointsConfirmed(false); }}>
                   {Array.from({ length: Math.max(1, 20 - Number(level) - additionalClasses.reduce((sum, item, i) => sum + (i === index ? 0 : Number(item.level)), 0)) }, (_, i) => String(i + 1)).map((n) => <option key={n} value={n}>{n}</option>)}
@@ -201,9 +230,27 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
               <button type="button" className="squire-btn self-start" onClick={() => { setAdditionalClasses((items) => items.filter((_, i) => i !== index)); setHitPoints(undefined); setHitPointsConfirmed(false); }}>Remove class</button>
             </div>)}
             <button type="button" className="squire-btn self-start" disabled={Number(level) + additionalClasses.reduce((sum, item) => sum + Number(item.level), 0) >= 20 || classes.filter((name) => name !== cls && !additionalClasses.some((item) => item.name === name)).length === 0}
-              onClick={() => { setAdditionalClasses((items) => [...items, { name: "", level: "1" }]); setHitPoints(undefined); setHitPointsConfirmed(false); }}>Add another class</button>
+              onClick={() => { setAdditionalClasses((items) => [...items, { name: "", level: "1", subclass: "" }]); setHitPoints(undefined); setHitPointsConfirmed(false); }}>Add another class</button>
             <p className="text-sm font-semibold">Total character level: {Number(level) + additionalClasses.reduce((sum, item) => sum + Number(item.level || 0), 0)}</p>
           </div>
+
+          {cls !== "" && primarySkillCount > 0 && (
+            <div className="flex flex-col gap-2 border border-border p-3">
+              <strong>Class skill proficiencies</strong>
+              <p className="text-sm text-muted-foreground">Choose exactly {primarySkillCount} skills from the options granted by your starting class. Additional multiclass levels do not grant another class skill choice under the 2014 rules.</p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {primarySkillChoice.options.map((key) => {
+                  const skill = SKILLS.find((item) => item.key === key)!;
+                  const checked = classSkills.includes(key);
+                  return <label key={key} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={checked} disabled={!checked && classSkills.length >= primarySkillCount} onChange={(event) => setClassSkills((current) => event.target.checked ? [...current, key] : current.filter((item) => item !== key))} />
+                    {skill.label}
+                  </label>;
+                })}
+              </div>
+              <p className="text-sm font-semibold">{classSkills.length} / {primarySkillCount} selected</p>
+            </div>
+          )}
 
           {cls !== "" && canChooseSubclass && (
             <div className="flex flex-col gap-2">

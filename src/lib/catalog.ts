@@ -164,7 +164,7 @@ export function dedupeTraitChanges(c: Character, changes: Change[]): Change[] {
 
 // ---- Initial character setup (creation screen) --------------------------------------------------
 export interface InitialSetup {
-  name: string; race: string; subrace: string; className: string; classLevel: string; subclass: string; background: string;
+  name: string; race: string; subrace: string; className: string; classLevel: string; subclass: string; background: string; additionalClasses?: { name: string; level: string; entry?: CatalogEntry }[]; hitPoints?: { method: "average" | "rolling"; constitutionModifier: number; levels: { className: string; level: number; hitDie: string; rolls: number[]; hp: number }[]; total: number };
   raceEntry?: CatalogEntry | undefined; subraceEntry?: CatalogEntry | undefined; classEntry?: CatalogEntry | undefined;
   abilityScores?: Partial<Record<AbilityKey, number>>; abilityChoices?: AbilityKey[]; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray";
   subclassEntry?: CatalogEntry | undefined; backgroundEntry?: CatalogEntry | undefined;
@@ -218,6 +218,21 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
       if (added) c = { ...c, classes: [...c.classes.slice(0, -1), { ...added, level: String(level) }] };
     }
   }
+  // Additional class entries are applied independently; their levels and hit dice remain attached to each class.
+  for (const extraClass of setup.additionalClasses ?? []) {
+    const extraLevel = Math.min(20, Math.max(1, Number.parseInt(extraClass.level, 10) || 1));
+    const extraEntry = entryFor("class", extraClass.name, extraClass.entry);
+    if (!extraEntry || c.classes.some((entry) => entry.name === extraEntry.name)) continue;
+    const extraChanges = changesFor(extraEntry, c);
+    const tagged = extraChanges.map((ch) => {
+      const m = ch.label.match(/Traits & Abilities: add “(.+)”$/);
+      const feat = m && extraEntry.traits?.find((t) => t.name === m[1]!);
+      return { ch, level: feat?.level };
+    });
+    c = applyChanges(c, tagged.filter(({ level: fl }) => !fl || Number.parseInt(fl, 10) <= extraLevel).map(({ ch }) => ch));
+    const addedClass = c.classes[c.classes.length - 1];
+    if (addedClass) c = { ...c, classes: [...c.classes.slice(0, -1), { ...addedClass, level: String(extraLevel), hitDie: extraEntry.hitDie }] };
+  }
   if (setup.subclass.trim() && setup.className.trim()) {
     // Custom classes may define their own progression; SRD classes gate on their catalog level.
     const requiredLevel = setup.className.startsWith("custom:") || setup.classEntry ? 1 : SUBCLASS_LEVELS[setup.className.trim()] ?? 1;
@@ -239,7 +254,8 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
     if (bgChanges.some((ch) => ch.id.startsWith("set-background"))) c = applyChanges(c, bgChanges.filter((ch) => !ch.id.startsWith("set-background")));
   }
   const firstClass = c.classes[0];
-  if (c.classes.length === 1 && firstClass) c = { ...c, level: firstClass.level };
+  const totalClassLevels = c.classes.reduce((sum, entry) => sum + Math.max(0, Number.parseInt(entry.level, 10) || 0), 0);
+  if (totalClassLevels > 0) c = { ...c, level: String(totalClassLevels) };
 
   // Ability scores are generated once during creation. Keep base values and bonuses separately
   // so later manual edits to the sheet never trigger an automatic recalculation.
@@ -251,6 +267,9 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
     sheet: { ...c.sheet, abilities: Object.fromEntries(ABILITIES.map((a) => [a.key, { ...c.sheet.abilities[a.key], score: String(finalScores[a.key]) }])) as Dnd5eSheet["abilities"] },
     abilityScoreGeneration: { method: setup.abilityMethod ?? "manual", base: baseScores, bonuses, final: finalScores },
   };
+  if (setup.hitPoints) {
+    c = { ...c, sheet: { ...c.sheet, hpMax: String(setup.hitPoints.total), hpCurrent: String(setup.hitPoints.total), hitDice: c.classes.map((entry) => `${entry.level}${entry.hitDie ?? "d8"}`).join(" + ") }, hitPointGeneration: setup.hitPoints };
+  }
   return c;
 }
 const clsNameOf = (c: Character) => c.classes[c.classes.length - 1]?.name ?? "";

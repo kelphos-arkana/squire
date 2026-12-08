@@ -15,7 +15,6 @@ export function HitPointSetup({ classes, constitutionScore, onChange }: {
 }) {
   const [method, setMethod] = useState<"average" | "rolling">("average");
   const [rolls, setRolls] = useState<Record<string, number[]>>({});
-  const [confirmed, setConfirmed] = useState(false);
   const conMod = Math.floor((constitutionScore - 10) / 2);
   const levels = useMemo(() => {
     let characterLevel = 0;
@@ -28,11 +27,9 @@ export function HitPointSetup({ classes, constitutionScore, onChange }: {
       return { className: entry.className, level: index + 1, hitDie: entry.hitDie, rolls: isFirstLevel ? [sides(entry.hitDie)] : dieRoll, hp: Math.max(1, dieValue + conMod) };
     }));
   }, [classes, conMod, method, rolls]);
-  const total = levels.reduce((sum, level) => sum + level.hp, 0);
   const publish = (nextMethod = method, nextRolls = rolls, done = false) => {
     setMethod(nextMethod);
     setRolls(nextRolls);
-    setConfirmed(done);
     const updated = levels.map((entry) => {
       const key = `${entry.className}:${entry.level}`;
       const isFirst = levels.findIndex((x) => x.className === entry.className && x.level === entry.level) === 0;
@@ -49,7 +46,6 @@ export function HitPointSetup({ classes, constitutionScore, onChange }: {
       if (characterLevel > 1) next[`${entry.className}:${index + 1}`] = [roll(entry.hitDie)];
     }));
     setRolls(next);
-    setConfirmed(false);
     const updated = levels.map((entry) => {
       const key = `${entry.className}:${entry.level}`;
       const isFirst = levels.indexOf(entry) === 0;
@@ -69,7 +65,7 @@ export function HitPointSetup({ classes, constitutionScore, onChange }: {
       </select>
     </label>
     <p className="text-sm">Constitution score: <strong>{constitutionScore}</strong> (modifier {conMod >= 0 ? "+" : ""}{conMod})</p>
-    {method === "rolling" && <button type="button" className="squire-btn self-start" onClick={rerollAll}>Roll all hit dice again</button>}
+    {method === "rolling" && <button type="button" className="squire-btn self-start" onClick={rerollAll}>Roll hit dice</button>}
     <div className="flex flex-col gap-2">
       {levels.map((entry, index) => <div key={index} className="flex items-center justify-between gap-3 border-b border-border py-2 text-sm">
         <div><strong>{entry.className} {entry.level}</strong><div className="text-muted-foreground">{index === 0 ? "Maximum" : method === "average" ? "Average" : "Rolled"} {entry.hitDie}: {entry.rolls[0]}</div></div>

@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { DerivedControls } from "./StatisticsContext";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export function TextField({ label, value, onChange, className = "", inputMode, multiline, statKey, commitOnBlur = false }: { label: string; value: string; onChange: (v: string) => void; className?: string; inputMode?: "numeric" | "text"; multiline?: boolean; statKey?: string; commitOnBlur?: boolean }) {
   const id = useId();
@@ -31,12 +32,14 @@ export function Grid({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>;
 }
 
-export function EditableList<T extends { id: string }>({ items, onChange, make, render, addLabel, itemLabel, summary }: {
+export function EditableList<T extends { id: string }>({ items, onChange, make, render, addLabel, itemLabel, summary, details }: {
   items: T[]; onChange: (v: T[]) => void; make: () => T; addLabel: string; itemLabel: (t: T, i: number) => string;
   render: (t: T, update: (patch: Partial<T>) => void) => ReactNode;
   summary?: (t: T, i: number) => ReactNode;
+  details?: (t: T, i: number) => ReactNode;
 }) {
   const [editing, setEditing] = useState<string[]>([]);
+  const [selectedDetails, setSelectedDetails] = useState<{ title: string; content: ReactNode } | null>(null);
   const toggleEditing = (id: string) => setEditing((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
   const addItem = () => {
     const item = make();
@@ -65,7 +68,11 @@ export function EditableList<T extends { id: string }>({ items, onChange, make, 
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <div className="font-semibold">{itemLabel(t, i)}</div>
+                    {details && details(t, i) ? (
+                      <button type="button" onClick={() => setSelectedDetails({ title: itemLabel(t, i), content: details(t, i) })} className="text-left font-semibold underline decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        {itemLabel(t, i)}
+                      </button>
+                    ) : <div className="font-semibold">{itemLabel(t, i)}</div>}
                     {summary && <div className="mt-1 text-sm text-muted-foreground">{summary(t, i)}</div>}
                   </div>
                   <button type="button" onClick={() => toggleEditing(t.id)} className="squire-btn">
@@ -80,6 +87,15 @@ export function EditableList<T extends { id: string }>({ items, onChange, make, 
       <button type="button" onClick={addItem} className="squire-btn self-start">
         <Plus aria-hidden className="size-5" /> {addLabel}
       </button>
+      <Dialog open={selectedDetails !== null} onOpenChange={(open) => { if (!open) setSelectedDetails(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{selectedDetails?.title}</DialogTitle>
+            <DialogDescription>Details</DialogDescription>
+          </DialogHeader>
+          <div className="whitespace-pre-wrap text-base leading-relaxed">{selectedDetails?.content}</div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

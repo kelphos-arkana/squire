@@ -99,7 +99,8 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
           </div>
         </fieldset>
         <EditableList items={s.items} onChange={(items) => set({ items })} addLabel="Add item" itemLabel={(i) => i.name || "Unnamed item"}
-          summary={(i) => <><span>Quantity: {i.quantity || "1"}</span>{i.notes.trim() ? <p className="mt-1 whitespace-pre-wrap">{i.notes}</p> : null}</>}
+          summary={(i) => <span>Quantity: {i.quantity || "1"}</span>}
+          details={(i) => i.notes.trim() ? i.notes : null}
           make={() => ({ id: uid(), name: "", quantity: "1", notes: "" })}
           render={(i, u) => (<><Grid><TextField label="Item" value={i.name} onChange={(name) => u({ name })} /><TextField label="Quantity" value={i.quantity} onChange={(quantity) => u({ quantity })} /></Grid><TextField label="Notes" value={i.notes} onChange={(notes) => u({ notes })} /></>)} />
       </Section>
@@ -116,6 +117,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       <Section title="Traits & Abilities">
         <EditableList items={s.traits} onChange={(traits) => set({ traits })} addLabel="Add trait or ability" itemLabel={(t) => t.name || "trait"}
           make={() => ({ id: uid(), name: "", kind: "", description: "" })}
+          details={(t) => t.description.trim() ? <><span className="mb-2 block text-sm font-semibold uppercase text-muted-foreground">{t.kind || "Trait or ability"}</span>{t.description}</> : null}
           render={(t, u) => (<><Grid><TextField label="Name" value={t.name} onChange={(name) => u({ name })} /><TextField label="Type (feat, racial, class…)" value={t.kind} onChange={(kind) => u({ kind })} /></Grid><TextField label="Description" value={t.description} onChange={(description) => u({ description })} multiline /></>)} />
       </Section>
 

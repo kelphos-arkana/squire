@@ -33,7 +33,7 @@ export interface CatalogEntry {
   languages?: string; tools?: string; armorWeapons?: string; items?: string[];
   traits?: { name: string; description: string; level?: string }[];
   damage?: string | undefined; damageType?: string | undefined;
-  spell?: { level: string; rollMode: "attack" | "save" | "both" | "neither"; saveAbility: string; damage: string; damageType: string };
+  spell?: { level: string; rollMode: "attack" | "save" | "both" | "neither"; saveAbility: string; damage: string; damageType: string; classes?: string[]; damageAbilityModifier?: boolean };
   // homebrew free fields
   values?: string; effects?: string; related?: string; notes?: string;
 }

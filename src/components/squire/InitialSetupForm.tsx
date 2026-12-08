@@ -58,6 +58,8 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
   const isClassCustom = cls.startsWith(CUSTOM);
   const subclassLevel = isClassCustom || customEntries.class ? 1 : SUBCLASS_LEVELS[cls] ?? 3;
   const canChooseSubclass = isClassCustom || !!customEntries.class || (Number.parseInt(level, 10) >= subclassLevel && subclasses.length > 0);
+  const raceAbilityEntry = race.startsWith(CUSTOM) ? customEntries.race : SRD.find((e) => e.category === "race" && e.name === race);
+  const subraceAbilityEntry = subrace.startsWith(CUSTOM) ? customEntries.subrace : SRD.find((e) => e.category === "subrace" && e.name === subrace);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -210,10 +212,10 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
 
           <AbilityScoreSetup
             fixedBonuses={Object.fromEntries(ABILITIES.map((a) => [a.key,
-              (customEntries.race?.abilityBonuses?.[a.key] ?? SRD.find((e) => e.category === "race" && e.name === race)?.abilityBonuses?.[a.key] ?? 0) +
-              (customEntries.subrace?.abilityBonuses?.[a.key] ?? SRD.find((e) => e.category === "subrace" && e.name === subrace)?.abilityBonuses?.[a.key] ?? 0)
+              (raceAbilityEntry?.abilityBonuses?.[a.key] ?? 0) +
+              (subraceAbilityEntry?.abilityBonuses?.[a.key] ?? 0)
             ])) as Partial<Record<AbilityKey, number>>}
-            choiceBonus={customEntries.race?.abilityBonusChoices ?? SRD.find((e) => e.category === "race" && e.name === race)?.abilityBonusChoices ?? customEntries.subrace?.abilityBonusChoices ?? SRD.find((e) => e.category === "subrace" && e.name === subrace)?.abilityBonusChoices}
+            choiceBonus={raceAbilityEntry?.abilityBonusChoices ?? subraceAbilityEntry?.abilityBonusChoices}
             onChange={(base, choices, method, confirmed) => {
               setAbilityScores(base); setAbilityChoices(choices); setAbilityMethod(method);
               if (confirmed) setAbilityConfirmed(true);

@@ -8,10 +8,12 @@ export function ActionDialog({
   action,
   spell,
   onClose,
+  damageAbilityModifier = "",
 }: {
   action: Action;
   spell: boolean;
   onClose: () => void;
+  damageAbilityModifier?: string;
 }) {
   const [attack, setAttack] = useState<DiceResult | null>(null);
   const [damage, setDamage] = useState<DiceResult | null>(null);
@@ -26,7 +28,7 @@ export function ActionDialog({
         setAttack(rollDice(action.attackDie, [action.bonus, action.attackModifier]));
         setDamage(null);
       } else {
-        setDamage(rollDice(action.damage, [action.damageModifier]));
+        setDamage(rollDice(action.damage, [action.damageModifier, damageAbilityModifier]));
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to roll these dice.");

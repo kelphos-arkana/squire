@@ -44,8 +44,10 @@ export function StatisticsConfiguration({ character: c, onChange, kind }: { char
       <Choice label="Armor from backpack" value={armor.itemId} options={[{ value: "", label: "Manual / unarmored configuration" }, ...armorItems.map(i => ({ value: i.id, label: i.name }))]} onChange={itemId => {
         const item = c.sheet.items.find(i => i.id === itemId);
         const entry = SRD.find(e => e.id === item?.origin?.entryId);
-        const category = entry?.details?.find(([key]) => key === "Category")?.[1].toLowerCase();
-        const base = entry?.details?.find(([key]) => key === "Armor class")?.[1].match(/^\d+/)?.[0];
+        const detail = (label: string) => entry?.details?.find(([key]) => key.toLowerCase() === label.toLowerCase())?.[1]
+          ?? item?.notes.match(new RegExp(`${label}:\\s*([^;\\n]+)`, "i"))?.[1];
+        const category = detail("Category")?.toLowerCase();
+        const base = detail("Armor class")?.match(/^\s*(\d+)/)?.[1];
         const rule = category?.startsWith("light") ? "light" : category?.startsWith("medium") ? "medium" : category?.startsWith("heavy") ? "heavy" : "unarmored";
         set({ armor: itemId && base ? { ...armor, itemId, base, rule } : { ...armor, itemId: "", rule: "unarmored", base: "10" } });
       }} />

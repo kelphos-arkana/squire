@@ -117,8 +117,8 @@ export function calculations(character: Character): Calculation[] {
   const equippedArmor = c.sheet.items.find(i => i.id === armor.itemId);
   // Resolve the selected item's AC and category from its saved details. This
   // avoids relying on stale configuration values when armor is equipped.
-  const itemArmorClass = equippedArmor?.notes.match(/(?:^|;)\s*Armor class:\s*(\d+)/i)?.[1];
-  const itemArmorCategory = equippedArmor?.notes.match(/(?:^|;)\s*Category:\s*(light|medium|heavy) armor/i)?.[1]?.toLowerCase();
+  const itemArmorClass = equippedArmor?.notes.match(/Armor class:\s*(\d+)/i)?.[1];
+  const itemArmorCategory = equippedArmor?.notes.match(/Category:\s*(light|medium|heavy) armor/i)?.[1]?.toLowerCase();
   const armorBase = itemArmorClass ?? armor.base;
   const armorRule = itemArmorCategory ?? armor.rule;
   const dex = get("ability:dex");

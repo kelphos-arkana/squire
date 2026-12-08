@@ -44,7 +44,7 @@ export function ActionDialog({
           <div className="flex flex-col gap-2 text-sm">
             {needsSave(action) && (
               <p>
-                **Saving throw:** {action.saveAbility || "Not specified"} · **DC:** {action.saveDC || "—"}
+                <strong>Saving throw:</strong> {action.saveAbility || "Not specified"} · <strong>DC:</strong> {action.saveDC || "—"}
               </p>
             )}
             {action.effects && <p className="whitespace-pre-wrap">{action.effects}</p>}

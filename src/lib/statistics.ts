@@ -118,10 +118,10 @@ export function calculations(character: Character): Calculation[] {
   // Read the selected armor's rules from its saved item details as well as the
   // configuration fields. This keeps AC correct even if those fields were stale
   // or the item was added from a catalog/homebrew source.
-  const itemArmorClass = equippedArmor?.notes.match(/(?:^|[;\\n])\\s*Armor class:\\s*(\\d+)/i)?.[1];
-  const itemArmorCategory = equippedArmor?.notes.match(/(?:^|[;\\n])\\s*Category:\\s*(light|medium|heavy) armor/i)?.[1]?.toLowerCase();
-  const armorBase = itemArmorClass ?? armor.base;
-  const armorRule = itemArmorCategory ?? armor.rule;
+  const itemArmorClass = equippedArmor?.notes.match(/(?:^|;)\s*Armor class:\s*(\d+)/i)?.[1];
+  const itemArmorCategory = equippedArmor?.notes.match(/(?:^|;)\s*Category:\s*(light|medium|heavy) armor/i)?.[1]?.toLowerCase();
+  const itemArmorClass = equippedArmor?.notes.match(/(?:^|;)\s*Armor class:\s*(\d+)/i)?.[1];
+  const itemArmorCategory = equippedArmor?.notes.match(/(?:^|;)\s*Category:\s*(light|medium|heavy) armor/i)?.[1]?.toLowerCase();
   const dex = get("ability:dex");
   const armorDex = armorRule === "heavy" || armorRule === "custom" ? 0 : dex === null ? null : armorRule === "medium" ? Math.min(2, dex) : dex;
   add("sheet:ac", "Armor class", sum(numberValue(armorBase), armorDex, numberValue(armor.shield)), armorRule === "heavy" || armorRule === "custom" ? [] : ["ability:dex"], [armor, equippedArmor, armorBase, armorRule], false);

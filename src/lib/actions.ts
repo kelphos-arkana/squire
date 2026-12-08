@@ -17,6 +17,7 @@ export interface Action {
   rollMode: RollMode;
   saveAbility: string;
   saveDC: string;
+  damageAbilityModifier?: boolean;
 }
 export function blankAction(spell: boolean, level = "0"): Action {
   return {

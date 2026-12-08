@@ -63,7 +63,8 @@ export interface AbilityScoreGeneration { method: "manual" | "rolling" | "pointB
 export interface Character {
   id: string; system: GameSystemId; name: string; image: string;
   classes: ClassEntry[]; level: string; sheet: Dnd5eSheet; updatedAt: number; statistics?: Statistics;
-  abilityScoreGeneration?: AbilityScoreGeneration;\n  hitPointGeneration?: HitPointGeneration;
+  abilityScoreGeneration?: AbilityScoreGeneration;
+  hitPointGeneration?: HitPointGeneration;
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);

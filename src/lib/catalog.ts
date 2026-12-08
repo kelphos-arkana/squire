@@ -253,7 +253,6 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
     c = applyChanges(c, bgChanges.filter((ch) => ch.id.startsWith("set-background")));
     if (bgChanges.some((ch) => ch.id.startsWith("set-background"))) c = applyChanges(c, bgChanges.filter((ch) => !ch.id.startsWith("set-background")));
   }
-  const firstClass = c.classes[0];
   const totalClassLevels = c.classes.reduce((sum, entry) => sum + Math.max(0, Number.parseInt(entry.level, 10) || 0), 0);
   if (totalClassLevels > 0) c = { ...c, level: String(totalClassLevels) };
 

@@ -13,6 +13,7 @@ export function ManagedActions({
   onSave,
   onDelete,
   renderStatistics,
+  getDamageAbilityModifier,
 }: {
   actions: Action[];
   spell?: boolean;
@@ -20,6 +21,7 @@ export function ManagedActions({
   onSave: (action: Action) => void;
   onDelete: (id: string) => void;
   renderStatistics?: (action: Action) => ReactNode;
+  getDamageAbilityModifier?: (action: Action) => string;
 }) {
   const [draft, setDraft] = useState<Action | null>(null);
   const [selected, setSelected] = useState<Action | null>(null);
@@ -107,7 +109,7 @@ export function ManagedActions({
         {notice}
       </p>
       {selected && (
-        <ActionDialog action={selected} spell={spell} onClose={() => setSelected(null)} />
+        <ActionDialog action={selected} spell={spell} damageAbilityModifier={spell ? "" : getDamageAbilityModifier?.(selected) ?? ""} onClose={() => setSelected(null)} />
       )}
       {deleting && (
         <Dialog

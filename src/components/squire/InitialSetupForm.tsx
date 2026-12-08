@@ -10,6 +10,7 @@ import { AbilityScoreSetup } from "./AbilityScoreSetup";
 import { HitPointSetup, type HitPointResult } from "./HitPointSetup";
 
 const CUSTOM = "custom:";
+const ALIGNMENTS = ["Lawful Good", "Neutral Good", "Chaotic Good", "Lawful Neutral", "True Neutral", "Chaotic Neutral", "Lawful Evil", "Neutral Evil", "Chaotic Evil", "Unaligned"];
 const of = (category: string, parent?: string) =>
   SRD.filter((e) => e.category === category && (!parent || e.parent === parent)).map((e) => e.name).sort((a, b) => a.localeCompare(b));
 const classSkillChoices = (entry: CatalogEntry | undefined) => {
@@ -56,6 +57,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
   const [hitPointsConfirmed, setHitPointsConfirmed] = useState(false);
   const [subclass, setSubclass] = useState("");
   const [background, setBackground] = useState("");
+  const [alignment, setAlignment] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitLock = useRef(false);
@@ -110,6 +112,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
           hitPoints,
           subclass: canChooseSubclass ? subclass : "",
           background,
+          alignment,
           raceEntry: customEntries.race,
           subraceEntry: customEntries.subrace,
           classEntry: customEntries.class,
@@ -286,6 +289,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
             <ChoiceField label="Background" options={backgrounds} value={background} onChange={setBackground} allowEmpty />
             {editorButton("background", "background")}
           </div>
+          <ChoiceField label="Alignment" options={ALIGNMENTS} value={alignment} onChange={setAlignment} allowEmpty />
 
           <div className="flex flex-col gap-2">
             <label htmlFor="isf-image" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Character photograph (optional)</label>

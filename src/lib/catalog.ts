@@ -164,7 +164,7 @@ export function dedupeTraitChanges(c: Character, changes: Change[]): Change[] {
 
 // ---- Initial character setup (creation screen) --------------------------------------------------
 export interface InitialSetup {
-  name: string; race: string; subrace: string; className: string; classLevel: string; subclass: string; background: string; classSkills?: string[]; additionalClasses?: { name: string; level: string; subclass?: string; entry?: CatalogEntry; subclassEntry?: CatalogEntry }[]; hitPoints?: { method: "average" | "rolling"; constitutionModifier: number; levels: { className: string; level: number; hitDie: string; rolls: number[]; hp: number }[]; total: number };
+  name: string; race: string; subrace: string; className: string; classLevel: string; subclass: string; background: string; alignment?: string; classSkills?: string[]; additionalClasses?: { name: string; level: string; subclass?: string; entry?: CatalogEntry; subclassEntry?: CatalogEntry }[]; hitPoints?: { method: "average" | "rolling"; constitutionModifier: number; levels: { className: string; level: number; hitDie: string; rolls: number[]; hp: number }[]; total: number };
   raceEntry?: CatalogEntry | undefined; subraceEntry?: CatalogEntry | undefined; classEntry?: CatalogEntry | undefined;
   abilityScores?: Partial<Record<AbilityKey, number>>; abilityChoices?: AbilityKey[]; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray";
   subclassEntry?: CatalogEntry | undefined; backgroundEntry?: CatalogEntry | undefined;
@@ -275,6 +275,8 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
     c = applyChanges(c, bgChanges.filter((ch) => ch.id.startsWith("set-background")));
     if (bgChanges.some((ch) => ch.id.startsWith("set-background"))) c = applyChanges(c, bgChanges.filter((ch) => !ch.id.startsWith("set-background")));
   }
+  const alignment = entryFor("alignment", setup.alignment ?? "");
+  if (alignment) c = applyChanges(c, changesFor(alignment, c).filter((ch) => ch.id.startsWith("set-alignment")));
   const totalClassLevels = c.classes.reduce((sum, entry) => sum + Math.max(0, Number.parseInt(entry.level, 10) || 0), 0);
   if (totalClassLevels > 0) c = { ...c, level: String(totalClassLevels) };
 

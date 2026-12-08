@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Dices, X } from "lucide-react";
+import { Dices, X, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { needsAttack, needsSave, rollDice, type Action, type DiceResult } from "@/lib/actions";
@@ -72,7 +72,7 @@ export function ActionDialog({
               onClick={() => execute("damage")}
             >
               <Dices aria-hidden />
-              {damage ? "Roll for damage" : "Roll for damage"}
+              Roll for damage
             </Button>
           </section>
         )}
@@ -88,29 +88,106 @@ export function ActionDialog({
 }
 
 function AttackResult({ result }: { result: DiceResult }) {
-  const dieValues = result.dice.flatMap((die) => die.values);
-  const faceValue = dieValues.length === 1 ? dieValues[0] : dieValues.reduce((sum, value) => sum + value, 0);
+  const faceValue = sumFaces(result);
+  const sides = getSides(result.dice[0]?.notation || "d20");
 
   return (
     <div role="status" aria-live="polite" aria-atomic="true" className="flex w-full flex-col items-center gap-3 py-2">
-      <div className="flex size-36 items-center justify-center rounded-full border-4 border-foreground bg-card">
-        <span className="font-display text-6xl font-bold tabular-nums">{faceValue}</span>
-      </div>
+      <DieFace sides={sides} value={faceValue} />
       <div className="text-center">
         <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Total</p>
         <p className="font-display text-4xl font-bold tabular-nums">{result.total}</p>
       </div>
+      <RollBreakdown result={result} />
     </div>
   );
 }
 
 function DamageResult({ result, damageType }: { result: DiceResult; damageType: string }) {
+  const diceSides = [...new Set(result.dice.map((die) => getSides(die.notation)))];
+
   return (
-    <div role="status" aria-live="polite" aria-atomic="true" className="w-full py-2 text-center">
+    <div role="status" aria-live="polite" aria-atomic="true" className="flex w-full flex-col items-center gap-2 py-2 text-center">
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {diceSides.map((sides) => (
+          <DieFace key={sides} sides={sides} value={sumFaces(result)} compact />
+        ))}
+      </div>
       <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Damage</p>
       <p className="font-display text-4xl font-bold tabular-nums">
         {result.total}{damageType ? ` ${damageType}` : ""}
       </p>
+      <RollBreakdown result={result} />
     </div>
+  );
+}
+
+function DieFace({ sides, value, compact = false }: { sides: number; value: number; compact?: boolean }) {
+  const points = getDiePoints(sides);
+  return (
+    <div
+      className={`relative flex items-center justify-center ${compact ? "size-20" : "size-36"}`}
+      role="img"
+      aria-label={`Dado de ${sides} caras, resultado ${value}`}
+    >
+      <svg viewBox="0 0 120 120" className="absolute inset-0 size-full drop-shadow-md" aria-hidden="true">
+        <polygon points={points} fill="hsl(var(--card))" stroke="hsl(var(--foreground))" strokeWidth="4" strokeLinejoin="round" />
+        {sides === 20 ? (
+          <>
+            <path d="M60 9 L60 111 M13 42 L107 42 M13 78 L107 78 M13 42 L60 9 L107 42 L60 78 Z M13 78 L60 111 L107 78" fill="none" stroke="hsl(var(--foreground))" strokeOpacity=".32" strokeWidth="2" />
+          </>
+        ) : (
+          <path d="M60 12 L60 108 M12 60 L108 60" fill="none" stroke="hsl(var(--foreground))" strokeOpacity=".25" strokeWidth="2" />
+        )}
+      </svg>
+      <span className={`relative z-10 font-display font-bold tabular-nums ${compact ? "text-2xl" : "text-5xl"}`}>{value}</span>
+    </div>
+  );
+}
+
+function getDiePoints(sides: number) {
+  if (sides === 4) return "60,8 112,104 8,104";
+  if (sides === 6) return "25,8 95,8 112,25 112,95 95,112 25,112 8,95 8,25";
+  if (sides === 8) return "60,7 110,60 60,113 10,60";
+  if (sides === 10) return "60,5 105,42 88,108 32,108 15,42";
+  if (sides === 12) return "60,6 100,28 112,76 82,110 38,110 8,76 20,28";
+  return "60,5 105,20 115,60 105,100 60,115 15,100 5,60 15,20";
+}
+
+function getSides(notation: string) {
+  const match = notation.match(/d(\d+)/i);
+  return match ? Number(match[1]) : 20;
+}
+
+function sumFaces(result: DiceResult) {
+  return result.dice.reduce((sum, die) => sum + die.values.reduce((a, b) => a + b, 0), 0);
+}
+
+function RollBreakdown({ result }: { result: DiceResult }) {
+  return (
+    <details className="w-full rounded-md border border-border text-left text-sm">
+      <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 font-semibold [&::-webkit-details-marker]:hidden">
+        <span>Show roll breakdown</span>
+        <ChevronDown aria-hidden className="size-4 shrink-0" />
+      </summary>
+      <div className="flex flex-col gap-2 border-t border-border px-3 py-3">
+        {result.dice.map((die, index) => (
+          <div key={`${die.notation}-${index}`} className="flex justify-between gap-3">
+            <span className="text-muted-foreground">{die.notation}</span>
+            <span className="font-medium tabular-nums">{die.values.join(" + ")}</span>
+          </div>
+        ))}
+        {result.modifier !== 0 && (
+          <div className="flex justify-between gap-3">
+            <span className="text-muted-foreground">Modifiers</span>
+            <span className="font-medium tabular-nums">{result.modifier > 0 ? "+" : ""}{result.modifier}</span>
+          </div>
+        )}
+        <div className="flex justify-between gap-3 border-t border-border pt-2 font-bold">
+          <span>Total</span>
+          <span className="tabular-nums">{result.total}</span>
+        </div>
+      </div>
+    </details>
   );
 }

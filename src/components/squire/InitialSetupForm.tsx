@@ -7,6 +7,7 @@ import { resizeImage } from "./CharacterForm";
 import { TextField } from "./fields";
 import { CustomRaceForm, CustomSubraceForm, CustomClassForm, CustomSubclassForm, CustomBackgroundForm } from "./CustomContentForms";
 import { AbilityScoreSetup } from "./AbilityScoreSetup";
+import { HitPointSetup, type HitPointResult } from "./HitPointSetup";
 
 const CUSTOM = "custom:";
 const of = (category: string, parent?: string) =>
@@ -38,6 +39,9 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
   const [subrace, setSubrace] = useState("");
   const [cls, setCls] = useState("");
   const [level, setLevel] = useState("1");
+  const [additionalClasses, setAdditionalClasses] = useState<{ name: string; level: string }[]>([]);
+  const [hitPoints, setHitPoints] = useState<HitPointResult | undefined>();
+  const [hitPointsConfirmed, setHitPointsConfirmed] = useState(false);
   const [subclass, setSubclass] = useState("");
   const [background, setBackground] = useState("");
   const [error, setError] = useState("");
@@ -65,6 +69,9 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
     e.preventDefault();
     if (!name.trim()) { setError("Please give your character a name."); return; }
     if (!abilityConfirmed) { setError("Please confirm your ability scores before creating the character."); return; }
+    if (!cls.trim()) { setError("Please choose a class."); return; }
+    if (additionalClasses.some((entry) => !entry.name.trim()) || Number(level) + additionalClasses.reduce((sum, entry) => sum + Number(entry.level), 0) > 20) { setError("Complete each additional class and keep the total character level at 20 or below."); return; }
+    if (!hitPointsConfirmed || !hitPoints) { setError("Please confirm your hit points before creating the character."); return; }
     const base = newCharacter({ name: name.trim(), image });
     const character = applyInitialSetup(base, {
       name: name.trim(),
@@ -72,6 +79,8 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
       subrace: isCustom(race) ? "" : subrace,
       className: cls,
       classLevel: level,
+      additionalClasses: additionalClasses.map((entry) => ({ ...entry, entry: SRD.find((e) => e.category === "class" && e.name === entry.name) })),
+      hitPoints,
       subclass: canChooseSubclass ? subclass : "",
       background,
       raceEntry: customEntries.race,
@@ -180,6 +189,22 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
             </select>
           </div>
 
+          <div className="flex flex-col gap-3 border border-border p-3">
+            <div><strong>Multiclass</strong><p className="text-sm text-muted-foreground">Add another class and choose how many levels it contributes. Total character level cannot exceed 20.</p></div>
+            {additionalClasses.map((entry, index) => <div key={index} className="flex flex-col gap-2 border-t border-border pt-3">
+              <ChoiceField label={`Additional class ${index + 1}`} options={classes.filter((name) => name !== cls && !additionalClasses.some((other, i) => i !== index && other.name === name))} value={entry.name} onChange={(value) => setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, name: value } : item))} allowEmpty />
+              <label className="flex flex-col gap-1 text-sm font-semibold">Class levels
+                <select className="squire-input" value={entry.level} onChange={(e) => setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, level: e.target.value } : item))}>
+                  {Array.from({ length: Math.max(1, 20 - Number(level) - additionalClasses.reduce((sum, item, i) => sum + (i === index ? 0 : Number(item.level)), 0)) }, (_, i) => String(i + 1)).map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+              <button type="button" className="squire-btn self-start" onClick={() => { setAdditionalClasses((items) => items.filter((_, i) => i !== index)); setHitPoints(undefined); setHitPointsConfirmed(false); }}>Remove class</button>
+            </div>)}
+            <button type="button" className="squire-btn self-start" disabled={Number(level) + additionalClasses.reduce((sum, item) => sum + Number(item.level), 0) >= 20 || classes.filter((name) => name !== cls && !additionalClasses.some((item) => item.name === name)).length === 0}
+              onClick={() => { setAdditionalClasses((items) => [...items, { name: "", level: "1" }]); setHitPoints(undefined); setHitPointsConfirmed(false); }}>Add another class</button>
+            <p className="text-sm font-semibold">Total character level: {Number(level) + additionalClasses.reduce((sum, item) => sum + Number(item.level || 0), 0)}</p>
+          </div>
+
           {cls !== "" && canChooseSubclass && (
             <div className="flex flex-col gap-2">
               <ChoiceField
@@ -223,8 +248,24 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
             }}
           />
 
+          {abilityConfirmed && cls && (() => {
+            const primaryEntry = customEntries.class ?? SRD.find((e) => e.category === "class" && e.name === cls);
+            const allClasses = [
+              { className: primaryEntry?.name ?? cls.replace(CUSTOM, ""), level: Number(level), hitDie: primaryEntry?.hitDie ?? "d8" },
+              ...additionalClasses.filter((entry) => entry.name).map((entry) => {
+                const catalogEntry = SRD.find((e) => e.category === "class" && e.name === entry.name);
+                return { className: entry.name, level: Number(entry.level), hitDie: catalogEntry?.hitDie ?? "d8" };
+              }),
+            ];
+            const fixedCon = (raceAbilityEntry?.abilityBonuses?.con ?? 0) + (subraceAbilityEntry?.abilityBonuses?.con ?? 0);
+            const choiceCon = abilityChoices.includes("con") ? (raceAbilityEntry?.abilityBonusChoices?.amount ?? subraceAbilityEntry?.abilityBonusChoices?.amount ?? 0) : 0;
+            const constitutionScore = (abilityScores.con ?? 10) + fixedCon + choiceCon;
+            return <HitPointSetup key={allClasses.map((entry) => entry.className + entry.level + entry.hitDie).join("|")} classes={allClasses} constitutionScore={constitutionScore}
+              onChange={(value, confirmed) => { setHitPoints(value); setHitPointsConfirmed(confirmed); }} />;
+          })()}
+
           <div className="flex flex-wrap gap-3 pt-2">
-            <button type="submit" className="squire-btn squire-btn-primary" disabled={!abilityConfirmed}>Create character</button>
+            <button type="submit" className="squire-btn squire-btn-primary" disabled={!abilityConfirmed || !hitPointsConfirmed}>Create character</button>
             <button type="button" className="squire-btn" onClick={() => onOpenChange(false)}>Cancel</button>
           </div>
         </form>

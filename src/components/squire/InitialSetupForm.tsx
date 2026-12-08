@@ -192,9 +192,9 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
           <div className="flex flex-col gap-3 border border-border p-3">
             <div><strong>Multiclass</strong><p className="text-sm text-muted-foreground">Add another class and choose how many levels it contributes. Total character level cannot exceed 20.</p></div>
             {additionalClasses.map((entry, index) => <div key={index} className="flex flex-col gap-2 border-t border-border pt-3">
-              <ChoiceField label={`Additional class ${index + 1}`} options={classes.filter((name) => name !== cls && !additionalClasses.some((other, i) => i !== index && other.name === name))} value={entry.name} onChange={(value) => setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, name: value } : item)); setHitPoints(undefined); setHitPointsConfirmed(false); }} allowEmpty />
+              <ChoiceField label={`Additional class ${index + 1}`} options={classes.filter((name) => name !== cls && !additionalClasses.some((other, i) => i !== index && other.name === name))} value={entry.name} onChange={(value) => { setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, name: value } : item)); setHitPoints(undefined); setHitPointsConfirmed(false); }} allowEmpty />
               <label className="flex flex-col gap-1 text-sm font-semibold">Class levels
-                <select className="squire-input" value={entry.level} onChange={(e) => setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, level: e.target.value } : item)); setHitPoints(undefined); setHitPointsConfirmed(false); }}>
+                <select className="squire-input" value={entry.level} onChange={(e) => { setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, level: e.target.value } : item)); setHitPoints(undefined); setHitPointsConfirmed(false); }}>
                   {Array.from({ length: Math.max(1, 20 - Number(level) - additionalClasses.reduce((sum, item, i) => sum + (i === index ? 0 : Number(item.level)), 0)) }, (_, i) => String(i + 1)).map((n) => <option key={n} value={n}>{n}</option>)}
                 </select>
               </label>

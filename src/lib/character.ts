@@ -50,7 +50,7 @@ export interface Dnd5eSheet {
   items: Item[];
   currency: { cp: string; sp: string; gp: string; pp: string };
   languages: string; tools: string; kits: string; otherProficiencies: string;
-  traits: (NamedEntry & { kind: string; origin?: Origin })[];
+  traits: (NamedEntry & { kind: string; level?: string; origin?: Origin })[];
   spellLists: SpellList[];
   spellLevels: SpellLevel[]; // index 0 = cantrips, 1..9
   appearance: string; personality: string; ideals: string; bonds: string; flaws: string;

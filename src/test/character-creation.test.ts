@@ -64,4 +64,17 @@ describe("initial character setup", () => {
     const b = base();
     expect(applyInitialSetup(b, { name: "  ", race: "", subrace: "", className: "Warlock", classLevel: "3", subclass: "", background: "" })).toBe(b);
   });
+
+  it("grants only class features for levels reached and never duplicates traits", () => {
+    const withFeat = (cls: string) => {
+      const e = entries.find((x) => x.category === "class" && x.name === cls);
+      if (!e) throw new Error(`Missing ${cls}`);
+      return { ...e, traits: [...(e.traits ?? []), { name: "Signature Feature", description: "Earned at level 5.", level: "5" }] };
+    };
+    const low = setup({ className: "Warlock", classLevel: "3", classEntry: withFeat("Warlock") });
+    expect(low.classes[0]!.level).toBe("3");
+    expect(low.sheet.traits.some((t) => t.name === "Signature Feature")).toBe(false);
+    const high = setup({ className: "Warlock", classLevel: "5", classEntry: withFeat("Warlock") });
+    expect(high.sheet.traits.filter((t) => t.name === "Signature Feature")).toHaveLength(1);
+  });
 });

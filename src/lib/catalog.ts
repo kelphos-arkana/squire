@@ -31,7 +31,7 @@ export interface CatalogEntry {
   size?: string; speed?: string; hitDie?: string; saves?: AbilityKey[]; skills?: string[]; skillChoices?: string;
   abilityBonuses?: Partial<Record<AbilityKey, number>>; spellcasting?: AbilityKey | undefined;
   languages?: string; tools?: string; armorWeapons?: string; items?: string[];
-  traits?: { name: string; description: string }[];
+  traits?: { name: string; description: string; level?: string }[];
   damage?: string | undefined; damageType?: string | undefined;
   spell?: { level: string; rollMode: "attack" | "save" | "both" | "neither"; saveAbility: string; damage: string; damageType: string };
   // homebrew free fields
@@ -93,9 +93,9 @@ function appendChange(c: Character, key: TextKey, value: string): Change {
   return { id: `add-${key}-${value}`, label: `${FIELD_LABEL[key]}: add “${value}”`, detail: cur.trim() ? "Added on a new line; your current text is kept." : "Field is empty.", defaultOn: !cur.includes(value),
     apply: (x) => { const now = x.sheet[key]; return now.includes(value) ? x : sheet(x, { [key]: now.trim() ? `${now}\n${value}` : value }); } };
 }
-const traitChange = (name: string, kind: string, description: string, origin: Origin): Change => ({
+const traitChange = (name: string, kind: string, description: string, origin: Origin, level?: string): Change => ({
   id: `trait-${kind}-${name}`, label: `Traits & Abilities: add “${name}”`, detail: kind, defaultOn: true,
-  apply: (x) => sheet(x, { traits: [...x.sheet.traits, { id: uid(), name, kind, description, origin }] }) });
+  apply: (x) => sheet(x, { traits: [...x.sheet.traits, { id: uid(), name, kind, description, ...(level ? { level } : {}), origin }] }) });
 const itemChange = (name: string, notes: string, origin: Origin): Change => ({
   id: `item-${name}`, label: `Backpack: add “${name}”`, detail: "Adds a new item; existing items are untouched.", defaultOn: true,
   apply: (x) => sheet(x, { items: [...x.sheet.items, { id: uid(), name, quantity: "1", notes, origin }] }) });
@@ -127,7 +127,7 @@ export function changesFor(entry: CatalogEntry, c: Character): Change[] {
   if (entry.tools) out.push(appendChange(c, "tools", entry.tools));
   if (entry.armorWeapons) out.push(appendChange(c, "otherProficiencies", entry.armorWeapons));
   entry.items?.forEach((i) => out.push(itemChange(i, "", origin)));
-  entry.traits?.forEach((t) => out.push(traitChange(t.name, kindOf, t.description, origin)));
+  entry.traits?.forEach((t) => out.push(traitChange(t.name, kindOf, t.description, origin, t.level)));
   if (entry.spellcasting) { const ab = abilityLabel(entry.spellcasting); out.push({ id: "spellcasting", label: `Magic: add ${entry.name} spellcasting (${ab})`, detail: "Save DC and attack bonus stay blank for you to fill in.", defaultOn: true,
     apply: (x) => sheet(x, { spellLists: [...x.sheet.spellLists, { id: uid(), className: entry.name, ability: ab, saveDC: "", attackBonus: "", abilityKey: entry.spellcasting, origin }] }) }); }
   if (GROUPS.equipment.includes(cat)) {
@@ -148,6 +148,19 @@ export function changesFor(entry: CatalogEntry, c: Character): Change[] {
   return out;
 }
 export const applyChanges = (c: Character, changes: Change[]) => changes.reduce((x, ch) => ch.apply(x), c);
+
+/** Skip benefit changes whose trait (same name and kind) the character already has. */
+export function dedupeTraitChanges(c: Character, changes: Change[]): Change[] {
+  const existing = new Set(c.sheet.traits.map((t) => `${t.name}||${t.kind}`));
+  return changes.filter((ch) => {
+    const m = ch.label.match(/Traits & Abilities: add “(.+)”$/);
+    if (!m) return true;
+    const k = `${m[1]!}||${ch.detail}`;
+    if (existing.has(k)) return false;
+    existing.add(k);
+    return true;
+  });
+}
 
 // ---- Initial character setup (creation screen) --------------------------------------------------
 export interface InitialSetup {
@@ -192,19 +205,31 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
   if (setup.className.trim()) {
     const cls = entryFor("class", setup.className, setup.classEntry);
     if (cls) {
-      const classChange = changesFor(cls, c).find((ch) => ch.id === "class");
-      if (classChange) {
-        c = classChange.apply(c);
-        const added = c.classes[c.classes.length - 1];
-        if (added) c = { ...c, classes: [...c.classes.slice(0, -1), { ...added, level: String(level) }] };
-      }
+      // Apply proficiencies, equipment and spellcasting, then only the features earned by `level`.
+      const clsChanges = changesFor(cls, c);
+      const levelTagged = clsChanges.map((ch) => {
+        const m = ch.label.match(/Traits & Abilities: add “(.+)”$/);
+        const feat = m && cls.traits?.find((t) => t.name === m[1]!);
+        return { ch, level: feat?.level };
+      });
+      c = applyChanges(c, levelTagged.filter(({ level: fl }) => !fl || Number.parseInt(fl, 10) <= level).map(({ ch }) => ch));
+      const added = c.classes[c.classes.length - 1];
+      if (added) c = { ...c, classes: [...c.classes.slice(0, -1), { ...added, level: String(level) }] };
     }
   }
   if (setup.subclass.trim() && setup.className.trim()) {
     // Custom classes may define their own progression; SRD classes gate on their catalog level.
     const requiredLevel = setup.className.startsWith("custom:") || setup.classEntry ? 1 : SUBCLASS_LEVELS[setup.className.trim()] ?? 1;
     const sub = level >= requiredLevel ? entryFor("subclass", setup.subclass, setup.subclassEntry) : undefined;
-    if (sub) c = applyChanges(c, changesFor(sub, c));
+    if (sub) {
+      const subChanges = dedupeTraitChanges(c, changesFor(sub, c).filter((ch) => !ch.id.startsWith("set-race")));
+      const levelTagged = subChanges.map((ch) => {
+        const m = ch.label.match(/Traits & Abilities: add “(.+)”$/);
+        const feat = m && sub.traits?.find((t) => t.name === m[1]!);
+        return { ch, level: feat?.level };
+      });
+      c = applyChanges(c, levelTagged.filter(({ level: fl }) => !fl || Number.parseInt(fl, 10) <= level).map(({ ch }) => ch));
+    }
   }
   const bg = entryFor("background", setup.background, setup.backgroundEntry);
   if (bg) {

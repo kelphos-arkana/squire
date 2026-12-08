@@ -31,26 +31,53 @@ export function Grid({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>;
 }
 
-export function EditableList<T extends { id: string }>({ items, onChange, make, render, addLabel, itemLabel }: {
+export function EditableList<T extends { id: string }>({ items, onChange, make, render, addLabel, itemLabel, summary }: {
   items: T[]; onChange: (v: T[]) => void; make: () => T; addLabel: string; itemLabel: (t: T, i: number) => string;
   render: (t: T, update: (patch: Partial<T>) => void) => ReactNode;
+  summary?: (t: T, i: number) => ReactNode;
 }) {
+  const [editing, setEditing] = useState<string[]>([]);
+  const toggleEditing = (id: string) => setEditing((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
+  const addItem = () => {
+    const item = make();
+    onChange([...items, item]);
+    setEditing((current) => [...current, item.id]);
+  };
+
   return (
     <div className="flex flex-col gap-3">
       {items.length === 0 && <p className="text-muted-foreground">Nothing here yet.</p>}
       <ul className="flex flex-col gap-3">
-        {items.map((t, i) => (
-          <li key={t.id} className="border border-foreground p-3">
-            <div className="flex flex-col gap-3">
-              {render(t, (patch) => onChange(items.map((x) => (x.id === t.id ? { ...x, ...patch } : x))))}
-              <button type="button" onClick={() => onChange(items.filter((x) => x.id !== t.id))} className="squire-btn self-start">
-                <Trash2 aria-hidden className="size-5" /> Remove<span className="sr-only"> {itemLabel(t, i)}</span>
-              </button>
-            </div>
-          </li>
-        ))}
+        {items.map((t, i) => {
+          const isEditing = editing.includes(t.id);
+          return (
+            <li key={t.id} className="border border-foreground p-3">
+              {isEditing ? (
+                <div className="flex flex-col gap-3">
+                  {render(t, (patch) => onChange(items.map((x) => (x.id === t.id ? { ...x, ...patch } : x))))}
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => toggleEditing(t.id)} className="squire-btn">Done</button>
+                    <button type="button" onClick={() => { onChange(items.filter((x) => x.id !== t.id)); setEditing((current) => current.filter((x) => x !== t.id)); }} className="squire-btn">
+                      <Trash2 aria-hidden className="size-5" /> Remove<span className="sr-only"> {itemLabel(t, i)}</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold">{itemLabel(t, i)}</div>
+                    {summary && <div className="mt-1 text-sm text-muted-foreground">{summary(t, i)}</div>}
+                  </div>
+                  <button type="button" onClick={() => toggleEditing(t.id)} className="squire-btn">
+                    Edit<span className="sr-only"> {itemLabel(t, i)}</span>
+                  </button>
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
-      <button type="button" onClick={() => onChange([...items, make()])} className="squire-btn self-start">
+      <button type="button" onClick={addItem} className="squire-btn self-start">
         <Plus aria-hidden className="size-5" /> {addLabel}
       </button>
     </div>

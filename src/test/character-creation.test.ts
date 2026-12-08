@@ -60,6 +60,16 @@ describe("initial character setup", () => {
     expect(homebrewStore.list().length).toBe(homebrewBefore);
   });
 
+  it("automatically applies predefined racial speed and other race benefits", () => {
+    const dwarf = setup({ race: "Dwarf" });
+    expect(dwarf.sheet.race).toBe("Dwarf");
+    expect(dwarf.sheet.speed).toBe("25 ft.");
+    expect(dwarf.sheet.languages).toContain("Dwarvish");
+
+    const elf = setup({ race: "Elf" });
+    expect(elf.sheet.speed).toBe("30 ft.");
+  });
+
   it("stores base scores and applies race and subrace bonuses once", () => {
     const c = setup({ race: "Dwarf", subrace: "Hill Dwarf", abilityMethod: "standardArray", abilityScores: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 } });
     expect(c.abilityScoreGeneration).toMatchObject({

@@ -197,7 +197,7 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
 
   let c: Character = { ...base, name };
   const race = entryFor("race", setup.race, setup.raceEntry);
-  if (race) c = applyChanges(c, changesFor(race, c).filter((ch) => ch.id.startsWith("set-race")));
+  if (race) c = applyChanges(c, changesFor(race, c));
   const subrace = entryFor("subrace", setup.subrace, setup.subraceEntry);
   if (subrace) {
     // changesFor(subrace) would overwrite the race field with the subrace name; keep it as a trait instead.

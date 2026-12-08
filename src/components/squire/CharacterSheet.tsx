@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { ABILITIES, SKILLS, uid, type AbilityKey, type Character, type ClassEntry, type Dnd5eSheet, type SpellLevel, type SpellList } from "@/lib/character";
 import { DerivedControls } from "./StatisticsContext";
 import { ActionStatistics, StatisticsConfiguration, Choice, abilityOptions } from "./StatisticsConfiguration";
@@ -169,35 +171,65 @@ function DeathRow({ label, value, onChange }: { label: string; value: number; on
 }
 
 function ProfList({ rows, onChange, kind, character, onCharacterChange }: { rows: { key: string; label: string; sub: string; value: string; proficient: boolean }[]; onChange: (key: string, patch: { value: string } | { proficient: boolean }) => void; kind: "skill" | "save"; character?: Character; onCharacterChange?: (c: Character) => void }) {
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const toggle = (key: string) => setExpanded((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key]);
+
+  if (kind === "skill") {
+    return (
+      <ul className="flex flex-col divide-y divide-border">
+        {rows.map((r) => {
+          const isExpanded = expanded.includes(r.key);
+          const skillConfig = character?.statistics?.skills?.[r.key];
+          return (
+            <li key={r.key} className="py-3">
+              <div className="grid grid-cols-[auto_4.5rem_minmax(0,1fr)_auto] items-center gap-2 sm:gap-3">
+                <CheckField label={`${r.label} proficient`} visibleLabel={false} checked={r.proficient} onChange={(proficient) => {
+                  const stats = character?.statistics;
+                  const config = stats?.skills?.[r.key];
+                  if (character && stats && onCharacterChange && config?.expertise && !proficient) {
+                    onCharacterChange({ ...character, sheet: { ...character.sheet, skills: { ...character.sheet.skills, [r.key]: { value: r.value, proficient } } }, statistics: { ...stats, skills: { ...stats.skills, [r.key]: { ability: config.ability, expertise: false } } } });
+                  } else onChange(r.key, { proficient });
+                }} />
+                <TextField label={`${r.label} bonus`} className="[&>label]:sr-only" commitOnBlur value={r.value} onChange={(value) => onChange(r.key, { value })} />
+                <span className="min-w-0 text-base font-semibold">
+                  {r.label} <span className="font-normal text-muted-foreground">({r.sub})</span>
+                </span>
+                <Button type="button" variant="outline" className="squire-btn h-auto px-3" aria-expanded={isExpanded} onClick={() => toggle(r.key)}>
+                  {isExpanded ? "Done" : "Edit"}
+                </Button>
+              </div>
+              {isExpanded && character?.statistics && onCharacterChange && (
+                <div className="mt-3 border-l-2 border-border pl-3">
+                  <Grid>
+                    <Choice label={`${r.label} ability`} value={skillConfig?.ability ?? SKILLS.find(k => k.key === r.key)?.ability ?? "str"} options={abilityOptions} onChange={ability => {
+                      const stats = character.statistics; if (!stats) return;
+                      onCharacterChange({ ...character, statistics: { ...stats, skills: { ...stats.skills, [r.key]: { expertise: stats.skills?.[r.key]?.expertise ?? false, ability: ability as AbilityKey } } } });
+                    }} />
+                    <Choice label={`${r.label} proficiency`} value={skillConfig?.expertise ? "expertise" : r.proficient ? "proficient" : "none"} options={[{ value: "none", label: "Not proficient" }, { value: "proficient", label: "Proficient" }, { value: "expertise", label: "Expertise" }]} onChange={value => {
+                      const stats = character.statistics; if (!stats) return;
+                      onCharacterChange({ ...character, sheet: { ...character.sheet, skills: { ...character.sheet.skills, [r.key]: { value: r.value, proficient: value !== "none" } } }, statistics: { ...stats, skills: { ...stats.skills, [r.key]: { ability: stats.skills?.[r.key]?.ability ?? SKILLS.find(k => k.key === r.key)?.ability ?? "str", expertise: value === "expertise" } } } });
+                    }} />
+                  </Grid>
+                  <DerivedControls statKey={`skill:${r.key}`} label={`${r.label} modifier`} />
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
   return (
     <ul className="flex flex-col divide-y divide-border">
       {rows.map((r) => (
         <li key={r.key} className="py-2">
           <div className="grid grid-cols-[auto_5rem_minmax(0,1fr)] items-center gap-3">
-          <CheckField label={`${r.label} proficient`} visibleLabel={false} checked={r.proficient} onChange={(proficient) => {
-            const stats = character?.statistics;
-            const config = stats?.skills?.[r.key];
-            if (kind === "skill" && character && stats && onCharacterChange && config?.expertise && !proficient) {
-              onCharacterChange({ ...character, sheet: { ...character.sheet, skills: { ...character.sheet.skills, [r.key]: { value: r.value, proficient } } }, statistics: { ...stats, skills: { ...stats.skills, [r.key]: { ability: config.ability, expertise: false } } } });
-            } else onChange(r.key, { proficient });
-          }} />
-          <TextField label={`${r.label} modifier`} className="[&>label]:sr-only" commitOnBlur value={r.value} onChange={(value) => onChange(r.key, { value })} />
-          <span className="min-w-0 text-lg">
-            {r.label} {r.sub && <span className="text-muted-foreground">({r.sub})</span>}
-            {r.proficient && <span className="ml-2 text-sm font-semibold uppercase">● Proficient</span>}
-          </span>
+            <CheckField label={`${r.label} proficient`} visibleLabel={false} checked={r.proficient} onChange={(proficient) => onChange(r.key, { proficient })} />
+            <TextField label={`${r.label} modifier`} className="[&>label]:sr-only" commitOnBlur value={r.value} onChange={(value) => onChange(r.key, { value })} />
+            <span className="min-w-0 text-lg">{r.label}</span>
           </div>
           <DerivedControls statKey={`${kind}:${r.key}`} label={`${r.label} modifier`} />
-          {kind === "skill" && character?.statistics && onCharacterChange && <Grid>
-            <Choice label={`${r.label} ability`} value={character.statistics.skills?.[r.key]?.ability ?? SKILLS.find(k => k.key === r.key)?.ability ?? "str"} options={abilityOptions} onChange={ability => {
-              const stats = character.statistics; if (!stats) return;
-              onCharacterChange({ ...character, statistics: { ...stats, skills: { ...stats.skills, [r.key]: { expertise: stats.skills?.[r.key]?.expertise ?? false, ability: ability as AbilityKey } } } });
-            }} />
-            <Choice label={`${r.label} proficiency`} value={character.statistics.skills?.[r.key]?.expertise ? "expertise" : r.proficient ? "proficient" : "none"} options={[{ value: "none", label: "Not proficient" }, { value: "proficient", label: "Proficient" }, { value: "expertise", label: "Expertise" }]} onChange={value => {
-              const stats = character.statistics; if (!stats) return;
-              onCharacterChange({ ...character, sheet: { ...character.sheet, skills: { ...character.sheet.skills, [r.key]: { ...character.sheet.skills[r.key], value: r.value, proficient: value !== "none" } } }, statistics: { ...stats, skills: { ...stats.skills, [r.key]: { ability: stats.skills?.[r.key]?.ability ?? SKILLS.find(k => k.key === r.key)?.ability ?? "str", expertise: value === "expertise" } } } });
-            }} />
-          </Grid>}
         </li>
       ))}
     </ul>

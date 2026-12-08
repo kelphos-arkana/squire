@@ -178,6 +178,7 @@ export function CustomRaceForm({ onSave, onCancel }: { onSave: (e: CatalogEntry)
     languages: nonEmpty(languages).join("\n"), tools: nonEmpty(tools).join("\n"),
     armorWeapons: [...nonEmpty(armor), ...nonEmpty(weapons)].join("\n"),
     skills: nonEmpty(skills),
+    abilityBonuses: Object.fromEntries(ABILITIES.filter((a) => Number(increases[a.key]) > 0).map((a) => [a.key, Number(increases[a.key])])) as Partial<Record<AbilityKey, number>>,
     traits: [
       bonusText && { name: "Ability Score Increase", description: bonusText },
       listToTrait("Senses", senses), listToTrait("Damage Resistances", resistances), listToTrait("Damage Immunities", immunities),
@@ -257,6 +258,7 @@ export function CustomSubraceForm({ onSave, onCancel, parentRaces }: { onSave: (
     languages: nonEmpty(languages).join("\n"), tools: nonEmpty(tools).join("\n"),
     armorWeapons: [...nonEmpty(armor), ...nonEmpty(weapons)].join("\n"),
     skills: nonEmpty(skills),
+    abilityBonuses: Object.fromEntries(ABILITIES.filter((a) => Number(increases[a.key]) > 0).map((a) => [a.key, Number(increases[a.key])])) as Partial<Record<AbilityKey, number>>,
     traits: [
       bonusText && { name: "Ability Score Increase", description: bonusText },
       listToTrait("Additional movement", movement), listToTrait("Senses", senses), listToTrait("Damage Resistances", resistances),

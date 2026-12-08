@@ -185,7 +185,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
           <div className="flex min-w-0 flex-col gap-1">
             <label className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Class level</label>
             <select className="squire-input" value={level} onChange={(e) => { setLevel(e.target.value); setHitPoints(undefined); setHitPointsConfirmed(false); }}>
-              {Array.from({ length: 20 }, (_, i) => String(i + 1)).map((n) => <option key={n} value={n}>{n}</option>)}
+              {Array.from({ length: Math.max(1, 20 - additionalClasses.reduce((sum, item) => sum + Number(item.level || 0), 0)) }, (_, i) => String(i + 1)).map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </div>
 
@@ -245,6 +245,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
             onChange={(base, choices, method, confirmed) => {
               setAbilityScores(base); setAbilityChoices(choices); setAbilityMethod(method);
               setAbilityConfirmed(!!confirmed);
+              if (!confirmed) { setHitPoints(undefined); setHitPointsConfirmed(false); }
             }}
           />
 

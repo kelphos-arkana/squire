@@ -15,7 +15,7 @@ const rollFourDropLowest = () => {
 export function AbilityScoreSetup({ fixedBonuses, choiceBonus, onChange }: {
   fixedBonuses: Partial<Record<AbilityKey, number>>;
   choiceBonus?: ChoiceBonus;
-  onChange: (base: Scores, choices: AbilityKey[]) => void;
+  onChange: (base: Scores, choices: AbilityKey[], method: Method, confirmed?: boolean) => void;
 }) {
   const [method, setMethod] = useState<Method>("standardArray");
   const [manual, setManual] = useState<Scores>(() => emptyScores(10));
@@ -36,8 +36,8 @@ export function AbilityScoreSetup({ fixedBonuses, choiceBonus, onChange }: {
     : method === "standardArray" ? keys.every((key) => standard[key] !== undefined) && new Set(Object.values(standard)).size === 6
     : method === "pointBuy" ? pointsSpent <= 27 : true;
 
-  const publish = (nextBase = base, nextChoices = choices) => onChange(nextBase, nextChoices);
-  const changeMethod = (value: Method) => { setMethod(value); setChoices([]); onChange(value === "manual" ? manual : value === "pointBuy" ? pointBuy : value === "standardArray" ? Object.fromEntries(keys.map((k) => [k, standard[k] ?? 8])) as Scores : emptyScores(8), []); };
+  const publish = (nextBase = base, nextChoices = choices, confirmed = false) => onChange(nextBase, nextChoices, method, confirmed);
+  const changeMethod = (value: Method) => { setMethod(value); setChoices([]); onChange(value === "manual" ? manual : value === "pointBuy" ? pointBuy : value === "standardArray" ? Object.fromEntries(keys.map((k) => [k, standard[k] ?? 8])) as Scores : emptyScores(8), [], value, false); };
   const updateChoice = (index: number, value: AbilityKey) => {
     const next = [...choices];
     next[index] = value;
@@ -161,7 +161,7 @@ export function AbilityScoreSetup({ fixedBonuses, choiceBonus, onChange }: {
       </div>
       {!valid && <p role="alert" className="text-sm font-semibold text-destructive">Complete each assignment and stay within the method's limits before continuing.</p>}
       {!flexibleValid && <p role="alert" className="text-sm font-semibold text-destructive">Complete all different flexible bonus choices.</p>}
-      <button type="button" className="squire-btn squire-btn-primary" disabled={!valid || !flexibleValid} onClick={() => publish(base, choices)}>Confirm ability scores</button>
+      <button type="button" className="squire-btn squire-btn-primary" disabled={!valid || !flexibleValid} onClick={() => publish(base, choices, true)}>Confirm ability scores</button>
     </section>
   );
 }

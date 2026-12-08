@@ -149,7 +149,7 @@ function DamageResult({ result, damageType }: { result: DiceResult; damageType: 
           <DieFace key={sides} sides={sides} value={sumFaces(result)} compact />
         ))}
       </div>
-      <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Damage</p>
+      <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{damageType.toLowerCase().includes("healing") ? "Healing" : damageType.toLowerCase() === "hit points affected" ? "Hit points affected" : "Damage"}</p>
       <p className="font-display text-4xl font-bold tabular-nums">
         {result.total}{damageType ? ` ${damageType}` : ""}
       </p>

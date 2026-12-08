@@ -23,7 +23,7 @@ export function HitPointSetup({ classes, constitutionScore, onChange }: {
       characterLevel += 1;
       const key = `${entry.className}:${index + 1}`;
       const isFirstLevel = characterLevel === 1;
-      const dieRoll = rolls[key] ?? (isFirstLevel ? [sides(entry.hitDie)] : method === "rolling" ? [roll(entry.hitDie)] : [average(entry.hitDie)]);
+      const dieRoll = rolls[key] ?? (isFirstLevel ? [sides(entry.hitDie)] : [average(entry.hitDie)]);
       const dieValue = isFirstLevel ? sides(entry.hitDie) : dieRoll[0]!;
       return { className: entry.className, level: index + 1, hitDie: entry.hitDie, rolls: isFirstLevel ? [sides(entry.hitDie)] : dieRoll, hp: Math.max(1, dieValue + conMod) };
     }));
@@ -36,7 +36,7 @@ export function HitPointSetup({ classes, constitutionScore, onChange }: {
     const updated = levels.map((entry) => {
       const key = `${entry.className}:${entry.level}`;
       const isFirst = levels.findIndex((x) => x.className === entry.className && x.level === entry.level) === 0;
-      const dieValue = isFirst ? sides(entry.hitDie) : (nextRolls[key]?.[0] ?? (nextMethod === "rolling" ? roll(entry.hitDie) : average(entry.hitDie)));
+      const dieValue = isFirst ? sides(entry.hitDie) : (nextRolls[key]?.[0] ?? average(entry.hitDie));
       return { ...entry, rolls: isFirst ? [sides(entry.hitDie)] : [dieValue], hp: Math.max(1, dieValue + conMod) };
     });
     onChange({ method: nextMethod, constitutionModifier: conMod, levels: updated, total: updated.reduce((sum, x) => sum + x.hp, 0) }, done);

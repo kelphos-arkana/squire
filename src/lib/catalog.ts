@@ -247,6 +247,7 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
         return { ch, level: feat?.level };
       });
       c = applyChanges(c, eligible.filter(({ level: featureLevel }) => !featureLevel || Number.parseInt(featureLevel, 10) <= extraLevel).map(({ ch }) => ch));
+      c = { ...c, classes: c.classes.map((classEntry) => classEntry.name === extraEntry.name ? { ...classEntry, subclass: extraSubclass.name } : classEntry) };
     }
   }
   if (setup.subclass.trim() && setup.className.trim()) {
@@ -261,6 +262,7 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
         return { ch, level: feat?.level };
       });
       c = applyChanges(c, levelTagged.filter(({ level: fl }) => !fl || Number.parseInt(fl, 10) <= level).map(({ ch }) => ch));
+      c = { ...c, classes: c.classes.map((classEntry) => classEntry.name === cls.name ? { ...classEntry, subclass: sub.name } : classEntry) };
     }
   }
   const bg = entryFor("background", setup.background, setup.backgroundEntry);

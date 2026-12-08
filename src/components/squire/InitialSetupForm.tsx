@@ -209,7 +209,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
           <div className="flex flex-col gap-3 border border-border p-3">
             <div><strong>Multiclass</strong><p className="text-sm text-muted-foreground">Add another class and choose how many levels it contributes. Total character level cannot exceed 20.</p></div>
             {additionalClasses.map((entry, index) => <div key={index} className="flex flex-col gap-2 border-t border-border pt-3">
-              <ChoiceField label={`Additional class ${index + 1}`} options={classes.filter((name) => name !== cls && !additionalClasses.some((other, i) => i !== index && other.name === name))} value={entry.name} onChange={(value) => { setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, name: value } : item)); setHitPoints(undefined); setHitPointsConfirmed(false); }} allowEmpty />
+              <ChoiceField label={`Additional class ${index + 1}`} options={classes.filter((name) => name !== cls && !additionalClasses.some((other, i) => i !== index && other.name === name))} value={entry.name} onChange={(value) => { setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, name: value, subclass: "" } : item)); setHitPoints(undefined); setHitPointsConfirmed(false); }} allowEmpty />
               {entry.name && Number(entry.level) >= (SUBCLASS_LEVELS[entry.name] ?? 99) && (
                 <ChoiceField label={entry.name + " subclass (from level " + SUBCLASS_LEVELS[entry.name] + ")"} options={of("subclass", entry.name)} value={entry.subclass} onChange={(value) => setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, subclass: value } : item))} allowEmpty />
               )}

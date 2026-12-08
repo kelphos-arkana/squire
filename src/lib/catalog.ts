@@ -29,7 +29,7 @@ export interface CatalogEntry {
   id: string; source: Source; category: CategoryId; name: string;
   description?: string; parent?: string; details?: [string, string][];
   size?: string; speed?: string; hitDie?: string; saves?: AbilityKey[]; skills?: string[]; skillChoices?: string;
-  abilityBonuses?: Partial<Record<AbilityKey, number>>; spellcasting?: AbilityKey | undefined;
+  abilityBonuses?: Partial<Record<AbilityKey, number>>; abilityBonusChoices?: { count: number; amount: number; exclude?: AbilityKey[] }; spellcasting?: AbilityKey | undefined;
   languages?: string; tools?: string; armorWeapons?: string; items?: string[];
   traits?: { name: string; description: string; level?: string }[];
   damage?: string | undefined; damageType?: string | undefined;
@@ -166,6 +166,7 @@ export function dedupeTraitChanges(c: Character, changes: Change[]): Change[] {
 export interface InitialSetup {
   name: string; race: string; subrace: string; className: string; classLevel: string; subclass: string; background: string;
   raceEntry?: CatalogEntry | undefined; subraceEntry?: CatalogEntry | undefined; classEntry?: CatalogEntry | undefined;
+  abilityScores?: Partial<Record<AbilityKey, number>>; abilityChoices?: AbilityKey[]; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray";
   subclassEntry?: CatalogEntry | undefined; backgroundEntry?: CatalogEntry | undefined;
 }
 /**
@@ -239,6 +240,17 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
   }
   const firstClass = c.classes[0];
   if (c.classes.length === 1 && firstClass) c = { ...c, level: firstClass.level };
+
+  // Ability scores are generated once during creation. Keep base values and bonuses separately
+  // so later manual edits to the sheet never trigger an automatic recalculation.
+  const baseScores = Object.fromEntries(ABILITIES.map((a) => [a.key, Number.isFinite(setup.abilityScores?.[a.key]) ? Number(setup.abilityScores?.[a.key]) : 10])) as Record<AbilityKey, number>;
+  const bonuses = Object.fromEntries(ABILITIES.map((a) => [a.key, (race?.abilityBonuses?.[a.key] ?? 0) + (subrace?.abilityBonuses?.[a.key] ?? 0) + ((setup.abilityChoices ?? []).includes(a.key) ? (race?.abilityBonusChoices?.amount ?? subrace?.abilityBonusChoices?.amount ?? 0) : 0)])) as Record<AbilityKey, number>;
+  const finalScores = Object.fromEntries(ABILITIES.map((a) => [a.key, baseScores[a.key] + bonuses[a.key]])) as Record<AbilityKey, number>;
+  c = {
+    ...c,
+    sheet: { ...c.sheet, abilities: Object.fromEntries(ABILITIES.map((a) => [a.key, { ...c.sheet.abilities[a.key], score: String(finalScores[a.key]) }])) as Dnd5eSheet["abilities"] },
+    abilityScoreGeneration: { method: setup.abilityMethod ?? "manual", base: baseScores, bonuses, final: finalScores },
+  };
   return c;
 }
 const clsNameOf = (c: Character) => c.classes[c.classes.length - 1]?.name ?? "";

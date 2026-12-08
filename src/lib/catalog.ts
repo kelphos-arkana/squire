@@ -221,7 +221,6 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
       c = applyChanges(c, levelTagged.filter(({ level: fl }) => !fl || Number.parseInt(fl, 10) <= level).map(({ ch }) => ch));
       const added = c.classes[c.classes.length - 1];
       if (added) c = { ...c, classes: [...c.classes.slice(0, -1), { ...added, level: String(level) }] };
-    }
   }
   // Class skill choices belong to the starting class; multiclassing into another class does not grant its initial skill choices under 2014 rules.
   for (const key of setup.classSkills ?? []) { if (SKILLS.some((skill) => skill.key === key)) c = applyChanges(c, [skillChange(key)]); }

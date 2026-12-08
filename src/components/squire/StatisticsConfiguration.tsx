@@ -28,7 +28,6 @@ export function StatisticsConfiguration({ character: c, onChange, kind }: { char
   </fieldset>;
   const hp = stats.hp;
   const armor = stats.armor ?? { rule: "unarmored" as const, base: "10", shield: "0", itemId: "" };
-  const armorItems = c.sheet.items.filter(i => SRD.find(e => e.id === i.origin?.entryId)?.category === "armor");
   const armorTypes = [
     { value: "unarmored", label: "Unarmored — AC 10 + DEX", rule: "unarmored", base: "10" },
     { value: "padded", label: "Padded (Light) — AC 11 + DEX", rule: "light", base: "11" },

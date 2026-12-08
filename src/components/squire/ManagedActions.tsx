@@ -49,7 +49,7 @@ export function ManagedActions({
                 aria-label={`${expandedControls.includes(a.id) ? "Hide" : "Show"} controls for ${a.name || noun}`}
                 onClick={() => {
                   const isOpen = expandedControls.includes(a.id);
-                  setExpandedControls((current) => isOpen ? current.filter((id) => id !== a.id) : [...current, a.id]);
+                  setExpandedControls((current) => isOpen ? current.filter((id) => id !== a.id) : [a.id]);
                   if (!isOpen) { setDraft({ ...a }); setNotice(""); }
                   else if (draft?.id === a.id) setDraft(null);
                 }}
@@ -94,7 +94,7 @@ export function ManagedActions({
           key={draft.id}
           initial={draft}
           spell={spell}
-          onCancel={() => setDraft(null)}
+          onCancel={() => { setDraft(null); setExpandedControls((current) => current.filter((id) => id !== draft.id)); }}
           onSave={(a) => {
             onSave(a);
             setDraft(null);

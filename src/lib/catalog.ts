@@ -181,6 +181,9 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
   const level = Math.min(20, Math.max(1, Number.parseInt(setup.classLevel, 10) || 1));
   const custom = (category: CategoryId, value: string): CatalogEntry =>
     ({ id: `initial:${category}:${value.toLowerCase()}`, source: "homebrew", category, name: value });
+  // Read the local catalog once; repeated localStorage parsing during character creation
+  // made the final confirmation unnecessarily expensive on larger homebrew collections.
+  const catalogEntries = allEntries(homebrewStore.list());
   const entryFor = (category: CategoryId, value: string, customEntry?: CatalogEntry): CatalogEntry | undefined => {
     if (value.startsWith("custom:") && customEntry && customEntry.name.trim()) return { ...customEntry, category };
     if (value.startsWith("custom:")) {
@@ -189,7 +192,7 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
     }
     const v = value.trim();
     if (!v) return undefined;
-    return allEntries(homebrewStore.list()).find((e) => e.category === category && e.name === v) ?? custom(category, v);
+    return catalogEntries.find((e) => e.category === category && e.name === v) ?? custom(category, v);
   };
 
   let c: Character = { ...base, name };

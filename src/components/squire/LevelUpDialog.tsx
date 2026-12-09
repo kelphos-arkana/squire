@@ -75,6 +75,11 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
   const needsSubclass = availableSubclasses.length > 0 && newClassLevel >= subclassLevel && (!targetClass?.subclass || isNewClass);
   const asiDue = (ASI_LEVELS[className] ?? []).includes(newClassLevel);
   const featEntries = entries.filter((entry) => entry.category === "feat");
+  const selectedSubclassEntry = needsSubclass
+    ? availableSubclasses.find((entry) => entry.name === subclassName)
+    : targetClass?.subclass ? entries.find((entry) => entry.category === "subclass" && entry.name === targetClass.subclass && (entry.parent ?? "").toLowerCase() === className.toLowerCase()) : undefined;
+  const classFeaturesEarned = (chosenCatalogClass?.traits ?? []).filter((trait) => isNewClass ? (!trait.level || num(trait.level) <= 1) : Number.parseInt(trait.level ?? "", 10) === newClassLevel);
+  const subclassFeaturesEarned = (selectedSubclassEntry?.traits ?? []).filter((trait) => needsSubclass ? (!trait.level || num(trait.level) <= newClassLevel) : Number.parseInt(trait.level ?? "", 10) === newClassLevel);
   const steps = ["Class", "Hit points", ...(needsSubclass ? ["Subclass"] : []), ...(asiDue ? ["ASI / Feat"] : []), "Features & magic", "Confirm"];
   const actualStep = Math.min(step, steps.length - 1);
   const canContinue = () => {
@@ -287,7 +292,9 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
         </div>}
 
         {actualStep === steps.indexOf("Features & magic") && <div className="flex flex-col gap-3">
-          <div className="border border-border p-3"><strong>Class features</strong><p className="text-sm text-muted-foreground">Features with a level tag matching this class level are added automatically. The SRD class catalog currently contains starting features only; later features need level-tagged catalog entries or can be recorded manually in Traits & Abilities.</p></div>
+          <div className="border border-border p-3"><strong>Class features</strong>
+            {classFeaturesEarned.length || subclassFeaturesEarned.length ? <ul className="mt-2 list-disc pl-5 text-sm">{classFeaturesEarned.map((feature) => <li key={"class-" + feature.name}>{feature.name}</li>)}{subclassFeaturesEarned.map((feature) => <li key={"subclass-" + feature.name}>{feature.name} (subclass)</li>)}</ul> : <p className="text-sm text-muted-foreground">No new level-tagged features are present in this class's catalog entry. The SRD class catalog currently contains starting features only; later features can be recorded in Traits & Abilities or added as level-tagged homebrew class features.</p>}
+          </div>
           <div className="border border-border p-3"><strong>Magic and spell slots</strong><p className="text-sm text-muted-foreground">Spell slots and Pact Magic recalculate automatically from the updated class levels. {spellcastingClass ? "Your existing spell lists and spells are preserved. Add newly available or prepared spells from Class spell list in the Magic section." : "No spellcasting list is associated with this class."}</p>
             <p className="mt-2 text-sm">Normal slots: {currentSlotInfo.normal.map((value, index) => value > 0 || nextSlotInfo.normal[index] > 0 ? "L" + (index + 1) + " " + value + "→" + nextSlotInfo.normal[index] : null).filter(Boolean).join(" · ") || "No change"}{currentSlotInfo.pact.max > 0 || nextSlotInfo.pact.max > 0 ? " · Pact Magic: " + currentSlotInfo.pact.max + "→" + nextSlotInfo.pact.max + " (level " + currentSlotInfo.pact.level + "→" + nextSlotInfo.pact.level + ")" : ""}</p>
           </div>

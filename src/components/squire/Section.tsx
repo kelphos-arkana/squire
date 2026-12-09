@@ -18,26 +18,28 @@ export function Section({ title, children, level = 2, defaultOpen = false, summa
           className={`grid w-full grid-cols-[3.5rem_minmax(0,1fr)_3.5rem] items-stretch text-center font-display hover:bg-accent ${level === 2 ? "min-h-16 text-2xl" : "min-h-12 text-xl"}`}
         >
           <span className="flex items-center justify-center border-r-2 border-foreground"><Arrow aria-hidden className="size-7" /></span>
-          <span className="flex items-center justify-center gap-2 px-2 font-semibold"><span>{title}</span>{summary && <span className="font-sans text-base tabular-nums">{summary}</span>}<span className="sr-only">{open ? " (expanded)" : " (collapsed)"}</span></span>
+          <span className="flex items-center justify-center gap-2 px-2 font-semibold"><span>{title}</span>{summary && <span className="font-sans text-base tabular-nums">{summary}</span>}</span>
           <span className="flex items-center justify-center border-l-2 border-foreground"><Arrow aria-hidden className="size-7" /></span>
         </button>
       </H>
-      {open && (
-        <div id={id} className="border-t-2 border-foreground p-4">
-          {children}
-          <div className="mt-5 border-t border-border pt-3">
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label={`Collapse ${title} section`}
-              className="flex min-h-12 w-full items-center justify-center gap-2 border border-foreground px-4 py-2 font-semibold hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <ArrowUp aria-hidden className="size-5" />
-              <span>Collapse section</span>
-            </button>
+      <div id={id} hidden={!open}>
+        {open && (
+          <div className="border-t-2 border-foreground p-4">
+            {children}
+            <div className="mt-5 border-t border-border pt-3">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label={`Collapse ${title} section`}
+                className="flex min-h-12 w-full items-center justify-center gap-2 border border-foreground px-4 py-2 font-semibold hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ArrowUp aria-hidden className="size-5" />
+                <span>Collapse section</span>
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 }

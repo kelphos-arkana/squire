@@ -333,7 +333,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
           <DialogTitle className="font-display text-2xl">Level Up</DialogTitle>
           <DialogDescription>Advance one class level at a time. XP never restricts this process.</DialogDescription>
         </DialogHeader>
-        <div role="status" aria-live="polite" aria-atomic="true" className="flex items-center justify-between gap-2 text-xs text-muted-foreground"><span>Step {actualStep + 1} of {steps.length}: {currentStepName}</span><span>Character level {currentTotalLevel} → {nextTotalLevel}</span></div>
+        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground"><span>Step {actualStep + 1} of {steps.length}: {currentStepName}</span><span>Character level {currentTotalLevel} → {nextTotalLevel}</span></div>
         <div className="h-1 w-full bg-muted"><div className="h-1 bg-primary transition-all" style={{ width: ((actualStep + 1) / steps.length * 100) + "%" }} /></div>
 
         {actualStep === 0 && <div className="flex flex-col gap-3">

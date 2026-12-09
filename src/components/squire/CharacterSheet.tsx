@@ -46,7 +46,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       const removed = previous.filter((item) => !next.some((current) => current.id === item.id));
       const changed = next.filter((item) => {
         const old = previous.find((entry) => entry.id === item.id);
-        return old && (old.quantity !== item.quantity || old.name !== item.name);
+        return old && old.quantity !== item.quantity;
       });
       if (added.length === 1) {
         const item = added[0];

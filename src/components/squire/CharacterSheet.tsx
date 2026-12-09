@@ -461,6 +461,7 @@ function SpellLevelGroup({ index, level, onChange, onSave, character, onCharacte
 }
 
 function PactMagicGroup({ character, onChange }: { character: Character; onChange: (c: Character) => void }) {
+  const announce = useAccessibilityAnnouncer();
   const slots = character.sheet.pactSlots ?? { level: "0", max: "0", current: "0" };
   return (
     <Section title={`Pact Magic · Level ${slots.level}`} level={3} summary={`${slots.current}/${slots.max}`}>
@@ -469,13 +470,17 @@ function PactMagicGroup({ character, onChange }: { character: Character; onChang
           label="Available pact slots"
           value={slots.current}
           inputMode="numeric"
-          onChange={(current) => onChange({
+          onChange={(current) => {
+            const available = String(Math.max(0, Math.min(Number(slots.max) || 0, Number.parseInt(current, 10) || 0)));
+            onChange({
             ...character,
             sheet: {
               ...character.sheet,
-              pactSlots: { ...slots, current: String(Math.max(0, Math.min(Number(slots.max) || 0, Number.parseInt(current, 10) || 0))) },
+              pactSlots: { ...slots, current: available },
             },
-          })}
+          });
+            if (available !== slots.current) announce(`Pact Magic: ${available} level ${slots.level} slots available out of ${slots.max}.`);
+          }}
         />
         <p className="mb-2 text-sm text-muted-foreground">
           All pact slots are level {slots.level}. They recover on a short or long rest.

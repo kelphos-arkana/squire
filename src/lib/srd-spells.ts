@@ -31,15 +31,15 @@ export const SPELLS: CatalogEntry[] = DATA.map((spell) => {
   const rollMode: "attack" | "save" | "both" | "neither" = hasAttack && hasSave ? "both" : hasAttack ? "attack" : (effect.type === "save" || hasSave) ? "save" : "neither";
   let damage = effect.damage ?? effect.dice ?? "";
   if (effect.count && damage) damage = scaledDamage(damage, effect.count);
-  if (damage && !/\\d/i.test(damage)) damage = "";
+  if (damage && !/d\d+/i.test(damage)) damage = "";
   if (!damage && hasSave) {
-    const match = text.match(/takes? (\\d+d\\d+(?:[+-]\\d+)?) (?:[a-z]+ )?damage/i);
+    const match = text.match(/takes? (\d+d\d+(?:[+-]\d+)?) (?:[a-z]+ )?damage/i);
     if (match) damage = match[1]!;
   }
   let damageType = effect.damageType ?? (effect.type === "heal" ? "healing" : "");
   if (spell.id === "sleep") { damage = "5d8"; damageType = "hit points affected"; }
   if (!damageType && damage) {
-    const match = text.match(/\\d+d\\d+(?:[+-]\\d+)? ([a-z]+) damage/i);
+    const match = text.match(/\d+d\d+(?:[+-]\d+)? ([a-z]+) damage/i);
     if (match) damageType = match[1]!;
   }
   const details: [string, string][] = [

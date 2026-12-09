@@ -208,24 +208,27 @@ function ClassSpellBrowser({ character, onChange }: { character: Character; onCh
   const abilityScore = Number.parseInt(character.sheet.abilities[baseProgress.ability].score, 10) || 10;
   const progress = getSpellcastingProgress(activeClass, classLevel, abilityModifier(abilityScore));
   const preparedMode = progress.mode === "prepared";
+  const bookMode = progress.mode === "spellbook";
   const preparedCount = character.sheet.spellLevels.flatMap((level) => level.spells)
-    .filter((spell) => spell.spellcastingClass?.toLowerCase() === activeClass.toLowerCase() && spell.spellKind === "prepared" && spell.prepared).length;
+    .filter((spell) => spell.spellcastingClass?.toLowerCase() === activeClass.toLowerCase() && (spell.spellKind === "prepared" || spell.spellKind === "spellbook") && spell.prepared).length;
   const allCharacterSpells = character.sheet.spellLevels.flatMap((level) => level.spells);
   const known = new Set(allCharacterSpells.map((spell) => spell.name.toLowerCase()));
   const findTrackedSpell = (entry: CatalogEntry) => allCharacterSpells.find((spell) =>
     spell.spellcastingClass?.toLowerCase() === activeClass.toLowerCase() && spell.origin?.entryId === entry.id,
   );
-  const results = spellEntries.filter((entry) =>
-    entry.spell?.classes?.includes(activeClass) &&
-    (Number(entry.spell.level) === 0 || Number(entry.spell.level) <= progress.maxSpellLevel) &&
-    (preparedMode && Number(entry.spell.level) > 0 || !known.has(entry.name.toLowerCase())) &&
-    (!query.trim() || entry.name.toLowerCase().includes(query.trim().toLowerCase())),
-  );
+  const results = spellEntries.filter((entry) => {
+    const tracked = findTrackedSpell(entry);
+    const level = Number(entry.spell?.level ?? 0);
+    const eligible = entry.spell?.classes?.includes(activeClass) && (level === 0 || level <= progress.maxSpellLevel);
+    const availableForPreparation = preparedMode && level > 0 || bookMode && level > 0 && tracked?.spellKind === "spellbook";
+    return eligible && (availableForPreparation || !known.has(entry.name.toLowerCase())) &&
+      (!query.trim() || entry.name.toLowerCase().includes(query.trim().toLowerCase()));
+  });
   const addSpell = (entry: CatalogEntry) => {
     if (!entry.spell) return;
     const levelIndex = Math.min(9, Math.max(0, Number.parseInt(entry.spell.level, 10) || 0));
     const tracked = findTrackedSpell(entry);
-    if (preparedMode && levelIndex > 0) {
+    if ((preparedMode || bookMode) && levelIndex > 0) {
       if (tracked) {
         if (!tracked.prepared && preparedCount >= progress.preparedLimit) return;
         const levels = character.sheet.spellLevels.map((level) => ({
@@ -236,7 +239,7 @@ function ClassSpellBrowser({ character, onChange }: { character: Character; onCh
         return;
       }
       if (preparedCount >= progress.preparedLimit) return;
-    } else if (known.has(entry.name.toLowerCase())) return;
+    } else if (bookMode || known.has(entry.name.toLowerCase())) return;
 
     const classCatalog = SRD.find((item) => item.category === "class" && item.name === activeClass);
     const abilityKey = classCatalog?.spellcasting ?? progress.ability;
@@ -257,7 +260,7 @@ function ClassSpellBrowser({ character, onChange }: { character: Character; onCh
       damage: entry.spell.damage, damageType: entry.spell.damageType,
       rollMode: entry.spell.rollMode, damageAbilityModifier: entry.spell.damageAbilityModifier,
       spellcastingClass: activeClass,
-      spellKind: isPreparedSpell ? "prepared" as const : "known" as const,
+      spellKind: isPreparedSpell ? "prepared" as const : bookMode ? "spellbook" as const : "known" as const,
       prepared: isPreparedSpell,
       origin: { source: entry.source, entryId: entry.id },
     };
@@ -297,12 +300,12 @@ function ClassSpellBrowser({ character, onChange }: { character: Character; onCh
             <TextField label="Find a spell" value={query} onChange={setQuery} />
           </div>
           <p className="mt-3 text-sm text-muted-foreground">
-            {preparedMode ? `Prepared spells: ${preparedCount} / ${progress.preparedLimit}. Your full class list remains available; mark the spells you currently have prepared.` : `${results.length} available SRD spells for ${activeClass}. Spells already on your sheet are hidden.`}
+            {preparedMode ? `Prepared spells: ${preparedCount} / ${progress.preparedLimit}. Your full class list remains available; mark the spells you currently have prepared.` : bookMode ? `Prepared from spellbook: ${preparedCount} / ${progress.preparedLimit}. Only spells in your spellbook can be prepared.` : `${results.length} available SRD spells for ${activeClass}. Spells already on your sheet are hidden.`}
           </p>
           <ul className="mt-2 flex max-h-72 flex-col gap-2 overflow-y-auto">
             {results.map((entry) => {
               const tracked = findTrackedSpell(entry);
-              const isPreparedSpell = preparedMode && Number(entry.spell?.level) > 0;
+              const isPreparedSpell = (preparedMode || bookMode) && Number(entry.spell?.level) > 0;
               return (
                 <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2">
                   <span className="min-w-0"><strong>{entry.name}</strong><span className="ml-2 text-sm text-muted-foreground">{entry.spell?.level === "0" ? "Cantrip" : "Level " + entry.spell?.level}</span></span>

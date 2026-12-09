@@ -135,23 +135,24 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       </Section>
 
       <Section title="Magic">
-        <ClassSpellBrowser character={character} onChange={onChange} />
-        <h3 className="mb-2 mt-6 font-display text-xl font-semibold">Spellcasting classes</h3>
-        <EditableList<SpellList> items={s.spellLists} onChange={(spellLists) => set({ spellLists })} addLabel="Add spell list" itemLabel={(l) => l.className || "spell list"}
-          make={() => ({ id: uid(), className: "", ability: "", saveDC: "", attackBonus: "" })}
-          render={(l, u) => (<Grid>
-            <TextField label="Class" value={l.className} onChange={(className) => u({ className })} />
-            <TextField label="Spellcasting ability" commitOnBlur value={l.ability} onChange={(ability) => u({ ability, abilityKey: ABILITIES.find(a => a.label.toLowerCase() === ability.toLowerCase() || a.key === ability.toLowerCase())?.key })} />
-            <TextField label="Spell save DC" statKey={`list:${l.id}:saveDC`} commitOnBlur value={l.saveDC} onChange={(saveDC) => u({ saveDC })} />
-            <TextField label="Spell attack bonus" statKey={`list:${l.id}:attackBonus`} commitOnBlur value={l.attackBonus} onChange={(attackBonus) => u({ attackBonus })} />
-          </Grid>)} />
-        {calculateSpellSlots(character).pact.max > 0 && <PactMagicGroup character={character} onChange={onChange} />}
-        <div className="mt-6 flex flex-col gap-2">
+        <div className="flex flex-col gap-2">
           {s.spellLevels.map((lvl, i) => (
             <SpellLevelGroup key={i} character={character} onCharacterChange={onChange} index={i} level={lvl} onChange={(next) => set({ spellLevels: s.spellLevels.map((x, j) => (j === i ? next : x)) })}
               onSave={(action) => set({ spellLevels: saveSpell(s.spellLevels, i, action) })} />
           ))}
         </div>
+        {calculateSpellSlots(character).pact.max > 0 && <PactMagicGroup character={character} onChange={onChange} />}
+        <ClassSpellBrowser character={character} onChange={onChange} />
+        <Section title="Spellcasting classes" level={3}>
+          <EditableList<SpellList> items={s.spellLists} onChange={(spellLists) => set({ spellLists })} addLabel="Add spell list" itemLabel={(l) => l.className || "spell list"}
+            make={() => ({ id: uid(), className: "", ability: "", saveDC: "", attackBonus: "" })}
+            render={(l, u) => (<Grid>
+              <TextField label="Class" value={l.className} onChange={(className) => u({ className })} />
+              <TextField label="Spellcasting ability" commitOnBlur value={l.ability} onChange={(ability) => u({ ability, abilityKey: ABILITIES.find(a => a.label.toLowerCase() === ability.toLowerCase() || a.key === ability.toLowerCase())?.key })} />
+              <TextField label="Spell save DC" statKey={`list:${l.id}:saveDC`} commitOnBlur value={l.saveDC} onChange={(saveDC) => u({ saveDC })} />
+              <TextField label="Spell attack bonus" statKey={`list:${l.id}:attackBonus`} commitOnBlur value={l.attackBonus} onChange={(attackBonus) => u({ attackBonus })} />
+            </Grid>)} />
+        </Section>
       </Section>
 
       <Section title="Catalog & Homebrew">

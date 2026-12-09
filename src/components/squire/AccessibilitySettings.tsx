@@ -41,7 +41,7 @@ function applyPreferences(p: Preferences) {
   root.dataset.contrast = p.contrast;
   root.dataset.controlSize = p.controlSize;
   root.dataset.spacing = p.spacing;
-  root.dataset.reduceDecoration = String(p.reduceDecoration || p.simplified);
+  root.dataset.reduceDecoration = String(p.reduceDecoration);
   root.dataset.confirmDestructive = String(p.confirmDestructive);
   root.dataset.reduceMotion = String(p.reduceMotion);
 }
@@ -110,7 +110,7 @@ export function AccessibilitySettings({ children }: { children: ReactNode }) {
     }));
   };
   const toggleSimplified = (enabled: boolean) => {
-    setPreferences((p) => ({ ...p, simplified: enabled, reduceDecoration: enabled || p.reduceDecoration }));
+    setPreferences((p) => ({ ...p, simplified: enabled }));
   };
   const reset = () => setPreferences(defaults);
 

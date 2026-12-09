@@ -122,7 +122,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
       return asiAmount === "2" ? first <= 18 : asiFirst !== asiSecond && first <= 19 && second <= 19;
     }
     if (steps[actualStep] === "Spell selection") {
-      if (spellProgress.mode === "prepared") return selectedSpellIds.length <= spellProgress.preparedLimit;
+      if (spellProgress.mode === "prepared") return selectedSpellIds.length <= spellProgress.preparedLimit && selectedCantripIds.length === newCantripCount;
       return selectedSpellIds.length === newSpellCount && selectedCantripIds.length === newCantripCount;
     }
     return true;
@@ -414,6 +414,16 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
                 </label>
               </li>)}
             </ul>
+            {newCantripCount > 0 && <>
+              <p className="text-sm font-semibold">New cantrips: {selectedCantripIds.length} / {newCantripCount}</p>
+              <ul className="flex max-h-48 flex-col gap-2 overflow-y-auto">
+                {visibleCantrips.map((entry) => <li key={entry.id} className="border-b border-border py-2">
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedCantripIds.includes(entry.id)} onChange={(event) => setSelectedCantripIds((current) => event.target.checked ? [...current, entry.id] : current.filter((id) => id !== entry.id))} disabled={!selectedCantripIds.includes(entry.id) && selectedCantripIds.length >= newCantripCount} />
+                    <span><strong>{entry.name}</strong><span className="ml-2 text-muted-foreground">Cantrip</span></span>
+                  </label>
+                </li>)}
+              </ul>
+            </>}
           </> : <>
             {newSpellCount > 0 && <>
               <p className="text-sm font-semibold">Leveled spells: {selectedSpellIds.length} / {newSpellCount}</p>

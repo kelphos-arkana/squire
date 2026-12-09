@@ -16,7 +16,7 @@ const DATA = [{"id":"acid-arrow","name":"Acid Arrow","level":2,"school":"evocati
 
 function scaledDamage(expression: string, count: number) {
   if (count <= 1) return expression;
-  const match = expression.match(/^(\\d*)d(\\d+)([+-]\\d+)?$/i);
+  const match = expression.match(/^(\d*)d(\d+)([+-]\d+)?$/i);
   if (!match) return expression;
   const dice = Number(match[1] || 1) * count;
   const modifier = Number(match[3] || 0) * count;
@@ -26,13 +26,22 @@ function scaledDamage(expression: string, count: number) {
 export const SPELLS: CatalogEntry[] = DATA.map((spell) => {
   const effect = spell.effect as { type?: string; damage?: string; dice?: string; damageType?: string; save?: string; count?: number };
   const text = spell.description;
-  const hasSave = !!effect.save || /\\bsaving throw\\b/i.test(text);
+  const hasSave = !!effect.save || /\bsaving throw\b/i.test(text);
   const hasAttack = effect.type === "attack";
   const rollMode: "attack" | "save" | "both" | "neither" = hasAttack && hasSave ? "both" : hasAttack ? "attack" : (effect.type === "save" || hasSave) ? "save" : "neither";
   let damage = effect.damage ?? effect.dice ?? "";
   if (effect.count && damage) damage = scaledDamage(damage, effect.count);
+  if (damage && !/\\d/i.test(damage)) damage = "";
+  if (!damage && hasSave) {
+    const match = text.match(/takes? (\\d+d\\d+(?:[+-]\\d+)?) (?:[a-z]+ )?damage/i);
+    if (match) damage = match[1]!;
+  }
   let damageType = effect.damageType ?? (effect.type === "heal" ? "healing" : "");
   if (spell.id === "sleep") { damage = "5d8"; damageType = "hit points affected"; }
+  if (!damageType && damage) {
+    const match = text.match(/\\d+d\\d+(?:[+-]\\d+)? ([a-z]+) damage/i);
+    if (match) damageType = match[1]!;
+  }
   const details: [string, string][] = [
     ["Level", spell.level === 0 ? "Cantrip" : String(spell.level)],
     ["School", title(spell.school)],
@@ -55,7 +64,7 @@ export const SPELLS: CatalogEntry[] = DATA.map((spell) => {
       saveAbility: saveNames[effect.save ?? ""] ?? "",
       damage, damageType,
       classes: spell.classes.map((classId) => CLASS_NAMES[classId]).filter(Boolean),
-      damageAbilityModifier: /\\b(cure wounds|healing word|mass cure wounds)\\b/i.test(spell.name) && !!damage,
+      damageAbilityModifier: /\b(cure wounds|healing word|mass cure wounds)\b/i.test(spell.name) && !!damage,
     },
   } satisfies CatalogEntry;
 });

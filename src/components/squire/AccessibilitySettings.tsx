@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Accessibility, Check, RotateCcw, X } from "lucide-react";
+import { Accessibility, RotateCcw } from "lucide-react";
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
@@ -14,7 +14,6 @@ type Preferences = {
   spacing: "standard" | "comfortable" | "wide";
   reduceDecoration: boolean;
   confirmDestructive: boolean;
-  soundAlerts: boolean;
   reduceMotion: boolean;
 };
 
@@ -28,7 +27,6 @@ const defaults: Preferences = {
   spacing: "standard",
   reduceDecoration: false,
   confirmDestructive: true,
-  soundAlerts: true,
   reduceMotion: false,
 };
 
@@ -166,7 +164,6 @@ export function AccessibilitySettings({ children }: { children: ReactNode }) {
 
           <section className="mt-5">
             <h3 className="font-display text-xl font-bold">Comfort</h3>
-            <Toggle checked={preferences.soundAlerts} onChange={(v) => update("soundAlerts", v)} title="Sound alerts" description="Allow interface sound effects and alerts where supported." />
             <Toggle checked={preferences.reduceMotion} onChange={(v) => update("reduceMotion", v)} title="Reduce motion" description="Limit animations and transitions throughout the app." />
           </section>
 

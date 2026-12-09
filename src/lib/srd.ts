@@ -2,6 +2,7 @@
 // licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Summaries are condensed.
 import { ABILITIES, SKILLS, type AbilityKey } from "./character";
 import type { CatalogEntry, CategoryId } from "./catalog";
+import { SPELLS as SRD_SPELLS } from "./srd-spells";
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 const e = (category: CategoryId, name: string, rest: Partial<CatalogEntry> = {}): CatalogEntry => ({ id: `srd:${category}:${slug(name)}`, source: "official", category, name, ...rest });
@@ -109,64 +110,8 @@ const OTHER = [e("otherEquipment", "Riding horse", { details: [["Cost", "75 gp"]
 const FEATS = [e("feat", "Grappler", { description: "Prerequisite: Strength 13. Advantage on attack rolls against a creature you are grappling; you can try to pin a grappled creature." })];
 const fromTraits = (cat: CategoryId, list: CatalogEntry[]) => list.flatMap((src) => (src.traits ?? []).map((tr) => e(cat, tr.name, { id: `srd:${cat}:${slug(src.name)}-${slug(tr.name)}`, parent: src.name, description: tr.description })));
 
-// [name, level, school, casting time, range, duration, rollMode, save, damage, damage type, summary]
-const S: (string | number)[][] = [
-  ["Acid Splash", 0, "Conjuration", "1 action", "60 ft.", "Instantaneous", "save", "Dexterity", "1d6", "acid", "Hurl acid at one or two creatures within 5 feet of each other."],
-  ["Fire Bolt", 0, "Evocation", "1 action", "120 ft.", "Instantaneous", "attack", "", "1d10", "fire", "Ranged spell attack; flammable objects ignite."],
-  ["Light", 0, "Evocation", "1 action", "Touch", "1 hour", "neither", "", "", "", "An object sheds bright light in a 20-foot radius."],
-  ["Mage Hand", 0, "Conjuration", "1 action", "30 ft.", "1 minute", "neither", "", "", "", "A spectral hand manipulates objects up to 10 pounds."],
-  ["Prestidigitation", 0, "Transmutation", "1 action", "10 ft.", "Up to 1 hour", "neither", "", "", "", "Minor magical tricks for practice."],
-  ["Ray of Frost", 0, "Evocation", "1 action", "60 ft.", "Instantaneous", "attack", "", "1d8", "cold", "Ranged spell attack; target's speed drops by 10 feet."],
-  ["Sacred Flame", 0, "Evocation", "1 action", "60 ft.", "Instantaneous", "save", "Dexterity", "1d8", "radiant", "Flame-like radiance descends on a creature."],
-  ["Shocking Grasp", 0, "Evocation", "1 action", "Touch", "Instantaneous", "attack", "", "1d8", "lightning", "Melee spell attack; target can't take reactions."],
-  ["Vicious Mockery", 0, "Enchantment", "1 action", "60 ft.", "Instantaneous", "save", "Wisdom", "1d4", "psychic", "Insults laced with enchantment; disadvantage on next attack."],
-  ["Eldritch Blast", 0, "Evocation", "1 action", "120 ft.", "Instantaneous", "attack", "", "1d10", "force", "A beam of crackling energy."],
-  ["Guidance", 0, "Divination", "1 action", "Touch", "Concentration, up to 1 minute", "neither", "", "", "", "Target adds 1d4 to one ability check."],
-  ["Bless", 1, "Enchantment", "1 action", "30 ft.", "Concentration, up to 1 minute", "neither", "", "", "", "Up to three creatures add 1d4 to attack rolls and saving throws."],
-  ["Burning Hands", 1, "Evocation", "1 action", "Self (15-foot cone)", "Instantaneous", "save", "Dexterity", "3d6", "fire", "A thin sheet of flames; half damage on a successful save."],
-  ["Cure Wounds", 1, "Evocation", "1 action", "Touch", "Instantaneous", "neither", "", "1d8", "healing", "Restore hit points equal to 1d8 + spellcasting modifier."],
-  ["Detect Magic", 1, "Divination", "1 action", "Self", "Concentration, up to 10 minutes", "neither", "", "", "", "Sense magic within 30 feet."],
-  ["Healing Word", 1, "Evocation", "1 bonus action", "60 ft.", "Instantaneous", "neither", "", "1d4", "healing", "Restore hit points equal to 1d4 + spellcasting modifier."],
-  ["Magic Missile", 1, "Evocation", "1 action", "120 ft.", "Instantaneous", "neither", "", "3d4+3", "force", "Three glowing darts automatically hit."],
-  ["Shield", 1, "Abjuration", "1 reaction", "Self", "1 round", "neither", "", "", "", "+5 bonus to AC until the start of your next turn."],
-  ["Sleep", 1, "Enchantment", "1 action", "90 ft.", "1 minute", "neither", "", "5d8", "hit points affected", "Creatures fall unconscious, lowest hit points first."],
-  ["Thunderwave", 1, "Evocation", "1 action", "Self (15-foot cube)", "Instantaneous", "save", "Constitution", "2d8", "thunder", "A wave of force pushes creatures 10 feet."],
-  ["Hold Person", 2, "Enchantment", "1 action", "60 ft.", "Concentration, up to 1 minute", "save", "Wisdom", "", "", "A humanoid is paralyzed."],
-  ["Invisibility", 2, "Illusion", "1 action", "Touch", "Concentration, up to 1 hour", "neither", "", "", "", "A creature becomes invisible."],
-  ["Misty Step", 2, "Conjuration", "1 bonus action", "Self", "Instantaneous", "neither", "", "", "", "Teleport up to 30 feet."],
-  ["Scorching Ray", 2, "Evocation", "1 action", "120 ft.", "Instantaneous", "attack", "", "2d6", "fire", "Three rays; ranged spell attack for each."],
-  ["Spiritual Weapon", 2, "Evocation", "1 bonus action", "60 ft.", "1 minute", "attack", "", "1d8", "force", "A floating weapon makes melee spell attacks."],
-  ["Counterspell", 3, "Abjuration", "1 reaction", "60 ft.", "Instantaneous", "neither", "", "", "", "Interrupt a creature casting a spell."],
-  ["Fireball", 3, "Evocation", "1 action", "150 ft.", "Instantaneous", "save", "Dexterity", "8d6", "fire", "A 20-foot-radius explosion; half damage on a successful save."],
-  ["Lightning Bolt", 3, "Evocation", "1 action", "Self (100-foot line)", "Instantaneous", "save", "Dexterity", "8d6", "lightning", "A line of lightning 5 feet wide."],
-  ["Revivify", 3, "Necromancy", "1 action", "Touch", "Instantaneous", "neither", "", "", "", "Return a creature dead under a minute to life with 1 hit point."],
-  ["Polymorph", 4, "Transmutation", "1 action", "60 ft.", "Concentration, up to 1 hour", "save", "Wisdom", "", "", "Transform a creature into a new beast form."],
-  ["Cone of Cold", 5, "Evocation", "1 action", "Self (60-foot cone)", "Instantaneous", "save", "Constitution", "8d8", "cold", "A blast of cold air."],
-];
-const SPELL_CLASSES: Record<string, string[]> = {
-  "Acid Splash": ["Sorcerer", "Wizard"], "Fire Bolt": ["Sorcerer", "Wizard"],
-  "Light": ["Bard", "Cleric", "Sorcerer", "Wizard"], "Mage Hand": ["Bard", "Sorcerer", "Warlock", "Wizard"],
-  "Prestidigitation": ["Bard", "Sorcerer", "Warlock", "Wizard"], "Ray of Frost": ["Sorcerer", "Wizard"],
-  "Sacred Flame": ["Cleric"], "Shocking Grasp": ["Sorcerer", "Wizard"], "Vicious Mockery": ["Bard"],
-  "Eldritch Blast": ["Warlock"], "Guidance": ["Cleric", "Druid"],
-  "Bless": ["Cleric", "Paladin"], "Burning Hands": ["Sorcerer", "Wizard"],
-  "Cure Wounds": ["Bard", "Cleric", "Druid", "Paladin", "Ranger"],
-  "Detect Magic": ["Bard", "Cleric", "Druid", "Paladin", "Ranger", "Sorcerer", "Warlock", "Wizard"],
-  "Healing Word": ["Bard", "Cleric", "Druid"], "Magic Missile": ["Wizard"],
-  "Shield": ["Sorcerer", "Wizard"], "Sleep": ["Bard", "Sorcerer", "Wizard"],
-  "Thunderwave": ["Bard", "Druid", "Sorcerer", "Wizard"],
-  "Hold Person": ["Bard", "Cleric", "Druid", "Sorcerer", "Warlock", "Wizard"],
-  "Invisibility": ["Bard", "Sorcerer", "Warlock", "Wizard"], "Misty Step": ["Sorcerer", "Warlock", "Wizard"],
-  "Scorching Ray": ["Sorcerer", "Wizard"], "Spiritual Weapon": ["Cleric"],
-  "Counterspell": ["Sorcerer", "Warlock", "Wizard"], "Fireball": ["Sorcerer", "Wizard"],
-  "Lightning Bolt": ["Sorcerer", "Wizard"], "Revivify": ["Cleric", "Paladin"],
-  "Polymorph": ["Bard", "Druid", "Sorcerer", "Wizard"], "Cone of Cold": ["Sorcerer", "Wizard"],
-};
-const SPELLS = S.map(([name, level, school, time, range, duration, rollMode, save, damage, damageType, summary]) => {
-  const spellName = String(name);
-  return e("spell", spellName, { description: String(summary), details: [["Level", level === 0 ? "Cantrip" : String(level)], ["School", String(school)], ["Casting time", String(time)], ["Range", String(range)], ["Duration", String(duration)]],
-    spell: { level: String(level), rollMode: rollMode as "attack" | "save" | "both" | "neither", saveAbility: String(save), damage: String(damage), damageType: String(damageType), classes: SPELL_CLASSES[spellName] ?? [], damageAbilityModifier: damageType === "healing" } });
-});
+// Complete 319-spell SRD 5.1 catalog, with class lists and casting metadata.
+const SPELLS = SRD_SPELLS;
 
 export const SRD: CatalogEntry[] = [
   ...RACES, ...SUBRACES, ...CLASSES, ...SUBCLASSES, ...BACKGROUNDS, ...ALIGNMENTS,

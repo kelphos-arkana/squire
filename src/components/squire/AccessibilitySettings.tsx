@@ -91,7 +91,7 @@ export function AccessibilitySettings({ children }: { children: ReactNode }) {
     }
   }, [preferences, ready]);
 
-  const update = <K extends keyof Preferences>(key: K, value: Preferences[K]) => {
+  const update = <K extends keyof Preferences,>(key: K, value: Preferences[K]) => {
     setPreferences((current) => ({ ...current, [key]: value }));
   };
 

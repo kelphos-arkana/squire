@@ -248,11 +248,11 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
         }
         const spellId = uid();
         newSpellIds.push(spellId);
-        const details = (entry.details ?? []).map(([label, value]) => label + ": " + value).join("\\n");
+        const details = (entry.details ?? []).map(([label, value]) => label + ": " + value).join("\n");
         levels[levelIndex] = {
           ...levels[levelIndex],
           spells: [...levels[levelIndex].spells, {
-            id: spellId, name: entry.name, description: [entry.description, details].filter(Boolean).join("\\n"),
+            id: spellId, name: entry.name, description: [entry.description, details].filter(Boolean).join("\n"),
             level: String(levelIndex), castingAttribute: ability?.label ?? "", attackDie: "d20",
             bonus: "", saveAbility: entry.spell?.saveAbility ?? "", saveDC: "",
             damage: entry.spell?.damage ?? "", damageType: entry.spell?.damageType ?? "",

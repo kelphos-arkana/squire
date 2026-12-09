@@ -188,3 +188,85 @@
   &[data-state="processing"] { background: var(--accent); border-style: dashed; }
   &:focus-visible { outline: 4px solid var(--ring); }
 }
+
+
+/* User-adjustable accessibility presentation. Preferences are applied to the document root. */
+html[data-text-size="100"] { font-size: 19px; }
+html[data-text-size="125"] { font-size: 23.75px; }
+html[data-text-size="150"] { font-size: 28.5px; }
+html[data-text-size="175"] { font-size: 33.25px; }
+
+html[data-contrast="high"] {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.08 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.08 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.08 0 0);
+  --muted: oklch(0.94 0 0);
+  --muted-foreground: oklch(0.2 0 0);
+  --border: oklch(0.25 0 0);
+  --input: oklch(0.08 0 0);
+  --ring: oklch(0.25 0.18 250);
+}
+html[data-contrast="maximum"] {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0 0 0);
+  --primary: oklch(0 0 0);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.94 0 0);
+  --secondary-foreground: oklch(0 0 0);
+  --muted: oklch(0.94 0 0);
+  --muted-foreground: oklch(0.08 0 0);
+  --accent: oklch(0.9 0 0);
+  --accent-foreground: oklch(0 0 0);
+  --border: oklch(0 0 0);
+  --input: oklch(0 0 0);
+  --ring: oklch(0.2 0.2 250);
+}
+html[data-control-size="large"] button,
+html[data-control-size="large"] input:not([type="checkbox"]),
+html[data-control-size="large"] select,
+html[data-control-size="large"] textarea {
+  min-height: 3.5rem;
+}
+html[data-control-size="extra"] button,
+html[data-control-size="extra"] input:not([type="checkbox"]),
+html[data-control-size="extra"] select,
+html[data-control-size="extra"] textarea {
+  min-height: 4.25rem;
+}
+html[data-control-size="large"] input[type="checkbox"],
+html[data-control-size="large"] input[type="radio"] { width: 1.5rem; height: 1.5rem; }
+html[data-control-size="extra"] input[type="checkbox"],
+html[data-control-size="extra"] input[type="radio"] { width: 1.9rem; height: 1.9rem; }
+html[data-spacing="comfortable"] main { line-height: 1.65; }
+html[data-spacing="comfortable"] .squire-card,
+html[data-spacing="comfortable"] section { scroll-margin-block: 1rem; }
+html[data-spacing="wide"] main { line-height: 1.8; }
+html[data-spacing="wide"] button,
+html[data-spacing="wide"] label,
+html[data-spacing="wide"] .squire-card { margin-block: 0.15rem; }
+html[data-reduce-decoration="true"] .squire-card {
+  border: 2px solid var(--foreground);
+  outline: none;
+  box-shadow: none;
+}
+html[data-reduce-decoration="true"] .squire-wordmark {
+  font-family: var(--font-sans);
+  font-style: normal;
+  letter-spacing: 0;
+}
+html[data-reduce-decoration="true"] .squire-voice { clip-path: none; }
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+}

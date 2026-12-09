@@ -133,7 +133,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
       ...next,
       sheet: {
         ...next.sheet,
-        hpMax: String(num(next.sheet.hpMax) + hpGain),
+        ...(!hpConfig ? { hpMax: String(num(next.sheet.hpMax) + hpGain) } : {}),
         hpCurrent: String(num(next.sheet.hpCurrent, num(next.sheet.hpMax)) + hpGain),
       },
     };

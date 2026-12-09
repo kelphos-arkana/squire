@@ -50,7 +50,7 @@ export function InitialSpellSelection({ classes, abilityScores, onChange }: Prop
 
   useEffect(() => {
     onChange(selections, valid);
-  }, [JSON.stringify(selections), valid]);
+  }, [selections, valid, onChange]);
 
   if (!casterData.length) return null;
 

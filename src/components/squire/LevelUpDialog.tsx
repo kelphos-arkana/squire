@@ -220,8 +220,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
     }
 
     if (needsSpellSelection) {
-      const selectedIds = spellProgress.mode === "prepared" ? selectedSpellIds : selectedSpellIds;
-      const chosenEntries = classSpellEntries.filter((entry) => selectedIds.includes(entry.id) || selectedCantripIds.includes(entry.id));
+      const chosenEntries = classSpellEntries.filter((entry) => selectedSpellIds.includes(entry.id) || selectedCantripIds.includes(entry.id));
       let levels = next.sheet.spellLevels.map((level) => ({ ...level, spells: [...level.spells] }));
       if (spellProgress.mode === "prepared") {
         levels = levels.map((level) => ({
@@ -264,9 +263,6 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
         };
       }
       next = { ...next, sheet: { ...next.sheet, spellLevels: levels } };
-      if (spellProgress.mode !== "prepared" && replaceSpellId) {
-        // Replacements are only available for spells explicitly tracked as known for this class.
-      }
       if (spellProgress.mode !== "none" && !next.sheet.spellLists.some((list) => list.className.toLowerCase() === className.toLowerCase())) {
         next = { ...next, sheet: { ...next.sheet, spellLists: [...next.sheet.spellLists, {
           id: uid(), className, ability: ability?.label ?? "", abilityKey: spellProgress.ability, saveDC: "", attackBonus: "",

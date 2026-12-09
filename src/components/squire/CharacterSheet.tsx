@@ -221,7 +221,8 @@ function ClassSpellBrowser({ character, onChange }: { character: Character; onCh
     const level = Number(entry.spell?.level ?? 0);
     const eligible = entry.spell?.classes?.includes(activeClass) && (level === 0 || level <= progress.maxSpellLevel);
     const availableForPreparation = preparedMode && level > 0 || bookMode && level > 0 && tracked?.spellKind === "spellbook";
-    return eligible && (availableForPreparation || !known.has(entry.name.toLowerCase())) &&
+    const visibleInBook = !bookMode || (level > 0 && tracked?.spellKind === "spellbook");
+    return eligible && visibleInBook && (availableForPreparation || !known.has(entry.name.toLowerCase())) &&
       (!query.trim() || entry.name.toLowerCase().includes(query.trim().toLowerCase()));
   });
   const addSpell = (entry: CatalogEntry) => {
@@ -229,6 +230,7 @@ function ClassSpellBrowser({ character, onChange }: { character: Character; onCh
     const levelIndex = Math.min(9, Math.max(0, Number.parseInt(entry.spell.level, 10) || 0));
     const tracked = findTrackedSpell(entry);
     if ((preparedMode || bookMode) && levelIndex > 0) {
+      if (bookMode && !tracked) return;
       if (tracked) {
         if (!tracked.prepared && preparedCount >= progress.preparedLimit) return;
         const levels = character.sheet.spellLevels.map((level) => ({

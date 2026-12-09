@@ -60,7 +60,7 @@ export function EditableList<T extends { id: string }>({ items, onChange, make, 
                   {render(t, (patch) => onChange(items.map((x) => (x.id === t.id ? { ...x, ...patch } : x))))}
                   <div className="flex flex-wrap gap-2">
                     <button type="button" onClick={() => toggleEditing(t.id)} className="squire-btn">Done</button>
-                    <button type="button" onClick={() => { onChange(items.filter((x) => x.id !== t.id)); setEditing((current) => current.filter((x) => x !== t.id)); }} className="squire-btn">
+                    <button type="button" onClick={() => { if (document.documentElement.dataset.confirmDestructive === "true" && !window.confirm(`Remove ${itemLabel(t, i)}? This cannot be undone.`)) return; onChange(items.filter((x) => x.id !== t.id)); setEditing((current) => current.filter((x) => x !== t.id)); }} className="squire-btn">
                       <Trash2 aria-hidden className="size-5" /> Remove<span className="sr-only"> {itemLabel(t, i)}</span>
                     </button>
                   </div>

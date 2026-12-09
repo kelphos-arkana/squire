@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { VoiceButton } from "../components/squire/VoiceButton";
+import { AccessibilitySettings } from "../components/squire/AccessibilitySettings";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
@@ -127,11 +128,13 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <main className="min-h-screen pb-44">
-        <Outlet />
-      </main>
-      <VoiceButton />
+      <AccessibilitySettings>
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <main className="min-h-screen pb-44">
+          <Outlet />
+        </main>
+        <VoiceButton />
+      </AccessibilitySettings>
     </QueryClientProvider>
   );
 }

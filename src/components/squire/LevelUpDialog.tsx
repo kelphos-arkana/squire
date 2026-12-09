@@ -1,0 +1,303 @@
+import { useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ABILITIES, uid, type AbilityKey, type Character, type ClassEntry } from "@/lib/character";
+import { allEntries, homebrewStore, type CatalogEntry } from "@/lib/catalog";
+import { SRD, SUBCLASS_LEVELS } from "@/lib/srd";
+import { calculateSpellSlots, synchronizeSpellSlots } from "@/lib/spell-slots";
+import { abilityModifier } from "@/lib/statistics";
+
+const ASI_LEVELS: Record<string, number[]> = {
+  Barbarian: [4, 8, 12, 16, 19], Bard: [4, 8, 12, 16, 19], Cleric: [4, 8, 12, 16, 19],
+  Druid: [4, 8, 12, 16, 19], Fighter: [4, 6, 8, 12, 14, 16, 19], Monk: [4, 8, 12, 16, 19],
+  Paladin: [4, 8, 12, 16, 19], Ranger: [4, 8, 12, 16, 19], Rogue: [4, 8, 10, 12, 16, 19],
+  Sorcerer: [4, 8, 12, 16, 19], Warlock: [4, 8, 12, 16, 19], Wizard: [4, 8, 12, 16, 19],
+};
+const dieSides = (die?: string) => Math.max(2, Number.parseInt((die ?? "d8").replace(/[^0-9]/g, ""), 10) || 8);
+const averageDie = (die?: string) => Math.ceil(dieSides(die) / 2) + 1;
+const rollDie = (die?: string) => Math.floor(Math.random() * dieSides(die)) + 1;
+const num = (value: string | undefined, fallback = 0) => {
+  const parsed = Number.parseInt(value ?? "", 10);
+  return Number.isFinite(parsed) ? parsed : fallback;
+};
+const abilityLabel = (key: AbilityKey) => ABILITIES.find((ability) => ability.key === key)?.label ?? key;
+
+type Props = { character: Character; open: boolean; onOpenChange: (open: boolean) => void; onComplete: (next: Character) => void };
+
+export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Props) {
+  const entries = useMemo(() => allEntries(homebrewStore.list()), []);
+  const classEntries = entries.filter((entry) => entry.category === "class");
+  const [targetId, setTargetId] = useState(character.classes[0]?.id ?? "__new__");
+  const [newClassName, setNewClassName] = useState("");
+  const [hpMethod, setHpMethod] = useState<"average" | "rolled">(character.statistics?.hp?.method ?? "average");
+  const [hpRoll, setHpRoll] = useState<number | null>(null);
+  const [subclassName, setSubclassName] = useState("");
+  const [asiMode, setAsiMode] = useState<"increase" | "feat">("increase");
+  const [asiFirst, setAsiFirst] = useState<AbilityKey>("str");
+  const [asiSecond, setAsiSecond] = useState<AbilityKey>("dex");
+  const [asiAmount, setAsiAmount] = useState<"2" | "1+1">("2");
+  const [featName, setFeatName] = useState("");
+  const [step, setStep] = useState(0);
+
+  const isNewClass = targetId === "__new__";
+  const targetClass = character.classes.find((entry) => entry.id === targetId);
+  const chosenCatalogClass = isNewClass
+    ? classEntries.find((entry) => entry.name === newClassName)
+    : classEntries.find((entry) => entry.id === targetClass?.origin?.entryId) ?? classEntries.find((entry) => entry.name === targetClass?.name);
+  const className = isNewClass ? newClassName : targetClass?.name ?? "";
+  const oldClassLevel = isNewClass ? 0 : num(targetClass?.level, 0);
+  const newClassLevel = oldClassLevel + 1;
+  const currentTotalLevel = character.classes.reduce((sum, entry) => sum + num(entry.level), 0);
+  const nextTotalLevel = currentTotalLevel + 1;
+  const hitDie = targetClass?.hitDie ?? chosenCatalogClass?.hitDie ?? "d8";
+  const conScore = num(character.sheet.abilities.con.score, 10);
+  const conMod = abilityModifier(conScore);
+  const computedAverage = Math.max(1, averageDie(hitDie) + conMod);
+  const displayedRoll = hpRoll ?? rollPreview(hitDie, conMod);
+  const availableSubclasses = entries.filter((entry) => entry.category === "subclass" && (entry.parent ?? "").toLowerCase() === className.toLowerCase());
+  const subclassLevel = SUBCLASS_LEVELS[className] ?? (availableSubclasses.length ? 1 : 99);
+  const needsSubclass = availableSubclasses.length > 0 && newClassLevel >= subclassLevel && (!targetClass?.subclass || isNewClass);
+  const asiDue = (ASI_LEVELS[className] ?? []).includes(newClassLevel);
+  const featEntries = entries.filter((entry) => entry.category === "feat");
+  const steps = ["Class", "Hit points", ...(needsSubclass ? ["Subclass"] : []), ...(asiDue ? ["ASI / Feat"] : []), "Features & magic", "Confirm"];
+  const actualStep = Math.min(step, steps.length - 1);
+  const canContinue = () => {
+    if (actualStep === 0) return isNewClass ? Boolean(newClassName) && !character.classes.some((entry) => entry.name.toLowerCase() === newClassName.toLowerCase()) : Boolean(targetClass);
+    if (actualStep === 2 && needsSubclass) return Boolean(subclassName);
+    if (steps[actualStep] === "ASI / Feat") {
+      if (asiMode === "feat") return Boolean(featName.trim());
+      const first = num(character.sheet.abilities[asiFirst].score, 10);
+      const second = num(character.sheet.abilities[asiSecond].score, 10);
+      return asiAmount === "2" ? first <= 18 : asiFirst !== asiSecond && first <= 19 && second <= 19;
+    }
+    return true;
+  };
+  const close = () => { setStep(0); onOpenChange(false); };
+  const advance = () => {
+    if (actualStep < steps.length - 1) setStep(actualStep + 1);
+  };
+  const back = () => setStep(Math.max(0, actualStep - 1));
+
+  function rollPreview(die: string, modifier: number) {
+    return Math.max(1, averageDie(die) + modifier);
+  }
+
+  const applyLevelUp = () => {
+    if (!className || nextTotalLevel > 20) return;
+    const chosenSubclass = availableSubclasses.find((entry) => entry.name === subclassName);
+    const selectedClass: ClassEntry = isNewClass
+      ? { id: uid(), name: className, level: "1", hitDie: chosenCatalogClass?.hitDie ?? "d8", ...(chosenCatalogClass ? { origin: { source: chosenCatalogClass.source, entryId: chosenCatalogClass.id } } : {}) }
+      : { ...targetClass!, level: String(newClassLevel) };
+    let next: Character = {
+      ...character,
+      classes: isNewClass ? [...character.classes, selectedClass] : character.classes.map((entry) => entry.id === targetId ? selectedClass : entry),
+      level: String(nextTotalLevel),
+    };
+
+    const gainedRoll = hpMethod === "rolled" ? (hpRoll ?? rollDie(hitDie)) : averageDie(hitDie);
+    const hpGain = Math.max(1, gainedRoll + conMod);
+    const hpConfig = next.statistics?.hp;
+    if (hpConfig) {
+      const rolls = { ...hpConfig.rolls };
+      if (hpMethod === "rolled") {
+        // If the sheet previously used averages, seed its earlier levels with their existing generated values before switching methods.
+        if (hpConfig.method === "average") {
+          next.classes.forEach((entry) => {
+            const values: string[] = [];
+            for (let level = 0; level < num(entry.level); level += 1) {
+              const isFirst = entry.id === hpConfig.firstClassId && level === 0;
+              const previous = next.hitPointGeneration?.levels.find((item) => item.className === entry.name && item.level === level + 1);
+              values.push(String(isFirst ? dieSides(entry.hitDie) : previous?.rolls[0] ?? averageDie(entry.hitDie)));
+            }
+            rolls[entry.id] = values;
+          });
+        }
+        rolls[selectedClass.id] = [...(rolls[selectedClass.id] ?? []).slice(0, newClassLevel - 1), ...Array(Math.max(0, newClassLevel - 1 - (rolls[selectedClass.id]?.length ?? 0))).fill(String(averageDie(hitDie))), String(gainedRoll)];
+      } else if (hpConfig.method === "rolled") {
+        rolls[selectedClass.id] = [...(rolls[selectedClass.id] ?? []).slice(0, newClassLevel - 1), ...Array(Math.max(0, newClassLevel - 1 - (rolls[selectedClass.id]?.length ?? 0))).fill(String(averageDie(hitDie))), String(averageDie(hitDie))];
+      }
+      next = { ...next, statistics: { ...next.statistics!, hp: { ...hpConfig, method: hpMethod, rolls } } };
+    }
+    next = {
+      ...next,
+      sheet: {
+        ...next.sheet,
+        hpMax: String(num(next.sheet.hpMax) + hpGain),
+        hpCurrent: String(num(next.sheet.hpCurrent, num(next.sheet.hpMax)) + hpGain),
+      },
+    };
+
+    if (isNewClass && chosenCatalogClass) {
+      const origin = { source: chosenCatalogClass.source, entryId: chosenCatalogClass.id };
+      const initialTraits = (chosenCatalogClass.traits ?? []).filter((trait) => !next.sheet.traits.some((existing) => existing.name === trait.name));
+      next = { ...next, sheet: { ...next.sheet, traits: [...next.sheet.traits, ...initialTraits.map((trait) => ({ id: uid(), name: trait.name, kind: "Class feature", description: trait.description, ...(trait.level ? { level: trait.level } : {}), origin }))] } };
+      if (chosenCatalogClass.spellcasting && !next.sheet.spellLists.some((list) => list.className.toLowerCase() === className.toLowerCase())) {
+        const ability = ABILITIES.find((entry) => entry.key === chosenCatalogClass.spellcasting)!;
+        next = { ...next, sheet: { ...next.sheet, spellLists: [...next.sheet.spellLists, { id: uid(), className, ability: ability.label, abilityKey: chosenCatalogClass.spellcasting, saveDC: "", attackBonus: "", origin }] } };
+      }
+    }
+
+    const classOrigin = selectedClass.origin;
+    const sourceClass = chosenCatalogClass ?? (classOrigin ? entries.find((entry) => entry.id === classOrigin.entryId) : undefined);
+    if (!isNewClass && sourceClass?.traits) {
+      const earned = sourceClass.traits.filter((trait) => Number.parseInt(trait.level ?? "", 10) === newClassLevel);
+      const additions = earned.filter((trait) => !next.sheet.traits.some((existing) => existing.name === trait.name && existing.kind.toLowerCase().includes("class")));
+      if (additions.length) next = { ...next, sheet: { ...next.sheet, traits: [...next.sheet.traits, ...additions.map((trait) => ({ id: uid(), name: trait.name, kind: "Class feature", description: trait.description, level: trait.level, ...(classOrigin ? { origin: classOrigin } : {}) }))] } };
+    }
+
+    if (chosenSubclass) {
+      const origin = { source: chosenSubclass.source, entryId: chosenSubclass.id };
+      const additions = (chosenSubclass.traits ?? []).filter((trait) => !next.sheet.traits.some((existing) => existing.name === trait.name));
+      next = {
+        ...next,
+        classes: next.classes.map((entry) => entry.id === selectedClass.id ? { ...entry, subclass: chosenSubclass.name } : entry),
+        sheet: { ...next.sheet, traits: [...next.sheet.traits, ...additions.map((trait) => ({ id: uid(), name: trait.name, kind: "Subclass feature", description: trait.description, ...(trait.level ? { level: trait.level } : {}), origin }))] },
+      };
+    } else if (targetClass?.subclass) {
+      const subclassEntry = entries.find((entry) => entry.category === "subclass" && entry.name === targetClass.subclass && (entry.parent ?? "").toLowerCase() === className.toLowerCase());
+      const earned = (subclassEntry?.traits ?? []).filter((trait) => Number.parseInt(trait.level ?? "", 10) === newClassLevel);
+      const additions = earned.filter((trait) => !next.sheet.traits.some((existing) => existing.name === trait.name));
+      if (additions.length) next = { ...next, sheet: { ...next.sheet, traits: [...next.sheet.traits, ...additions.map((trait) => ({ id: uid(), name: trait.name, kind: "Subclass feature", description: trait.description, level: trait.level, origin: { source: subclassEntry!.source, entryId: subclassEntry!.id } }))] } };
+    }
+
+    if (asiDue) {
+      if (asiMode === "increase") {
+        const increments: Partial<Record<AbilityKey, number>> = asiAmount === "2" ? { [asiFirst]: 2 } : { [asiFirst]: 1, [asiSecond]: 1 };
+        const abilities = { ...next.sheet.abilities };
+        ABILITIES.forEach((ability) => {
+          const increment = increments[ability.key] ?? 0;
+          if (increment) abilities[ability.key] = { ...abilities[ability.key], score: String(num(abilities[ability.key].score, 10) + increment) };
+        });
+        const abilityScoreGeneration = next.abilityScoreGeneration ? {
+          ...next.abilityScoreGeneration,
+          final: { ...next.abilityScoreGeneration.final, ...Object.fromEntries(ABILITIES.map((ability) => [ability.key, num(abilities[ability.key].score, 10)])) },
+        } : undefined;
+        next = { ...next, sheet: { ...next.sheet, abilities }, ...(abilityScoreGeneration ? { abilityScoreGeneration } : {}) };
+      } else {
+        const feat = featEntries.find((entry) => entry.name === featName);
+        const description = feat?.description ?? feat?.notes ?? "Feat selected during level advancement.";
+        const origin = feat ? { source: feat.source, entryId: feat.id } : undefined;
+        next = { ...next, sheet: { ...next.sheet, traits: [...next.sheet.traits, { id: uid(), name: featName.trim(), kind: "Feat", description, ...(origin ? { origin } : {}) }] } };
+      }
+    }
+
+    // Refresh the stored hit-point history without discarding earlier rolls.
+    if (next.hitPointGeneration) {
+      const history = [...next.hitPointGeneration.levels, { className, level: newClassLevel, hitDie, rolls: [gainedRoll], hp: hpGain }];
+      next = { ...next, hitPointGeneration: { ...next.hitPointGeneration, method: hpMethod === "rolled" ? "rolling" : "average", constitutionModifier: conMod, levels: history, total: next.hitPointGeneration.total + hpGain } };
+    }
+
+    // A new spellcasting class receives its own spell list; slot totals recalculate from the class levels.
+    const nextSlots = calculateSpellSlots(next);
+    next = synchronizeSpellSlots(next);
+    const gainedSlots = nextSlots.normal.some((value, index) => value > num(character.sheet.spellLevels[index + 1]?.max)) || nextSlots.pact.max > num(character.sheet.pactSlots?.max);
+    onComplete(next);
+    close();
+    return gainedSlots;
+  };
+
+  const currentStepName = steps[actualStep];
+  const currentSlotInfo = calculateSpellSlots(character);
+  const previewCharacter = isNewClass
+    ? { ...character, classes: [...character.classes, { id: "preview", name: className, level: "1", hitDie }] }
+    : { ...character, classes: character.classes.map((entry) => entry.id === targetId ? { ...entry, level: String(newClassLevel) } : entry) };
+  const nextSlotInfo = calculateSpellSlots(previewCharacter);
+  const spellcastingClass = Boolean(chosenCatalogClass?.spellcasting || character.sheet.spellLists.some((list) => list.className.toLowerCase() === className.toLowerCase()));
+
+  return (
+    <Dialog open={open} onOpenChange={(value) => { if (!value) close(); }}>
+      <DialogContent className="max-h-[88dvh] w-[calc(100%-1.5rem)] overflow-y-auto rounded-none border-2 border-foreground sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="font-display text-2xl">Level Up</DialogTitle>
+          <DialogDescription>Advance one class level at a time. XP never restricts this process.</DialogDescription>
+        </DialogHeader>
+        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground"><span>Step {actualStep + 1} of {steps.length}: {currentStepName}</span><span>Character level {currentTotalLevel} → {nextTotalLevel}</span></div>
+        <div className="h-1 w-full bg-muted"><div className="h-1 bg-primary transition-all" style={{ width: ((actualStep + 1) / steps.length * 100) + "%" }} /></div>
+
+        {actualStep === 0 && <div className="flex flex-col gap-3">
+          <label className="flex flex-col gap-1 text-sm font-semibold">Class to advance
+            <select className="squire-input" value={targetId} onChange={(event) => { setTargetId(event.target.value); setSubclassName(""); setHpRoll(null); }}>
+              {character.classes.map((entry) => <option key={entry.id} value={entry.id}>{entry.name} (level {entry.level})</option>)}
+              <option value="__new__">Add a new class (multiclass)</option>
+            </select>
+          </label>
+          {isNewClass && <label className="flex flex-col gap-1 text-sm font-semibold">New class
+            <select className="squire-input" value={newClassName} onChange={(event) => { setNewClassName(event.target.value); setSubclassName(""); }}>
+              <option value="">Choose a class…</option>
+              {classEntries.filter((entry) => !character.classes.some((owned) => owned.name.toLowerCase() === entry.name.toLowerCase())).map((entry) => <option key={entry.id} value={entry.name}>{entry.name}{entry.source === "homebrew" ? " (Homebrew)" : ""}</option>)}
+            </select>
+          </label>}
+          {className && <div className="border border-border p-3 text-sm"><strong>{className}: level {oldClassLevel} → {newClassLevel}</strong><p className="mt-1 text-muted-foreground">Hit die: {hitDie}. Total character level will become {nextTotalLevel}.</p></div>}
+          {isNewClass && <p className="text-sm text-muted-foreground">Multiclass prerequisites and starting equipment are not enforced here. Check the table rules; class features and spellcasting are added where the catalog provides them.</p>}
+          {nextTotalLevel > 20 && <p role="alert" className="text-sm text-destructive">A character cannot exceed level 20.</p>}
+        </div>}
+
+        {actualStep === 1 && <div className="flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground">Constitution modifier: {conMod >= 0 ? "+" : ""}{conMod}. Each level grants at least 1 HP.</p>
+          <label className="flex flex-col gap-1 text-sm font-semibold">Hit point method
+            <select className="squire-input" value={hpMethod} onChange={(event) => { setHpMethod(event.target.value as "average" | "rolled"); setHpRoll(null); }}>
+              <option value="average">Fixed average ({averageDie(hitDie)} on {hitDie})</option><option value="rolled">Roll {hitDie}</option>
+            </select>
+          </label>
+          {hpMethod === "rolled" && <div className="flex items-center gap-3"><Button type="button" variant="outline" className="squire-btn" onClick={() => setHpRoll(rollDie(hitDie))}>Roll hit die</Button><strong>{hpRoll === null ? "Not rolled yet" : hpRoll + (conMod >= 0 ? " + " : " − ") + Math.abs(conMod) + " = " + Math.max(1, hpRoll + conMod) + " HP"}</strong></div>}
+          {hpMethod === "average" && <p className="text-lg font-semibold">HP gained: {computedAverage}</p>}
+          {hpMethod === "rolled" && hpRoll === null && <p className="text-xs text-muted-foreground">Roll the die before continuing.</p>}
+          {hpMethod === "rolled" && hpRoll !== null && <p className="text-lg font-semibold">HP gained: {Math.max(1, hpRoll + conMod)}</p>}
+        </div>}
+
+        {needsSubclass && actualStep === steps.indexOf("Subclass") && <div className="flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground">{className} chooses a subclass at class level {subclassLevel}.</p>
+          <label className="flex flex-col gap-1 text-sm font-semibold">Subclass
+            <select className="squire-input" value={subclassName} onChange={(event) => setSubclassName(event.target.value)}><option value="">Choose a subclass…</option>{availableSubclasses.map((entry) => <option key={entry.id} value={entry.name}>{entry.name}</option>)}</select>
+          </label>
+        </div>}
+
+        {asiDue && actualStep === steps.indexOf("ASI / Feat") && <div className="flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground">{className} level {newClassLevel} grants an Ability Score Improvement or a feat.</p>
+          <div className="flex gap-2"><Button type="button" variant={asiMode === "increase" ? "default" : "outline"} className="squire-btn" onClick={() => setAsiMode("increase")}>Ability scores</Button><Button type="button" variant={asiMode === "feat" ? "default" : "outline"} className="squire-btn" onClick={() => setAsiMode("feat")}>Feat</Button></div>
+          {asiMode === "increase" ? <>
+            <label className="flex flex-col gap-1 text-sm font-semibold">Increase
+              <select className="squire-input" value={asiAmount} onChange={(event) => setAsiAmount(event.target.value as "2" | "1+1")}><option value="2">+2 to one ability</option><option value="1+1">+1 to two different abilities</option></select>
+            </label>
+            <label className="flex flex-col gap-1 text-sm font-semibold">First ability
+              <select className="squire-input" value={asiFirst} onChange={(event) => setAsiFirst(event.target.value as AbilityKey)}>{ABILITIES.map((ability) => <option key={ability.key} value={ability.key}>{ability.label} ({character.sheet.abilities[ability.key].score})</option>)}</select>
+            </label>
+            {asiAmount === "1+1" && <label className="flex flex-col gap-1 text-sm font-semibold">Second ability
+              <select className="squire-input" value={asiSecond} onChange={(event) => setAsiSecond(event.target.value as AbilityKey)}>{ABILITIES.filter((ability) => ability.key !== asiFirst).map((ability) => <option key={ability.key} value={ability.key}>{ability.label} ({character.sheet.abilities[ability.key].score})</option>)}</select>
+            </label>}
+            <p className="text-xs text-muted-foreground">Ability scores cannot exceed 20 through a standard ASI. Bonuses from special features or items can be handled separately.</p>
+          </> : <label className="flex flex-col gap-1 text-sm font-semibold">Feat
+            <select className="squire-input" value={featName} onChange={(event) => setFeatName(event.target.value)}><option value="">Choose a feat…</option>{featEntries.map((entry) => <option key={entry.id} value={entry.name}>{entry.name}</option>)}</select>
+          </label>}
+          {asiMode === "feat" && featEntries.length === 0 && <p className="text-sm text-muted-foreground">No feats are in the catalog yet. Add a homebrew feat in Catalog & Homebrew first.</p>}
+        </div>}
+
+        {actualStep === steps.indexOf("Features & magic") && <div className="flex flex-col gap-3">
+          <div className="border border-border p-3"><strong>Class features</strong><p className="text-sm text-muted-foreground">Features with a level tag matching this class level are added automatically. The SRD class catalog currently contains starting features only; later features need level-tagged catalog entries or can be recorded manually in Traits & Abilities.</p></div>
+          <div className="border border-border p-3"><strong>Magic and spell slots</strong><p className="text-sm text-muted-foreground">Spell slots and Pact Magic recalculate automatically from the updated class levels. {spellcastingClass ? "Your existing spell lists and spells are preserved. Add newly available or prepared spells from Class spell list in the Magic section." : "No spellcasting list is associated with this class."}</p>
+            <p className="mt-2 text-sm">Normal slots: {currentSlotInfo.normal.map((value, index) => value > 0 || nextSlotInfo.normal[index] > 0 ? "L" + (index + 1) + " " + value + "→" + nextSlotInfo.normal[index] : null).filter(Boolean).join(" · ") || "No change"}{currentSlotInfo.pact.max > 0 || nextSlotInfo.pact.max > 0 ? " · Pact Magic: " + currentSlotInfo.pact.max + "→" + nextSlotInfo.pact.max + " (level " + currentSlotInfo.pact.level + "→" + nextSlotInfo.pact.level + ")" : ""}</p>
+          </div>
+          {isNewClass && <p className="text-sm text-muted-foreground">For a multiclass addition, review the new class's starting proficiencies and multiclass prerequisites with your DM. Squire does not automatically grant class-entry proficiencies at this stage.</p>}
+        </div>}
+
+        {actualStep === steps.length - 1 && <div className="flex flex-col gap-2 border border-border p-3 text-sm">
+          <strong>Level-up summary</strong>
+          <p>{className}: {isNewClass ? "New class level 1" : "Level " + oldClassLevel + " → " + newClassLevel}</p>
+          <p>Total character level: {currentTotalLevel} → {nextTotalLevel}</p>
+          <p>Hit points gained: {hpMethod === "rolled" ? Math.max(1, (hpRoll ?? averageDie(hitDie)) + conMod) : computedAverage}</p>
+          {needsSubclass && <p>Subclass: {subclassName}</p>}
+          {asiDue && <p>{asiMode === "feat" ? "Feat: " + featName : "ASI: " + (asiAmount === "2" ? "+2 " + abilityLabel(asiFirst) : "+1 " + abilityLabel(asiFirst) + " and +1 " + abilityLabel(asiSecond))}</p>}
+          <p className="text-muted-foreground">XP is unchanged. No XP threshold is required.</p>
+          <p className="text-muted-foreground">After confirmation, linked statistics may ask whether to keep manual values or update calculated values.</p>
+        </div>}
+
+        <div className="flex flex-wrap justify-between gap-2 pt-2">
+          <Button type="button" variant="outline" className="squire-btn" onClick={actualStep === 0 ? close : back}> {actualStep === 0 ? "Cancel" : "Back"} </Button>
+          {actualStep < steps.length - 1
+            ? <Button type="button" className="squire-btn squire-btn-primary" disabled={!canContinue() || nextTotalLevel > 20} onClick={advance}>Next</Button>
+            : <Button type="button" className="squire-btn squire-btn-primary" disabled={nextTotalLevel > 20} onClick={applyLevelUp}>Confirm Level Up</Button>}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

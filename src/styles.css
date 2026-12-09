@@ -251,17 +251,20 @@ html[data-spacing="wide"] main { line-height: 1.8; }
 html[data-spacing="wide"] button,
 html[data-spacing="wide"] label,
 html[data-spacing="wide"] .squire-card { margin-block: 0.15rem; }
-html[data-reduce-decoration="true"] .squire-card {
+html[data-reduce-decoration="true"] .squire-card,
+html[data-profile-simplified="true"] .squire-card {
   border: 2px solid var(--foreground);
   outline: none;
   box-shadow: none;
 }
-html[data-reduce-decoration="true"] .squire-wordmark {
+html[data-reduce-decoration="true"] .squire-wordmark,
+html[data-profile-simplified="true"] .squire-wordmark {
   font-family: var(--font-sans);
   font-style: normal;
   letter-spacing: 0;
 }
-html[data-reduce-decoration="true"] .squire-voice { clip-path: none; }
+html[data-reduce-decoration="true"] .squire-voice,
+html[data-profile-simplified="true"] .squire-voice { clip-path: none; }
 html[data-reduce-motion="true"] *,
 html[data-reduce-motion="true"] *::before,
 html[data-reduce-motion="true"] *::after {

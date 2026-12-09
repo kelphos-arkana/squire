@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ABILITIES, uid, type AbilityKey, type Character, type ClassEntry } from "@/lib/character";
@@ -38,6 +38,20 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
   const [asiAmount, setAsiAmount] = useState<"2" | "1+1">("2");
   const [featName, setFeatName] = useState("");
   const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    setTargetId(character.classes[0]?.id ?? "__new__");
+    setNewClassName("");
+    setHpMethod(character.statistics?.hp?.method ?? "average");
+    setHpRoll(null);
+    setSubclassName("");
+    setAsiMode("increase");
+    setAsiFirst("str");
+    setAsiSecond("dex");
+    setAsiAmount("2");
+    setFeatName("");
+    setStep(0);
+  }, [open, character.id]);
 
   const isNewClass = targetId === "__new__";
   const targetClass = character.classes.find((entry) => entry.id === targetId);
@@ -53,7 +67,6 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
   const conScore = num(character.sheet.abilities.con.score, 10);
   const conMod = abilityModifier(conScore);
   const computedAverage = Math.max(1, averageDie(hitDie) + conMod);
-  const displayedRoll = hpRoll ?? rollPreview(hitDie, conMod);
   const availableSubclasses = entries.filter((entry) => entry.category === "subclass" && (entry.parent ?? "").toLowerCase() === className.toLowerCase());
   const subclassLevel = SUBCLASS_LEVELS[className] ?? (availableSubclasses.length ? 1 : 99);
   const needsSubclass = availableSubclasses.length > 0 && newClassLevel >= subclassLevel && (!targetClass?.subclass || isNewClass);
@@ -77,10 +90,6 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
     if (actualStep < steps.length - 1) setStep(actualStep + 1);
   };
   const back = () => setStep(Math.max(0, actualStep - 1));
-
-  function rollPreview(die: string, modifier: number) {
-    return Math.max(1, averageDie(die) + modifier);
-  }
 
   const applyLevelUp = () => {
     if (!className || nextTotalLevel > 20) return;
@@ -188,12 +197,9 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
     }
 
     // A new spellcasting class receives its own spell list; slot totals recalculate from the class levels.
-    const nextSlots = calculateSpellSlots(next);
     next = synchronizeSpellSlots(next);
-    const gainedSlots = nextSlots.normal.some((value, index) => value > num(character.sheet.spellLevels[index + 1]?.max)) || nextSlots.pact.max > num(character.sheet.pactSlots?.max);
     onComplete(next);
     close();
-    return gainedSlots;
   };
 
   const currentStepName = steps[actualStep];

@@ -340,6 +340,22 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
             }}
           />
 
+          {abilityConfirmed && cls && (() => {
+            const primaryEntry = customEntries.class ?? SRD.find((e) => e.category === "class" && e.name === cls);
+            const allClasses = [
+              { className: primaryEntry?.name ?? cls.replace(CUSTOM, ""), level: Number(level), hitDie: primaryEntry?.hitDie ?? "d8" },
+              ...additionalClasses.filter((entry) => entry.name).map((entry) => {
+                const catalogEntry = SRD.find((e) => e.category === "class" && e.name === entry.name);
+                return { className: entry.name, level: Number(entry.level), hitDie: catalogEntry?.hitDie ?? "d8" };
+              }),
+            ];
+            const fixedCon = (raceAbilityEntry?.abilityBonuses?.con ?? 0) + (subraceAbilityEntry?.abilityBonuses?.con ?? 0);
+            const choiceCon = abilityChoices.includes("con") ? (raceAbilityEntry?.abilityBonusChoices?.amount ?? subraceAbilityEntry?.abilityBonusChoices?.amount ?? 0) : 0;
+            const constitutionScore = (abilityScores.con ?? 10) + fixedCon + choiceCon;
+            return <HitPointSetup key={allClasses.map((entry) => entry.className + entry.level + entry.hitDie).join("|") + `:${constitutionScore}`} classes={allClasses} constitutionScore={constitutionScore}
+              onChange={(value, confirmed) => { setHitPoints(value); setHitPointsConfirmed(confirmed); }} />;
+          })()}
+
           {abilityConfirmed && cls && <InitialSpellSelection key={spellSelectionKey} classes={spellClassChoices} abilityScores={finalAbilityScores} onChange={handleSpellSelectionChange} />}
 
           <div className="flex flex-wrap gap-3 pt-2">

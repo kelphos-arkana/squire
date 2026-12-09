@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ABILITIES, uid, type AbilityKey, type Character, type ClassEntry } from "@/lib/character";
-import { allEntries, homebrewStore, type CatalogEntry } from "@/lib/catalog";
+import { allEntries, homebrewStore } from "@/lib/catalog";
 import { SRD, SUBCLASS_LEVELS } from "@/lib/srd";
 import { calculateSpellSlots, synchronizeSpellSlots } from "@/lib/spell-slots";
 import { abilityModifier } from "@/lib/statistics";
@@ -37,6 +37,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
   const [asiSecond, setAsiSecond] = useState<AbilityKey>("dex");
   const [asiAmount, setAsiAmount] = useState<"2" | "1+1">("2");
   const [featName, setFeatName] = useState("");
+  const [customFeatName, setCustomFeatName] = useState("");
   const [step, setStep] = useState(0);
   useEffect(() => {
     if (!open) return;
@@ -50,6 +51,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
     setAsiSecond("dex");
     setAsiAmount("2");
     setFeatName("");
+    setCustomFeatName("");
     setStep(0);
   }, [open, character.id]);
 
@@ -78,7 +80,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
     if (actualStep === 0) return isNewClass ? Boolean(newClassName) && !character.classes.some((entry) => entry.name.toLowerCase() === newClassName.toLowerCase()) : Boolean(targetClass);
     if (actualStep === 2 && needsSubclass) return Boolean(subclassName);
     if (steps[actualStep] === "ASI / Feat") {
-      if (asiMode === "feat") return Boolean(featName.trim());
+      if (asiMode === "feat") return featName === "__custom__" ? Boolean(customFeatName.trim()) : Boolean(featName.trim());
       const first = num(character.sheet.abilities[asiFirst].score, 10);
       const second = num(character.sheet.abilities[asiSecond].score, 10);
       return asiAmount === "2" ? first <= 18 : asiFirst !== asiSecond && first <= 19 && second <= 19;
@@ -138,7 +140,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
 
     if (isNewClass && chosenCatalogClass) {
       const origin = { source: chosenCatalogClass.source, entryId: chosenCatalogClass.id };
-      const initialTraits = (chosenCatalogClass.traits ?? []).filter((trait) => !next.sheet.traits.some((existing) => existing.name === trait.name));
+      const initialTraits = (chosenCatalogClass.traits ?? []).filter((trait) => (!trait.level || num(trait.level) <= 1) && !next.sheet.traits.some((existing) => existing.name === trait.name));
       next = { ...next, sheet: { ...next.sheet, traits: [...next.sheet.traits, ...initialTraits.map((trait) => ({ id: uid(), name: trait.name, kind: "Class feature", description: trait.description, ...(trait.level ? { level: trait.level } : {}), origin }))] } };
       if (chosenCatalogClass.spellcasting && !next.sheet.spellLists.some((list) => list.className.toLowerCase() === className.toLowerCase())) {
         const ability = ABILITIES.find((entry) => entry.key === chosenCatalogClass.spellcasting)!;
@@ -156,7 +158,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
 
     if (chosenSubclass) {
       const origin = { source: chosenSubclass.source, entryId: chosenSubclass.id };
-      const additions = (chosenSubclass.traits ?? []).filter((trait) => !next.sheet.traits.some((existing) => existing.name === trait.name));
+      const additions = (chosenSubclass.traits ?? []).filter((trait) => (!trait.level || num(trait.level) <= newClassLevel) && !next.sheet.traits.some((existing) => existing.name === trait.name));
       next = {
         ...next,
         classes: next.classes.map((entry) => entry.id === selectedClass.id ? { ...entry, subclass: chosenSubclass.name } : entry),
@@ -184,9 +186,10 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
         next = { ...next, sheet: { ...next.sheet, abilities }, ...(abilityScoreGeneration ? { abilityScoreGeneration } : {}) };
       } else {
         const feat = featEntries.find((entry) => entry.name === featName);
+        const selectedFeatName = featName === "__custom__" ? customFeatName.trim() : featName.trim();
         const description = feat?.description ?? feat?.notes ?? "Feat selected during level advancement.";
         const origin = feat ? { source: feat.source, entryId: feat.id } : undefined;
-        next = { ...next, sheet: { ...next.sheet, traits: [...next.sheet.traits, { id: uid(), name: featName.trim(), kind: "Feat", description, ...(origin ? { origin } : {}) }] } };
+        next = { ...next, sheet: { ...next.sheet, traits: [...next.sheet.traits, { id: uid(), name: selectedFeatName, kind: "Feat", description, ...(origin ? { origin } : {}) }] } };
       }
     }
 
@@ -273,9 +276,10 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
             </label>}
             <p className="text-xs text-muted-foreground">Ability scores cannot exceed 20 through a standard ASI. Bonuses from special features or items can be handled separately.</p>
           </> : <label className="flex flex-col gap-1 text-sm font-semibold">Feat
-            <select className="squire-input" value={featName} onChange={(event) => setFeatName(event.target.value)}><option value="">Choose a feat…</option>{featEntries.map((entry) => <option key={entry.id} value={entry.name}>{entry.name}</option>)}</select>
+            <select className="squire-input" value={featName} onChange={(event) => setFeatName(event.target.value)}><option value="">Choose a feat…</option>{featEntries.map((entry) => <option key={entry.id} value={entry.name}>{entry.name}</option>)}<option value="__custom__">Enter a custom feat…</option></select>
+            {featName === "__custom__" && <input className="squire-input" value={customFeatName} onChange={(event) => setCustomFeatName(event.target.value)} placeholder="Feat name" />}
           </label>}
-          {asiMode === "feat" && featEntries.length === 0 && <p className="text-sm text-muted-foreground">No feats are in the catalog yet. Add a homebrew feat in Catalog & Homebrew first.</p>}
+          {asiMode === "feat" && featEntries.length === 0 && <p className="text-sm text-muted-foreground">No catalog feats are available; you can enter a custom feat name.</p>}
         </div>}
 
         {actualStep === steps.indexOf("Features & magic") && <div className="flex flex-col gap-3">
@@ -292,7 +296,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
           <p>Total character level: {currentTotalLevel} → {nextTotalLevel}</p>
           <p>Hit points gained: {hpMethod === "rolled" ? Math.max(1, (hpRoll ?? averageDie(hitDie)) + conMod) : computedAverage}</p>
           {needsSubclass && <p>Subclass: {subclassName}</p>}
-          {asiDue && <p>{asiMode === "feat" ? "Feat: " + featName : "ASI: " + (asiAmount === "2" ? "+2 " + abilityLabel(asiFirst) : "+1 " + abilityLabel(asiFirst) + " and +1 " + abilityLabel(asiSecond))}</p>}
+          {asiDue && <p>{asiMode === "feat" ? "Feat: " + (featName === "__custom__" ? customFeatName : featName) : "ASI: " + (asiAmount === "2" ? "+2 " + abilityLabel(asiFirst) : "+1 " + abilityLabel(asiFirst) + " and +1 " + abilityLabel(asiSecond))}</p>}
           <p className="text-muted-foreground">XP is unchanged. No XP threshold is required.</p>
           <p className="text-muted-foreground">After confirmation, linked statistics may ask whether to keep manual values or update calculated values.</p>
         </div>}

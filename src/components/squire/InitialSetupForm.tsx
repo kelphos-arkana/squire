@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ABILITIES, SKILLS, newCharacter, type AbilityKey, type Character } from "@/lib/character";
 import { applyInitialSetup, type CatalogEntry } from "@/lib/catalog";
@@ -8,6 +8,7 @@ import { TextField } from "./fields";
 import { CustomRaceForm, CustomSubraceForm, CustomClassForm, CustomSubclassForm, CustomBackgroundForm } from "./CustomContentForms";
 import { AbilityScoreSetup } from "./AbilityScoreSetup";
 import { HitPointSetup, type HitPointResult } from "./HitPointSetup";
+import { InitialSpellSelection, applyInitialSpellSelection, type InitialSpellSelectionData } from "./InitialSpellSelection";
 
 const CUSTOM = "custom:";
 const ALIGNMENTS = ["Lawful Good", "Neutral Good", "Chaotic Good", "Lawful Neutral", "True Neutral", "Chaotic Neutral", "Lawful Evil", "Neutral Evil", "Chaotic Evil", "Unaligned"];
@@ -55,6 +56,8 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
   const [classSkills, setClassSkills] = useState<string[]>([]);
   const [hitPoints, setHitPoints] = useState<HitPointResult | undefined>();
   const [hitPointsConfirmed, setHitPointsConfirmed] = useState(false);
+  const [spellSelections, setSpellSelections] = useState<InitialSpellSelectionData[]>([]);
+  const [spellSelectionValid, setSpellSelectionValid] = useState(true);
   const [subclass, setSubclass] = useState("");
   const [background, setBackground] = useState("");
   const [alignment, setAlignment] = useState("");
@@ -93,6 +96,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
     if (classSkills.length !== primarySkillCount) { setError("Choose exactly " + primarySkillCount + " class skill proficiencies."); return; }
     if (additionalClasses.some((entry) => !entry.name.trim()) || Number(level) + additionalClasses.reduce((sum, entry) => sum + Number(entry.level), 0) > 20) { setError("Complete each additional class and keep the total character level at 20 or below."); return; }
     if (!hitPointsConfirmed || !hitPoints) { setError("Please confirm your hit points before creating the character."); return; }
+    if (!spellSelectionValid) { setError("Please complete your spell selections before creating the character."); return; }
 
     // Let React paint the pending state before building and saving the character.
     submitLock.current = true;
@@ -121,7 +125,8 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
           abilityChoices,
           abilityMethod,
         });
-        onSubmit(character);
+        const characterWithSpells = applyInitialSpellSelection(character, spellSelections);
+        onSubmit(characterWithSpells);
         onOpenChange(false);
       } catch (cause) {
         console.error("Unable to create character:", cause);
@@ -148,6 +153,25 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
   };
   const parentRaces = useMemo(() => [...races, ...customEntries.race?.name ? [customEntries.race.name] : []], [races, customEntries.race]);
   const parentClasses = useMemo(() => [...classes, ...customEntries.class?.name ? [customEntries.class.name] : []], [classes, customEntries.class]);
+  const handleSpellSelectionChange = useCallback((selections: InitialSpellSelectionData[], valid: boolean) => {
+    setSpellSelections(selections);
+    setSpellSelectionValid(valid);
+  }, []);
+  const spellClassChoices = useMemo(() => [
+    { className: primaryClassEntry?.name ?? cls.replace(CUSTOM, ""), level: Number(level), spellcasting: primaryClassEntry?.spellcasting },
+    ...additionalClasses.filter((entry) => entry.name).map((entry) => {
+      const catalogClass = SRD.find((item) => item.category === "class" && item.name === entry.name);
+      return { className: entry.name, level: Number(entry.level), spellcasting: catalogClass?.spellcasting };
+    }),
+  ], [primaryClassEntry, cls, level, additionalClasses]);
+  const finalAbilityScores = useMemo(() => Object.fromEntries(ABILITIES.map((ability) => [
+    ability.key,
+    (abilityScores[ability.key] ?? 10) +
+    (raceAbilityEntry?.abilityBonuses?.[ability.key] ?? 0) +
+    (subraceAbilityEntry?.abilityBonuses?.[ability.key] ?? 0) +
+    (abilityChoices.includes(ability.key) ? (raceAbilityEntry?.abilityBonusChoices?.amount ?? subraceAbilityEntry?.abilityBonusChoices?.amount ?? 0) : 0),
+  ])) as Record<AbilityKey, number>, [abilityScores, raceAbilityEntry, subraceAbilityEntry, abilityChoices]);
+  const spellSelectionKey = spellClassChoices.map((entry) => entry.className + ":" + entry.level).join("|") + ":" + ABILITIES.map((ability) => finalAbilityScores[ability.key]).join(",");
 
   if (customForm === "race") {
     return <Dialog open onOpenChange={(o) => !o && setCustomForm(null)}><DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
@@ -215,12 +239,12 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
           )}
 
           <div className="flex flex-col gap-2">
-            <ChoiceField label="Class" options={classes} value={cls} onChange={(v) => { setCls(v); setSubclass(""); setClassSkills([]); setHitPoints(undefined); setHitPointsConfirmed(false); }} allowEmpty />
+            <ChoiceField label="Class" options={classes} value={cls} onChange={(v) => { setCls(v); setSubclass(""); setClassSkills([]); setHitPoints(undefined); setHitPointsConfirmed(false); setSpellSelections([]); setSpellSelectionValid(false); }} allowEmpty />
             {editorButton("class", "class")}
           </div>
           <div className="flex min-w-0 flex-col gap-1">
             <label className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Class level</label>
-            <select className="squire-input" value={level} onChange={(e) => { setLevel(e.target.value); setHitPoints(undefined); setHitPointsConfirmed(false); }}>
+            <select className="squire-input" value={level} onChange={(e) => { setLevel(e.target.value); setHitPoints(undefined); setHitPointsConfirmed(false); setSpellSelections([]); setSpellSelectionValid(false); }}>
               {Array.from({ length: Math.max(1, 20 - additionalClasses.reduce((sum, item) => sum + Number(item.level || 0), 0)) }, (_, i) => String(i + 1)).map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </div>
@@ -242,7 +266,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
           <div className="flex flex-col gap-3 border border-border p-3">
             <div><strong>Multiclass</strong><p className="text-sm text-muted-foreground">Add another class and choose how many levels it contributes. Total character level cannot exceed 20.</p></div>
             {additionalClasses.map((entry, index) => <div key={index} className="flex flex-col gap-2 border-t border-border pt-3">
-              <ChoiceField label={`Additional class ${index + 1}`} options={classes.filter((name) => name !== cls && !additionalClasses.some((other, i) => i !== index && other.name === name))} value={entry.name} onChange={(value) => { setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, name: value, subclass: "" } : item)); setHitPoints(undefined); setHitPointsConfirmed(false); }} allowEmpty />
+              <ChoiceField label={`Additional class ${index + 1}`} options={classes.filter((name) => name !== cls && !additionalClasses.some((other, i) => i !== index && other.name === name))} value={entry.name} onChange={(value) => { setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, name: value, subclass: "" } : item)); setHitPoints(undefined); setHitPointsConfirmed(false); setSpellSelections([]); setSpellSelectionValid(false); }} allowEmpty />
               {entry.name && Number(entry.level) >= (SUBCLASS_LEVELS[entry.name] ?? 99) && (
                 <div className="flex min-w-0 flex-col gap-1">
                   <label className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{entry.name} subclass (from level {SUBCLASS_LEVELS[entry.name]})</label>
@@ -256,14 +280,14 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
                 <p className="text-sm text-muted-foreground">{entry.name} chooses a subclass at level {SUBCLASS_LEVELS[entry.name] ?? "—"}.</p>
               )}
               <label className="flex flex-col gap-1 text-sm font-semibold">Class levels
-                <select className="squire-input" value={entry.level} onChange={(e) => { setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, level: e.target.value } : item)); setHitPoints(undefined); setHitPointsConfirmed(false); }}>
+                <select className="squire-input" value={entry.level} onChange={(e) => { setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, level: e.target.value } : item)); setHitPoints(undefined); setHitPointsConfirmed(false); setSpellSelections([]); setSpellSelectionValid(false); }}>
                   {Array.from({ length: Math.max(1, 20 - Number(level) - additionalClasses.reduce((sum, item, i) => sum + (i === index ? 0 : Number(item.level)), 0)) }, (_, i) => String(i + 1)).map((n) => <option key={n} value={n}>{n}</option>)}
                 </select>
               </label>
-              <button type="button" className="squire-btn self-start" onClick={() => { setAdditionalClasses((items) => items.filter((_, i) => i !== index)); setHitPoints(undefined); setHitPointsConfirmed(false); }}>Remove class</button>
+              <button type="button" className="squire-btn self-start" onClick={() => { setAdditionalClasses((items) => items.filter((_, i) => i !== index)); setHitPoints(undefined); setHitPointsConfirmed(false); setSpellSelections([]); setSpellSelectionValid(false); }}>Remove class</button>
             </div>)}
             <button type="button" className="squire-btn self-start" disabled={Number(level) + additionalClasses.reduce((sum, item) => sum + Number(item.level), 0) >= 20 || classes.filter((name) => name !== cls && !additionalClasses.some((item) => item.name === name)).length === 0}
-              onClick={() => { setAdditionalClasses((items) => [...items, { name: "", level: "1", subclass: "" }]); setHitPoints(undefined); setHitPointsConfirmed(false); }}>Add another class</button>
+              onClick={() => { setAdditionalClasses((items) => [...items, { name: "", level: "1", subclass: "" }]); setHitPoints(undefined); setHitPointsConfirmed(false); setSpellSelections([]); setSpellSelectionValid(false); }}>Add another class</button>
             <p className="text-sm font-semibold">Total character level: {Number(level) + additionalClasses.reduce((sum, item) => sum + Number(item.level || 0), 0)}</p>
           </div>
 
@@ -312,7 +336,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
             onChange={(base, choices, method, confirmed) => {
               setAbilityScores(base); setAbilityChoices(choices); setAbilityMethod(method);
               setAbilityConfirmed(!!confirmed);
-              if (!confirmed) { setHitPoints(undefined); setHitPointsConfirmed(false); }
+              if (!confirmed) { setHitPoints(undefined); setHitPointsConfirmed(false); setSpellSelections([]); setSpellSelectionValid(false); }
             }}
           />
 
@@ -332,8 +356,10 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
               onChange={(value, confirmed) => { setHitPoints(value); setHitPointsConfirmed(confirmed); }} />;
           })()}
 
+          {abilityConfirmed && cls && <InitialSpellSelection key={spellSelectionKey} classes={spellClassChoices} abilityScores={finalAbilityScores} onChange={handleSpellSelectionChange} />}
+
           <div className="flex flex-wrap gap-3 pt-2">
-            <button type="submit" className="squire-btn squire-btn-primary" disabled={!abilityConfirmed || !hitPointsConfirmed || isSubmitting}>{isSubmitting ? "Creating character…" : "Create character"}</button>
+            <button type="submit" className="squire-btn squire-btn-primary" disabled={!abilityConfirmed || !hitPointsConfirmed || !spellSelectionValid || isSubmitting}>{isSubmitting ? "Creating character…" : "Create character"}</button>
             <button type="button" className="squire-btn" onClick={() => onOpenChange(false)}>Cancel</button>
           </div>
         </form>

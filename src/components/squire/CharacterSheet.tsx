@@ -228,8 +228,7 @@ function ClassSpellBrowser({ character, onChange }: { character: Character; onCh
   };
 
   return (
-    <fieldset className="border border-foreground p-3">
-      <legend className="px-1 font-display text-lg font-semibold">Class spell list</legend>
+    <Section title="Class spell list" level={3}>
       {casterClasses.length === 0 ? (
         <p className="text-sm text-muted-foreground">Add a spellcasting class to see its available SRD spells here.</p>
       ) : (
@@ -253,7 +252,7 @@ function ClassSpellBrowser({ character, onChange }: { character: Character; onCh
           </ul>
         </>
       )}
-    </fieldset>
+    </Section>
   );
 }
 

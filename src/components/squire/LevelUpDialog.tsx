@@ -6,6 +6,7 @@ import { allEntries, homebrewStore } from "@/lib/catalog";
 import { SUBCLASS_LEVELS } from "@/lib/srd";
 import { calculateSpellSlots, synchronizeSpellSlots } from "@/lib/spell-slots";
 import { abilityModifier } from "@/lib/statistics";
+import { getSpellcastingProgress } from "@/lib/spell-progression";
 
 const ASI_LEVELS: Record<string, number[]> = {
   Barbarian: [4, 8, 12, 16, 19], Bard: [4, 8, 12, 16, 19], Cleric: [4, 8, 12, 16, 19],
@@ -38,6 +39,10 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
   const [asiAmount, setAsiAmount] = useState<"2" | "1+1">("2");
   const [featName, setFeatName] = useState("");
   const [customFeatName, setCustomFeatName] = useState("");
+  const [spellSearch, setSpellSearch] = useState("");
+  const [selectedSpellIds, setSelectedSpellIds] = useState<string[]>([]);
+  const [selectedCantripIds, setSelectedCantripIds] = useState<string[]>([]);
+  const [replaceSpellId, setReplaceSpellId] = useState("");
   const [step, setStep] = useState(0);
   useEffect(() => {
     if (!open) return;
@@ -52,6 +57,10 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
     setAsiAmount("2");
     setFeatName("");
     setCustomFeatName("");
+    setSpellSearch("");
+    setSelectedSpellIds([]);
+    setSelectedCantripIds([]);
+    setReplaceSpellId("");
     setStep(0);
   }, [open, character.id]);
 
@@ -80,7 +89,38 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
     : targetClass?.subclass ? entries.find((entry) => entry.category === "subclass" && entry.name === targetClass.subclass && (entry.parent ?? "").toLowerCase() === className.toLowerCase()) : undefined;
   const classFeaturesEarned = (chosenCatalogClass?.traits ?? []).filter((trait) => isNewClass ? (!trait.level || num(trait.level) <= 1) : Number.parseInt(trait.level ?? "", 10) === newClassLevel);
   const subclassFeaturesEarned = (selectedSubclassEntry?.traits ?? []).filter((trait) => needsSubclass ? (!trait.level || num(trait.level) <= newClassLevel) : Number.parseInt(trait.level ?? "", 10) === newClassLevel);
-  const steps = ["Class", "Hit points", ...(needsSubclass ? ["Subclass"] : []), ...(asiDue ? ["ASI / Feat"] : []), "Features & magic", "Confirm"];
+  const spellAbilityMod = abilityModifier(num(character.sheet.abilities[getSpellcastingProgress(className, newClassLevel, 0).ability].score, 10));
+  const spellProgress = getSpellcastingProgress(className, newClassLevel, spellAbilityMod);
+  const classSpellEntries = entries.filter((entry) => entry.category === "spell" && entry.spell?.classes?.some((name) => name.toLowerCase() === className.toLowerCase()));
+  const currentClassSpells = character.sheet.spellLevels.flatMap((level) => level.spells).filter((spell) => spell.spellcastingClass?.toLowerCase() === className.toLowerCase());
+  const currentKnownSpells = currentClassSpells.filter((spell) => spell.spellKind === "known" && Number(spell.level ?? 0) > 0);
+  const currentBookSpells = currentClassSpells.filter((spell) => spell.spellKind === "spellbook" && Number(spell.level ?? 0) > 0);
+  const currentCantrips = currentClassSpells.filter((spell) => Number(spell.level ?? 0) === 0);
+  const targetKnownCount = spellProgress.mode === "known" ? spellProgress.spellsKnown : spellProgress.mode === "spellbook" ? 6 + Math.max(0, newClassLevel - 1) * 2 : 0;
+  const newSpellCount = spellProgress.mode === "known" ? Math.max(0, targetKnownCount - currentKnownSpells.length) : spellProgress.mode === "spellbook" ? Math.max(0, targetKnownCount - currentBookSpells.length) : 0;
+  const requiredSpellCount = newSpellCount + (replaceSpellId ? 1 : 0);
+  const newCantripCount = Math.max(0, spellProgress.cantrips - currentCantrips.length);
+  const eligibleSpells = classSpellEntries.filter((entry) =>
+    Number(entry.spell?.level ?? 0) > 0 &&
+    Number(entry.spell?.level ?? 0) <= spellProgress.maxSpellLevel &&
+    (spellProgress.mode === "prepared" || !currentClassSpells.some((spell) => spell.origin?.entryId === entry.id)),
+  ).sort((a, b) => Number(a.spell?.level ?? 0) - Number(b.spell?.level ?? 0) || a.name.localeCompare(b.name));
+  const eligibleCantrips = classSpellEntries.filter((entry) =>
+    Number(entry.spell?.level ?? 0) === 0 &&
+    !currentClassSpells.some((spell) => spell.origin?.entryId === entry.id),
+  ).sort((a, b) => a.name.localeCompare(b.name));
+  const visibleSpells = eligibleSpells.filter((entry) => !spellSearch.trim() || entry.name.toLowerCase().includes(spellSearch.trim().toLowerCase()));
+  const visibleCantrips = eligibleCantrips.filter((entry) => !spellSearch.trim() || entry.name.toLowerCase().includes(spellSearch.trim().toLowerCase()));
+  const needsSpellSelection = spellProgress.mode === "known" || (spellProgress.mode !== "none" && (newSpellCount > 0 || newCantripCount > 0 || spellProgress.mode === "prepared"));
+  useEffect(() => {
+    if (!open) return;
+    const prepared = currentClassSpells.filter((spell) => spell.spellKind === "prepared" && spell.prepared).map((spell) => spell.origin?.entryId).filter((id): id is string => Boolean(id));
+    setSelectedSpellIds(spellProgress.mode === "prepared" ? prepared : []);
+    setSelectedCantripIds([]);
+    setReplaceSpellId("");
+    setSpellSearch("");
+  }, [targetId, newClassName, open, character.id]);
+  const steps = ["Class", "Hit points", ...(needsSubclass ? ["Subclass"] : []), ...(asiDue ? ["ASI / Feat"] : []), "Features & magic", ...(needsSpellSelection ? ["Spell selection"] : []), "Confirm"];
   const actualStep = Math.min(step, steps.length - 1);
   const canContinue = () => {
     if (actualStep === 0) return isNewClass ? Boolean(newClassName) && !character.classes.some((entry) => entry.name.toLowerCase() === newClassName.toLowerCase()) : Boolean(targetClass);
@@ -90,6 +130,10 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
       const first = num(character.sheet.abilities[asiFirst].score, 10);
       const second = num(character.sheet.abilities[asiSecond].score, 10);
       return asiAmount === "2" ? first <= 18 : asiFirst !== asiSecond && first <= 19 && second <= 19;
+    }
+    if (steps[actualStep] === "Spell selection") {
+      if (spellProgress.mode === "prepared") return selectedSpellIds.length <= spellProgress.preparedLimit && selectedCantripIds.length === newCantripCount;
+      return selectedSpellIds.length === requiredSpellCount && selectedCantripIds.length === newCantripCount;
     }
     return true;
   };
@@ -175,6 +219,63 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
       const earned = (subclassEntry?.traits ?? []).filter((trait) => Number.parseInt(trait.level ?? "", 10) === newClassLevel);
       const additions = earned.filter((trait) => !next.sheet.traits.some((existing) => existing.name === trait.name));
       if (additions.length) next = { ...next, sheet: { ...next.sheet, traits: [...next.sheet.traits, ...additions.map((trait) => ({ id: uid(), name: trait.name, kind: "Subclass feature", description: trait.description, ...(trait.level ? { level: trait.level } : {}), origin: { source: subclassEntry!.source, entryId: subclassEntry!.id } }))] } };
+    }
+
+    if (needsSpellSelection) {
+      const chosenEntries = classSpellEntries.filter((entry) => selectedSpellIds.includes(entry.id) || selectedCantripIds.includes(entry.id));
+      let levels = next.sheet.spellLevels.map((level) => ({ ...level, spells: [...level.spells] }));
+      if (spellProgress.mode === "prepared") {
+        levels = levels.map((level) => ({
+          ...level,
+          spells: level.spells.map((spell) => spell.spellcastingClass?.toLowerCase() === className.toLowerCase() && spell.spellKind === "prepared"
+            ? { ...spell, prepared: Boolean(spell.origin?.entryId && selectedSpellIds.includes(spell.origin.entryId)) }
+            : spell),
+        }));
+      }
+      if (replaceSpellId) {
+        levels = levels.map((level) => ({ ...level, spells: level.spells.filter((spell) => spell.id !== replaceSpellId) }));
+      }
+      const ability = ABILITIES.find((item) => item.key === spellProgress.ability);
+      const newSpellIds: string[] = [];
+      for (const entry of chosenEntries) {
+        const levelIndex = Math.max(0, Math.min(9, Number.parseInt(entry.spell?.level ?? "0", 10) || 0));
+        const exists = levels[levelIndex]?.spells.some((spell) => spell.spellcastingClass?.toLowerCase() === className.toLowerCase() && spell.origin?.entryId === entry.id);
+        if (exists) {
+          if (spellProgress.mode === "prepared") {
+            levels[levelIndex] = { ...levels[levelIndex], spells: levels[levelIndex].spells.map((spell) => spell.origin?.entryId === entry.id && spell.spellcastingClass?.toLowerCase() === className.toLowerCase() ? { ...spell, prepared: true } : spell) };
+          }
+          continue;
+        }
+        const spellId = uid();
+        newSpellIds.push(spellId);
+        const details = (entry.details ?? []).map(([label, value]) => label + ": " + value).join("\n");
+        levels[levelIndex] = {
+          ...levels[levelIndex],
+          spells: [...levels[levelIndex].spells, {
+            id: spellId, name: entry.name, description: [entry.description, details].filter(Boolean).join("\n"),
+            level: String(levelIndex), castingAttribute: ability?.label ?? "", attackDie: "d20",
+            bonus: "", saveAbility: entry.spell?.saveAbility ?? "", saveDC: "",
+            damage: entry.spell?.damage ?? "", damageType: entry.spell?.damageType ?? "",
+            rollMode: entry.spell?.rollMode ?? "neither", damageAbilityModifier: entry.spell?.damageAbilityModifier,
+            spellcastingClass: className,
+            spellKind: levelIndex === 0 ? "known" : spellProgress.mode === "prepared" ? "prepared" : spellProgress.mode === "spellbook" ? "spellbook" : "known",
+            prepared: spellProgress.mode === "prepared" && levelIndex > 0,
+            origin: { source: entry.source, entryId: entry.id },
+          }],
+        };
+      }
+      next = { ...next, sheet: { ...next.sheet, spellLevels: levels } };
+      if (spellProgress.mode !== "none" && !next.sheet.spellLists.some((list) => list.className.toLowerCase() === className.toLowerCase())) {
+        next = { ...next, sheet: { ...next.sheet, spellLists: [...next.sheet.spellLists, {
+          id: uid(), className, ability: ability?.label ?? "", abilityKey: spellProgress.ability, saveDC: "", attackBonus: "",
+          ...(selectedClass.origin ? { origin: selectedClass.origin } : {}),
+        }] } };
+      }
+      if (next.statistics && newSpellIds.length) {
+        const links = { ...next.statistics.links };
+        newSpellIds.forEach((id) => { links[id] = { ability: spellProgress.ability, proficient: true, spellListId: next.sheet.spellLists.find((list) => list.className.toLowerCase() === className.toLowerCase())?.id }; });
+        next = { ...next, statistics: { ...next.statistics, links } };
+      }
     }
 
     if (asiDue) {
@@ -295,10 +396,66 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
           <div className="border border-border p-3"><strong>Class features</strong>
             {classFeaturesEarned.length || subclassFeaturesEarned.length ? <ul className="mt-2 list-disc pl-5 text-sm">{classFeaturesEarned.map((feature) => <li key={"class-" + feature.name}>{feature.name}</li>)}{subclassFeaturesEarned.map((feature) => <li key={"subclass-" + feature.name}>{feature.name} (subclass)</li>)}</ul> : <p className="text-sm text-muted-foreground">No new level-tagged features are present in this class's catalog entry. The SRD class catalog currently contains starting features only; later features can be recorded in Traits & Abilities or added as level-tagged homebrew class features.</p>}
           </div>
-          <div className="border border-border p-3"><strong>Magic and spell slots</strong><p className="text-sm text-muted-foreground">Spell slots and Pact Magic recalculate automatically from the updated class levels. {spellcastingClass ? "Your existing spell lists and spells are preserved. Add newly available or prepared spells from Class spell list in the Magic section." : "No spellcasting list is associated with this class."}</p>
+          <div className="border border-border p-3"><strong>Magic and spell slots</strong><p className="text-sm text-muted-foreground">Spell slots and Pact Magic recalculate automatically from the updated class levels. {spellcastingClass ? "Spell choices for this class are handled in the next step when its rules grant them." : "No spellcasting list is associated with this class."}</p>
             <p className="mt-2 text-sm">Normal slots: {currentSlotInfo.normal.map((value, index) => { const nextValue = nextSlotInfo.normal[index] ?? 0; return value > 0 || nextValue > 0 ? "L" + (index + 1) + " " + value + "→" + nextValue : null; }).filter(Boolean).join(" · ") || "No change"}{currentSlotInfo.pact.max > 0 || nextSlotInfo.pact.max > 0 ? " · Pact Magic: " + currentSlotInfo.pact.max + "→" + nextSlotInfo.pact.max + " (level " + currentSlotInfo.pact.level + "→" + nextSlotInfo.pact.level + ")" : ""}</p>
           </div>
           {isNewClass && <p className="text-sm text-muted-foreground">For a multiclass addition, review the new class's starting proficiencies and multiclass prerequisites with your DM. Squire does not automatically grant class-entry proficiencies at this stage.</p>}
+        </div>}
+
+        {steps[actualStep] === "Spell selection" && <div className="flex flex-col gap-3">
+          <div className="border border-border p-3 text-sm">
+            <strong>{className} · {spellProgress.mode === "prepared" ? "Prepared spells" : spellProgress.mode === "spellbook" ? "Spellbook" : "Spells known"}</strong>
+            <p className="mt-1 text-muted-foreground">Class level {newClassLevel}. Highest spell level available: {spellProgress.maxSpellLevel || "None"}.</p>
+            {spellProgress.mode === "prepared"
+              ? <p className="mt-1">Prepare up to {spellProgress.preparedLimit} leveled spells. Your full class list remains available in Class spell list; this selection marks the spells currently prepared.</p>
+              : <p className="mt-1">Choose {requiredSpellCount} new leveled spell{requiredSpellCount === 1 ? "" : "s"} and {newCantripCount} new cantrip{newCantripCount === 1 ? "" : "s"} for this level.</p>}
+          </div>
+          <input className="squire-input" value={spellSearch} onChange={(event) => setSpellSearch(event.target.value)} placeholder="Search spells…" />
+          {spellProgress.mode === "prepared" ? <>
+            <p className="text-sm font-semibold">Prepared: {selectedSpellIds.length} / {spellProgress.preparedLimit}</p>
+            <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto">
+              {visibleSpells.map((entry) => <li key={entry.id} className="border-b border-border py-2">
+                <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={selectedSpellIds.includes(entry.id)} onChange={(event) => setSelectedSpellIds((current) => event.target.checked ? [...current, entry.id] : current.filter((id) => id !== entry.id))} disabled={!selectedSpellIds.includes(entry.id) && selectedSpellIds.length >= spellProgress.preparedLimit} />
+                  <span><strong>{entry.name}</strong><span className="ml-2 text-muted-foreground">Level {entry.spell?.level}</span><span className="block text-muted-foreground">{entry.description}</span></span>
+                </label>
+              </li>)}
+            </ul>
+            {newCantripCount > 0 && <>
+              <p className="text-sm font-semibold">New cantrips: {selectedCantripIds.length} / {newCantripCount}</p>
+              <ul className="flex max-h-48 flex-col gap-2 overflow-y-auto">
+                {visibleCantrips.map((entry) => <li key={entry.id} className="border-b border-border py-2">
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedCantripIds.includes(entry.id)} onChange={(event) => setSelectedCantripIds((current) => event.target.checked ? [...current, entry.id] : current.filter((id) => id !== entry.id))} disabled={!selectedCantripIds.includes(entry.id) && selectedCantripIds.length >= newCantripCount} />
+                    <span><strong>{entry.name}</strong><span className="ml-2 text-muted-foreground">Cantrip</span></span>
+                  </label>
+                </li>)}
+              </ul>
+            </>}
+          </> : <>
+            {requiredSpellCount > 0 && <>
+              <p className="text-sm font-semibold">Leveled spells: {selectedSpellIds.length} / {requiredSpellCount}</p>
+              <ul className="flex max-h-56 flex-col gap-2 overflow-y-auto">
+                {visibleSpells.map((entry) => <li key={entry.id} className="border-b border-border py-2">
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedSpellIds.includes(entry.id)} onChange={(event) => setSelectedSpellIds((current) => event.target.checked ? [...current, entry.id] : current.filter((id) => id !== entry.id))} disabled={!selectedSpellIds.includes(entry.id) && selectedSpellIds.length >= requiredSpellCount} />
+                    <span><strong>{entry.name}</strong><span className="ml-2 text-muted-foreground">Level {entry.spell?.level}</span></span>
+                  </label>
+                </li>)}
+              </ul>
+            </>}
+            {newCantripCount > 0 && <>
+              <p className="text-sm font-semibold">Cantrips: {selectedCantripIds.length} / {newCantripCount}</p>
+              <ul className="flex max-h-48 flex-col gap-2 overflow-y-auto">
+                {visibleCantrips.map((entry) => <li key={entry.id} className="border-b border-border py-2">
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedCantripIds.includes(entry.id)} onChange={(event) => setSelectedCantripIds((current) => event.target.checked ? [...current, entry.id] : current.filter((id) => id !== entry.id))} disabled={!selectedCantripIds.includes(entry.id) && selectedCantripIds.length >= newCantripCount} />
+                    <span><strong>{entry.name}</strong><span className="ml-2 text-muted-foreground">Cantrip</span></span>
+                  </label>
+                </li>)}
+              </ul>
+            </>}
+            {spellProgress.mode === "known" && currentKnownSpells.length > 0 && <label className="flex flex-col gap-1 text-sm font-semibold">Replace one known spell (optional)
+              <select className="squire-input" value={replaceSpellId} onChange={(event) => setReplaceSpellId(event.target.value)}><option value="">Keep all current spells</option>{currentKnownSpells.map((spell) => <option key={spell.id} value={spell.id}>{spell.name}</option>)}</select>
+            </label>}
+          </>}
+          {classSpellEntries.length === 0 && <p className="text-sm text-muted-foreground">No spells for this class are available in the current catalog. You can add homebrew spells in Catalog & Homebrew.</p>}
         </div>}
 
         {actualStep === steps.length - 1 && <div className="flex flex-col gap-2 border border-border p-3 text-sm">

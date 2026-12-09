@@ -9,6 +9,7 @@ type Preferences = {
   reducedMobility: boolean;
   simplified: boolean;
   textSize: "100" | "125" | "150" | "175";
+  readableFont: boolean;
   contrast: "standard" | "high" | "maximum";
   controlSize: "standard" | "large" | "extra";
   spacing: "standard" | "comfortable" | "wide";
@@ -22,6 +23,7 @@ const defaults: Preferences = {
   reducedMobility: false,
   simplified: false,
   textSize: "100",
+  readableFont: false,
   contrast: "standard",
   controlSize: "standard",
   spacing: "standard",
@@ -38,6 +40,7 @@ function applyPreferences(p: Preferences) {
   root.dataset.profileReducedMobility = String(p.reducedMobility);
   root.dataset.profileSimplified = String(p.simplified);
   root.dataset.textSize = p.textSize;
+  root.dataset.readableFont = String(p.readableFont);
   root.dataset.contrast = p.contrast;
   root.dataset.controlSize = p.controlSize;
   root.dataset.spacing = p.spacing;
@@ -99,7 +102,7 @@ export function AccessibilitySettings({ children }: { children: ReactNode }) {
     setPreferences((p) => ({
       ...p,
       lowVision: enabled,
-      ...(enabled ? { textSize: "125", contrast: "high", controlSize: "large", spacing: "comfortable" } : {}),
+      ...(enabled ? { textSize: "125", readableFont: true, contrast: "high", controlSize: "large", spacing: "comfortable" } : {}),
     }));
   };
   const toggleMobility = (enabled: boolean) => {
@@ -145,6 +148,7 @@ export function AccessibilitySettings({ children }: { children: ReactNode }) {
             <Choice label="Text size" value={preferences.textSize} onChange={(v) => update("textSize", v)} options={[
               { value: "100", label: "Standard" }, { value: "125", label: "Large (125%)" }, { value: "150", label: "Extra large (150%)" }, { value: "175", label: "Maximum (175%)" },
             ]} />
+            <Toggle checked={preferences.readableFont} onChange={(v) => update("readableFont", v)} title="Readable sans-serif font" description="Use a simpler letter shape for functional text while keeping decorative headings." />
             <Choice label="Contrast" value={preferences.contrast} onChange={(v) => update("contrast", v)} options={[
               { value: "standard", label: "Standard" }, { value: "high", label: "High contrast" }, { value: "maximum", label: "Maximum contrast" },
             ]} />

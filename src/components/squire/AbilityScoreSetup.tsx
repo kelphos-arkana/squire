@@ -112,7 +112,7 @@ export function AbilityScoreSetup({ fixedBonuses, choiceBonus, onChange }: {
       </>}
 
       {method === "pointBuy" && <>
-        <div className="flex items-center justify-between"><strong>Points spent: {pointsSpent} / 27</strong><span className="text-sm text-muted-foreground">Scores 8–15</span></div>
+        <div className="flex items-center justify-between"><strong role="status" aria-live="polite" aria-atomic="true">Points spent: {pointsSpent} / 27</strong><span className="text-sm text-muted-foreground">Scores 8–15</span></div>
         <div className="flex flex-col gap-2">
           {ABILITIES.map((a) => <div key={a.key} className="flex items-center justify-between gap-3 border-b border-border py-2">
             <strong>{a.label}</strong><div className="flex items-center gap-3">

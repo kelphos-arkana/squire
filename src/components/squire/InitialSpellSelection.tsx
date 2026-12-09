@@ -81,7 +81,7 @@ export function InitialSpellSelection({ classes, abilityScores, onChange }: Prop
           <div key={cls.className} className="flex flex-col gap-3 border-t border-border pt-3">
             <div>
               <strong>{cls.className} · Level {cls.level}</strong>
-              <p className="text-sm text-muted-foreground">{mainLabel}: {choice.spellIds.length}/{mainLimit}. Cantrips: {choice.cantripIds.length}/{p.cantrips}.{p.mode === "spellbook" ? ` Prepared from book: ${choice.preparedIds.length}/${p.preparedLimit}.` : ""}</p>
+              <p role="status" aria-live="polite" aria-atomic="true" className="text-sm text-muted-foreground">{mainLabel}: {choice.spellIds.length}/{mainLimit}. Cantrips: {choice.cantripIds.length}/{p.cantrips}.{p.mode === "spellbook" ? ` Prepared from book: ${choice.preparedIds.length}/${p.preparedLimit}.` : ""}</p>
             </div>
             {p.mode === "prepared" && <p className="text-sm text-muted-foreground">Choose up to {p.preparedLimit} spells to prepare. Your full class list remains available later.</p>}
             <div className="flex flex-col gap-1">

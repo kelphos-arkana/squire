@@ -7,6 +7,7 @@ import { SUBCLASS_LEVELS } from "@/lib/srd";
 import { calculateSpellSlots, synchronizeSpellSlots } from "@/lib/spell-slots";
 import { abilityModifier } from "@/lib/statistics";
 import { getSpellcastingProgress } from "@/lib/spell-progression";
+import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
 
 const ASI_LEVELS: Record<string, number[]> = {
   Barbarian: [4, 8, 12, 16, 19], Bard: [4, 8, 12, 16, 19], Cleric: [4, 8, 12, 16, 19],
@@ -26,6 +27,7 @@ const abilityLabel = (key: AbilityKey) => ABILITIES.find((ability) => ability.ke
 type Props = { character: Character; open: boolean; onOpenChange: (open: boolean) => void; onComplete: (next: Character) => void };
 
 export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Props) {
+  const announce = useAccessibilityAnnouncer();
   const entries = useMemo(() => allEntries(homebrewStore.list()), []);
   const classEntries = entries.filter((entry) => entry.category === "class");
   const [targetId, setTargetId] = useState(character.classes[0]?.id ?? "__new__");
@@ -122,6 +124,10 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
   }, [targetId, newClassName, open, character.id]);
   const steps = ["Class", "Hit points", ...(needsSubclass ? ["Subclass"] : []), ...(asiDue ? ["ASI / Feat"] : []), "Features & magic", ...(needsSpellSelection ? ["Spell selection"] : []), "Confirm"];
   const actualStep = Math.min(step, steps.length - 1);
+  const currentStepName = steps[actualStep];
+  useEffect(() => {
+    if (open) announce(`Level up. Step ${actualStep + 1} of ${steps.length}: ${currentStepName}.`);
+  }, [open, actualStep, steps.length, currentStepName, announce]);
   const canContinue = () => {
     if (actualStep === 0) return isNewClass ? Boolean(newClassName) && !character.classes.some((entry) => entry.name.toLowerCase() === newClassName.toLowerCase()) : Boolean(targetClass);
     if (actualStep === 2 && needsSubclass) return Boolean(subclassName);
@@ -309,10 +315,10 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
     // A new spellcasting class receives its own spell list; slot totals recalculate from the class levels.
     next = synchronizeSpellSlots(next);
     onComplete(next);
+    announce(`Level up complete. ${className} is now level ${newClassLevel}. Character level ${nextTotalLevel}. Hit points increased by ${hpGain}.`);
     close();
   };
 
-  const currentStepName = steps[actualStep];
   const currentSlotInfo = calculateSpellSlots(character);
   const previewCharacter = isNewClass
     ? { ...character, classes: [...character.classes, { id: "preview", name: className, level: "1", hitDie }] }
@@ -470,10 +476,10 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
         </div>}
 
         <div className="flex flex-wrap justify-between gap-2 pt-2">
-          <Button type="button" variant="outline" className="squire-btn" onClick={actualStep === 0 ? close : back}> {actualStep === 0 ? "Cancel" : "Back"} </Button>
+          <Button type="button" variant="outline" className="squire-btn" onClick={actualStep === 0 ? close : back} aria-label={actualStep === 0 ? "Cancel level up" : `Go back from ${currentStepName}`}> {actualStep === 0 ? "Cancel" : "Back"} </Button>
           {actualStep < steps.length - 1
-            ? <Button type="button" className="squire-btn squire-btn-primary" disabled={!canContinue() || nextTotalLevel > 20 || (actualStep === 1 && !firstCharacterLevel && hpMethod === "rolled" && hpRoll === null)} onClick={advance}>Next</Button>
-            : <Button type="button" className="squire-btn squire-btn-primary" disabled={nextTotalLevel > 20} onClick={applyLevelUp}>Confirm Level Up</Button>}
+            ? <Button type="button" className="squire-btn squire-btn-primary" disabled={!canContinue() || nextTotalLevel > 20 || (actualStep === 1 && !firstCharacterLevel && hpMethod === "rolled" && hpRoll === null)} onClick={advance} aria-label={`Continue from ${currentStepName}`}>Next</Button>
+            : <Button type="button" className="squire-btn squire-btn-primary" disabled={nextTotalLevel > 20} onClick={applyLevelUp} aria-label={`Confirm level up to character level ${nextTotalLevel}`}>Confirm Level Up</Button>}
         </div>
       </DialogContent>
     </Dialog>

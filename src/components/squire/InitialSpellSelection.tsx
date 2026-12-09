@@ -1,14 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ABILITIES, uid, type AbilityKey, type Character, type Spell } from "@/lib/character";
-import { allEntries, homebrewStore, type CatalogEntry } from "@/lib/catalog";
-import { SRD } from "@/lib/srd";
+import { allEntries, homebrewStore } from "@/lib/catalog";
 import { getSpellcastingProgress } from "@/lib/spell-progression";
 import { abilityModifier } from "@/lib/statistics";
 import { synchronizeSpellSlots } from "@/lib/spell-slots";
 
 type ClassChoice = { className: string; level: number; spellcasting?: AbilityKey };
-type Selection = { className: string; mode: "known" | "prepared" | "spellbook"; spellIds: string[]; cantripIds: string[]; preparedIds: string[] };
-type Props = { classes: ClassChoice[]; abilityScores: Record<AbilityKey, number>; onChange: (selections: Selection[], valid: boolean) => void };
+export type InitialSpellSelectionData = { className: string; mode: "known" | "prepared" | "spellbook"; spellIds: string[]; cantripIds: string[]; preparedIds: string[] };
+type Props = { classes: ClassChoice[]; abilityScores: Record<AbilityKey, number>; onChange: (selections: InitialSpellSelectionData[], valid: boolean) => void };
 
 const number = (value: string | undefined, fallback = 0) => {
   const parsed = Number.parseInt(value ?? "", 10);
@@ -25,7 +24,7 @@ export function InitialSpellSelection({ classes, abilityScores, onChange }: Prop
   }).filter((cls) => cls.progress.mode !== "none" || (cls.spellcasting && catalog.some((entry) => entry.spell?.classes?.some((name) => name.toLowerCase() === cls.className.toLowerCase())))), [classes, abilityScores, catalog]);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Record<string, { spellIds: string[]; cantripIds: string[]; preparedIds: string[] }>>({});
-  const selections: Selection[] = casterData.map((cls) => ({
+  const selections: InitialSpellSelectionData[] = casterData.map((cls) => ({
     className: cls.className,
     mode: cls.progress.mode === "none" ? "known" : cls.progress.mode,
     spellIds: selected[cls.className]?.spellIds ?? [],
@@ -44,7 +43,7 @@ export function InitialSpellSelection({ classes, abilityScores, onChange }: Prop
   const update = (className: string, key: "spellIds" | "cantripIds" | "preparedIds", ids: string[]) => {
     setSelected((current) => {
       const next = { ...current, [className]: { spellIds: [], cantripIds: [], preparedIds: [], ...current[className], [key]: ids } };
-      const nextSelections = casterData.map((cls) => ({ className: cls.className, mode: cls.progress.mode === "none" ? "known" as const : cls.progress.mode, ...(next[cls.className] ?? { spellIds: [], cantripIds: [], preparedIds: [] }) }));
+
       const nextValid = casterData.every((cls) => {
         const choice = next[cls.className] ?? { spellIds: [], cantripIds: [], preparedIds: [] };
         const p = cls.progress;
@@ -53,10 +52,13 @@ export function InitialSpellSelection({ classes, abilityScores, onChange }: Prop
         if (p.mode === "prepared") return choice.spellIds.length <= p.preparedLimit && choice.cantripIds.length === p.cantrips;
         return true;
       });
-      queueMicrotask(() => onChange(nextSelections, nextValid));
       return next;
     });
   };
+
+  useEffect(() => {
+    onChange(selections, valid);
+  }, [JSON.stringify(selections), valid]);
 
   if (!casterData.length) return null;
 

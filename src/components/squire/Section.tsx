@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 
 /** Collapsible sheet section: the whole heading row (arrows on both sides) toggles it. */
-export function Section({ title, children, level = 2, defaultOpen = false }: { title: string; children: ReactNode; level?: 2 | 3; defaultOpen?: boolean }) {
+export function Section({ title, children, level = 2, defaultOpen = false, summary }: { title: string; children: ReactNode; level?: 2 | 3; defaultOpen?: boolean; summary?: ReactNode }) {
   const [open, setOpen] = useState(defaultOpen);
   const id = useId();
   const Arrow = open ? ArrowUp : ArrowDown;
@@ -18,7 +18,7 @@ export function Section({ title, children, level = 2, defaultOpen = false }: { t
           className={`grid w-full grid-cols-[3.5rem_minmax(0,1fr)_3.5rem] items-stretch text-center font-display hover:bg-accent ${level === 2 ? "min-h-16 text-2xl" : "min-h-12 text-xl"}`}
         >
           <span className="flex items-center justify-center border-r-2 border-foreground"><Arrow aria-hidden className="size-7" /></span>
-          <span className="flex items-center justify-center px-2 font-semibold">{title}<span className="sr-only">{open ? " (expanded)" : " (collapsed)"}</span></span>
+          <span className="flex items-center justify-center gap-2 px-2 font-semibold"><span>{title}</span>{summary && <span className="font-sans text-base tabular-nums">{summary}</span>}<span className="sr-only">{open ? " (expanded)" : " (collapsed)"}</span></span>
           <span className="flex items-center justify-center border-l-2 border-foreground"><Arrow aria-hidden className="size-7" /></span>
         </button>
       </H>

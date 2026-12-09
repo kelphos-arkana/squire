@@ -53,6 +53,7 @@ export interface Dnd5eSheet {
   traits: (NamedEntry & { kind: string; level?: string; origin?: Origin })[];
   spellLists: SpellList[];
   spellLevels: SpellLevel[]; // index 0 = cantrips, 1..9
+  pactSlots?: { level: string; max: string; current: string };
   appearance: string; personality: string; ideals: string; bonds: string; flaws: string;
 }
 

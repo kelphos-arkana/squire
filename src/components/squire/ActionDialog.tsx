@@ -124,7 +124,8 @@ function AttackResult({ result, rolls, chosenIndex, mode }: { result: DiceResult
   const sides = getSides(result.dice[0]?.notation || "d20");
 
   return (
-    <div role="status" aria-live="polite" aria-atomic="true" className="flex w-full flex-col items-center gap-3 py-2">\n      <p className="sr-only">Attack roll result: {mode === "advantage" ? "with advantage" : mode === "disadvantage" ? "with disadvantage" : "normal roll"}. Total {result.total}. {rolls.length > 1 ? `Dice results ${rolls.map(sumFaces).join(" and ")}. ` : ""}{result.modifier ? `Modifier ${result.modifier > 0 ? "plus" : "minus"} ${Math.abs(result.modifier)}.` : ""}</p>
+    <div role="status" aria-live="polite" aria-atomic="true" className="flex w-full flex-col items-center gap-3 py-2">
+      <p className="sr-only">Attack roll result: {mode === "advantage" ? "with advantage" : mode === "disadvantage" ? "with disadvantage" : "normal roll"}. Total {result.total}. {rolls.length > 1 ? `Dice results ${rolls.map(sumFaces).join(" and ")}. ` : ""}{result.modifier ? `Modifier ${result.modifier > 0 ? "plus" : "minus"} ${Math.abs(result.modifier)}.` : ""}</p>
       <div className="flex flex-wrap items-center justify-center gap-3">
         {rolls.map((roll, index) => (
           <div key={index} className="flex flex-col items-center gap-1">
@@ -147,7 +148,8 @@ function DamageResult({ result, damageType }: { result: DiceResult; damageType: 
   const diceSides = [...new Set(result.dice.map((die) => getSides(die.notation)))];
 
   return (
-    <div role="status" aria-live="polite" aria-atomic="true" className="flex w-full flex-col items-center gap-2 py-2 text-center">\n      <p className="sr-only">{damageType.toLowerCase().includes("healing") ? "Healing" : "Damage"} result: {result.total} {damageType}. </p>
+    <div role="status" aria-live="polite" aria-atomic="true" className="flex w-full flex-col items-center gap-2 py-2 text-center">
+      <p className="sr-only">{damageType.toLowerCase().includes("healing") ? "Healing" : "Damage"} result: {result.total} {damageType}. </p>
       <div className="flex flex-wrap items-center justify-center gap-2">
         {diceSides.map((sides) => (
           <DieFace key={sides} sides={sides} value={sumFaces(result)} compact />

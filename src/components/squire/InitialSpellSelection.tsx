@@ -21,37 +21,29 @@ export function InitialSpellSelection({ classes, abilityScores, onChange }: Prop
     const modifier = abilityModifier(abilityScores[ability] ?? 10);
     const progress = getSpellcastingProgress(cls.className, cls.level, modifier);
     return { ...cls, ability, progress };
-  }).filter((cls) => cls.progress.mode !== "none" || (cls.spellcasting && catalog.some((entry) => entry.spell?.classes?.some((name) => name.toLowerCase() === cls.className.toLowerCase())))), [classes, abilityScores, catalog]);
+  }).filter((cls) => cls.progress.mode !== "none"), [classes, abilityScores]);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Record<string, { spellIds: string[]; cantripIds: string[]; preparedIds: string[] }>>({});
-  const selections: InitialSpellSelectionData[] = casterData.map((cls) => ({
+  const selections: InitialSpellSelectionData[] = useMemo(() => casterData.map((cls) => ({
     className: cls.className,
     mode: cls.progress.mode === "none" ? "known" : cls.progress.mode,
     spellIds: selected[cls.className]?.spellIds ?? [],
     cantripIds: selected[cls.className]?.cantripIds ?? [],
     preparedIds: selected[cls.className]?.preparedIds ?? [],
-  }));
-  const valid = casterData.every((cls) => {
+  })), [casterData, selected]);
+  const valid = useMemo(() => casterData.every((cls) => {
     const choice = selected[cls.className] ?? { spellIds: [], cantripIds: [], preparedIds: [] };
     const p = cls.progress;
     if (p.mode === "known") return choice.spellIds.length === p.spellsKnown && choice.cantripIds.length === p.cantrips;
     if (p.mode === "spellbook") return choice.spellIds.length === 6 + Math.max(0, cls.level - 1) * 2 && choice.cantripIds.length === p.cantrips && choice.preparedIds.length <= p.preparedLimit && choice.preparedIds.every((id) => choice.spellIds.includes(id));
     if (p.mode === "prepared") return choice.spellIds.length <= p.preparedLimit && choice.cantripIds.length === p.cantrips;
     return true;
-  });
+  }), [casterData, selected]);
 
   const update = (className: string, key: "spellIds" | "cantripIds" | "preparedIds", ids: string[]) => {
     setSelected((current) => {
       const next = { ...current, [className]: { spellIds: [], cantripIds: [], preparedIds: [], ...current[className], [key]: ids } };
 
-      const nextValid = casterData.every((cls) => {
-        const choice = next[cls.className] ?? { spellIds: [], cantripIds: [], preparedIds: [] };
-        const p = cls.progress;
-        if (p.mode === "known") return choice.spellIds.length === p.spellsKnown && choice.cantripIds.length === p.cantrips;
-        if (p.mode === "spellbook") return choice.spellIds.length === 6 + Math.max(0, cls.level - 1) * 2 && choice.cantripIds.length === p.cantrips && choice.preparedIds.length <= p.preparedLimit && choice.preparedIds.every((id) => choice.spellIds.includes(id));
-        if (p.mode === "prepared") return choice.spellIds.length <= p.preparedLimit && choice.cantripIds.length === p.cantrips;
-        return true;
-      });
       return next;
     });
   };

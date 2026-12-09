@@ -159,7 +159,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
     if (!isNewClass && sourceClass?.traits) {
       const earned = sourceClass.traits.filter((trait) => Number.parseInt(trait.level ?? "", 10) === newClassLevel);
       const additions = earned.filter((trait) => !next.sheet.traits.some((existing) => existing.name === trait.name && existing.kind.toLowerCase().includes("class")));
-      if (additions.length) next = { ...next, sheet: { ...next.sheet, traits: [...next.sheet.traits, ...additions.map((trait) => ({ id: uid(), name: trait.name, kind: "Class feature", description: trait.description, level: trait.level, ...(classOrigin ? { origin: classOrigin } : {}) }))] } };
+      if (additions.length) next = { ...next, sheet: { ...next.sheet, traits: [...next.sheet.traits, ...additions.map((trait) => ({ id: uid(), name: trait.name, kind: "Class feature", description: trait.description, ...(trait.level ? { level: trait.level } : {}), ...(classOrigin ? { origin: classOrigin } : {}) }))] } };
     }
 
     if (chosenSubclass) {
@@ -174,7 +174,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
       const subclassEntry = entries.find((entry) => entry.category === "subclass" && entry.name === targetClass.subclass && (entry.parent ?? "").toLowerCase() === className.toLowerCase());
       const earned = (subclassEntry?.traits ?? []).filter((trait) => Number.parseInt(trait.level ?? "", 10) === newClassLevel);
       const additions = earned.filter((trait) => !next.sheet.traits.some((existing) => existing.name === trait.name));
-      if (additions.length) next = { ...next, sheet: { ...next.sheet, traits: [...next.sheet.traits, ...additions.map((trait) => ({ id: uid(), name: trait.name, kind: "Subclass feature", description: trait.description, level: trait.level, origin: { source: subclassEntry!.source, entryId: subclassEntry!.id } }))] } };
+      if (additions.length) next = { ...next, sheet: { ...next.sheet, traits: [...next.sheet.traits, ...additions.map((trait) => ({ id: uid(), name: trait.name, kind: "Subclass feature", description: trait.description, ...(trait.level ? { level: trait.level } : {}), origin: { source: subclassEntry!.source, entryId: subclassEntry!.id } }))] } };
     }
 
     if (asiDue) {

@@ -10,7 +10,7 @@ import { CatalogBrowser } from "./CatalogBrowser";
 import { fromAttack, fromSpell, saveSpell, toAttack, upsertAction, type Action } from "@/lib/actions";
 import { SRD } from "@/lib/srd";
 import type { CatalogEntry } from "@/lib/catalog";
-import { synchronizeSpellSlots } from "@/lib/spell-slots";
+import { calculateSpellSlots, synchronizeSpellSlots } from "@/lib/spell-slots";
 import { LevelUpDialog } from "./LevelUpDialog";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;

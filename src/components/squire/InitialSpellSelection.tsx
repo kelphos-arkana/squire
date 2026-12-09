@@ -130,7 +130,7 @@ export function InitialSpellSelection({ classes, abilityScores, onChange }: Prop
   );
 }
 
-export function applyInitialSpellSelection(character: Character, selections: Selection[]): Character {
+export function applyInitialSpellSelection(character: Character, selections: InitialSpellSelectionData[]): Character {
   let levels = character.sheet.spellLevels.map((level) => ({ ...level, spells: [...level.spells] }));
   let spellLists = [...character.sheet.spellLists];
   const links = { ...(character.statistics?.links ?? {}) };

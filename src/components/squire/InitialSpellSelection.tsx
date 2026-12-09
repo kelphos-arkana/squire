@@ -138,6 +138,7 @@ export function applyInitialSpellSelection(character: Character, selections: Ini
   const catalog = allEntries(homebrewStore.list()).filter((entry) => entry.category === "spell");
   for (const selection of selections) {
     const cls = character.classes.find((entry) => entry.name.toLowerCase() === selection.className.toLowerCase());
+    if (!cls) continue;
     const classCatalog = allEntries(homebrewStore.list()).find((entry) => entry.category === "class" && entry.name.toLowerCase() === selection.className.toLowerCase());
     const progress = getSpellcastingProgress(selection.className, Number(cls?.level ?? 1), 0);
     const abilityKey = classCatalog?.spellcasting ?? progress.ability;

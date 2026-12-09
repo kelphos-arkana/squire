@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ABILITIES, SKILLS, uid, type AbilityKey, type Character, type ClassEntry, type Dnd5eSheet, type SpellLevel, type SpellList } from "@/lib/character";
+import { ABILITIES, SKILLS, uid, type AbilityKey, type Character, type Dnd5eSheet, type SpellLevel, type SpellList } from "@/lib/character";
 import { DerivedControls } from "./StatisticsContext";
 import { ActionStatistics, StatisticsConfiguration, Choice, abilityOptions } from "./StatisticsConfiguration";
 import { Section } from "./Section";

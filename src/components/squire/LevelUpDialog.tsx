@@ -131,7 +131,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
         }
         rolls[selectedClass.id] = [...(rolls[selectedClass.id] ?? []).slice(0, newClassLevel - 1), ...Array(Math.max(0, newClassLevel - 1 - (rolls[selectedClass.id]?.length ?? 0))).fill(String(averageDie(hitDie))), String(gainedRoll)];
       } else if (hpConfig.method === "rolled") {
-        rolls[selectedClass.id] = [...(rolls[selectedClass.id] ?? []).slice(0, newClassLevel - 1), ...Array(Math.max(0, newClassLevel - 1 - (rolls[selectedClass.id]?.length ?? 0))).fill(String(averageDie(hitDie))), String(averageDie(hitDie))];
+        rolls[selectedClass.id] = [...(rolls[selectedClass.id] ?? []).slice(0, newClassLevel - 1), ...Array(Math.max(0, newClassLevel - 1 - (rolls[selectedClass.id]?.length ?? 0))).fill(String(averageDie(hitDie))), String(gainedRoll)];
       }
       next = { ...next, statistics: { ...next.statistics!, hp: { ...hpConfig, method: hpMethod, rolls } } };
     }

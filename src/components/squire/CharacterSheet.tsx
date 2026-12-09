@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ABILITIES, SKILLS, uid, type AbilityKey, type Character, type ClassEntry, type Dnd5eSheet, type SpellLevel, type SpellList } from "@/lib/character";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ABILITIES, SKILLS, uid, type AbilityKey, type Character, type Dnd5eSheet, type SpellLevel, type SpellList } from "@/lib/character";
 import { DerivedControls } from "./StatisticsContext";
 import { ActionStatistics, StatisticsConfiguration, Choice, abilityOptions } from "./StatisticsConfiguration";
 import { Section } from "./Section";
@@ -14,8 +15,14 @@ import { calculateSpellSlots, synchronizeSpellSlots } from "@/lib/spell-slots";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
 
+const XP_THRESHOLDS = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
+
 export function CharacterSheet({ character, onChange }: { character: Character; onChange: (c: Character) => void }) {
   const s = character.sheet;
+  const [levelUpOpen, setLevelUpOpen] = useState(false);
+  const totalLevel = Math.max(1, Math.min(20, Number.parseInt(character.level, 10) || 1));
+  const currentXP = Math.max(0, Number.parseInt(s.xp, 10) || 0);
+  const nextLevelXP = totalLevel < 20 ? XP_THRESHOLDS[totalLevel] : null;
   useEffect(() => {
     const synchronized = synchronizeSpellSlots(character);
     if (synchronized !== character) onChange(synchronized);
@@ -30,18 +37,37 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       <Section title="Character">
         <Grid>
           <TextField label="Name" value={character.name} onChange={(name) => onChange({ ...character, name })} />
-          <TextField label="Total level" statKey="level" commitOnBlur value={character.level} onChange={(level) => onChange({ ...character, level })} />
+          <div className="flex min-w-0 flex-col gap-1"><span className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Total level</span><span className="squire-input flex min-h-11 items-center">{character.level || "1"}</span></div>
           {txt("race", "Race")}
           {txt("background", "Background")}
           {txt("alignment", "Alignment")}
           {txt("xp", "Experience points")}
         </Grid>
         <h3 className="mt-6 mb-2 font-display text-xl font-semibold">Classes</h3>
-        <EditableList<ClassEntry>
-          items={character.classes} onChange={(classes) => onChange({ ...character, classes })}
-          make={() => ({ id: uid(), name: "", level: "1" })} addLabel="Add class" itemLabel={(c) => c.name || "class"}
-          render={(c, u) => <Grid><TextField label="Class" value={c.name} onChange={(name) => u({ name })} /><TextField label="Class level" commitOnBlur value={c.level} onChange={(level) => u({ level })} />{character.statistics && <TextField label="Class hit die" commitOnBlur value={c.hitDie ?? ""} onChange={(hitDie) => u({ hitDie })} />}</Grid>}
-        />
+        {character.classes.length > 0 ? (
+          <ul className="flex flex-col gap-2">
+            {character.classes.map((classEntry) => (
+              <li key={classEntry.id} className="flex flex-wrap items-center justify-between gap-2 border border-border p-3">
+                <div className="min-w-0"><strong>{classEntry.name || "Unnamed class"}</strong>{classEntry.subclass && <p className="text-sm text-muted-foreground">{classEntry.subclass}</p>}</div>
+                <span className="text-sm text-muted-foreground">Level {classEntry.level}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm text-muted-foreground">No classes added.</p>}
+        <Button type="button" className="squire-btn squire-btn-primary mt-3 flex min-h-16 w-full flex-col gap-0 py-2" onClick={() => setLevelUpOpen(true)}>
+          <span className="font-display text-xl font-semibold leading-tight">Level Up</span>
+          <span className="text-xs font-normal opacity-65">{nextLevelXP === null ? "Maximum level reached" : "EXP. next level  " + currentXP.toLocaleString() + " / " + nextLevelXP.toLocaleString() + " XP"}</span>
+        </Button>
+        <Dialog open={levelUpOpen} onOpenChange={setLevelUpOpen}>
+          <DialogContent className="max-h-[85dvh] overflow-y-auto rounded-none border-2 border-foreground">
+            <DialogHeader>
+              <DialogTitle className="font-display text-2xl">Level Up</DialogTitle>
+              <DialogDescription>The level-up button is in place. The guided level-up configuration is the next implementation step; opening this window does not change your character yet.</DialogDescription>
+            </DialogHeader>
+            <p className="text-sm text-muted-foreground">Current character level: {character.level || "1"} · Experience: {currentXP.toLocaleString()} XP</p>
+            <Button type="button" className="squire-btn" variant="outline" onClick={() => setLevelUpOpen(false)}>Close</Button>
+          </DialogContent>
+        </Dialog>
       </Section>
 
       <Section title="Status">

@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ABILITIES, SKILLS, uid, type AbilityKey, type Character, type Dnd5eSheet, type SpellLevel, type SpellList } from "@/lib/character";
 import { DerivedControls } from "./StatisticsContext";
 import { ActionStatistics, StatisticsConfiguration, Choice, abilityOptions } from "./StatisticsConfiguration";
@@ -11,7 +10,8 @@ import { CatalogBrowser } from "./CatalogBrowser";
 import { fromAttack, fromSpell, saveSpell, toAttack, upsertAction, type Action } from "@/lib/actions";
 import { SRD } from "@/lib/srd";
 import type { CatalogEntry } from "@/lib/catalog";
-import { calculateSpellSlots, synchronizeSpellSlots } from "@/lib/spell-slots";
+import { synchronizeSpellSlots } from "@/lib/spell-slots";
+import { LevelUpDialog } from "./LevelUpDialog";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
 
@@ -54,20 +54,11 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             ))}
           </ul>
         ) : <p className="text-sm text-muted-foreground">No classes added.</p>}
-        <Button type="button" className="squire-btn squire-btn-primary mt-3 flex min-h-16 w-full flex-col gap-0 py-2" onClick={() => setLevelUpOpen(true)}>
+        <Button type="button" className="squire-btn squire-btn-primary mt-3 flex min-h-16 w-full flex-col gap-0 py-2" onClick={() => setLevelUpOpen(true)} disabled={totalLevel >= 20}>
           <span className="font-display text-xl font-semibold leading-tight">Level Up</span>
-          <span className="text-xs font-normal opacity-65">{nextLevelXP === null ? "Maximum level reached" : "EXP. next level  " + currentXP.toLocaleString() + " / " + nextLevelXP.toLocaleString() + " XP"}</span>
+          <span className="text-xs font-normal opacity-65">{totalLevel >= 20 ? "Maximum level reached" : nextLevelXP === null ? "EXP. next level" : "EXP. next level  " + currentXP.toLocaleString() + " / " + nextLevelXP.toLocaleString() + " XP"}</span>
         </Button>
-        <Dialog open={levelUpOpen} onOpenChange={setLevelUpOpen}>
-          <DialogContent className="max-h-[85dvh] overflow-y-auto rounded-none border-2 border-foreground">
-            <DialogHeader>
-              <DialogTitle className="font-display text-2xl">Level Up</DialogTitle>
-              <DialogDescription>The level-up button is in place. The guided level-up configuration is the next implementation step; opening this window does not change your character yet.</DialogDescription>
-            </DialogHeader>
-            <p className="text-sm text-muted-foreground">Current character level: {character.level || "1"} · Experience: {currentXP.toLocaleString()} XP</p>
-            <Button type="button" className="squire-btn" variant="outline" onClick={() => setLevelUpOpen(false)}>Close</Button>
-          </DialogContent>
-        </Dialog>
+        <LevelUpDialog character={character} open={levelUpOpen} onOpenChange={setLevelUpOpen} onComplete={onChange} />
       </Section>
 
       <Section title="Status">

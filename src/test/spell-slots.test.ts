@@ -29,7 +29,7 @@ describe("D&D 5e 2014 spell slot calculations", () => {
       { name: "Wizard", level: "3" },
       { name: "Paladin", level: "5" },
       { name: "Ranger", level: "3" },
-    ])).effectiveCasterLevel).toBe(7);
+    ])).effectiveCasterLevel).toBe(6);
   });
 
   it("counts Eldritch Knight and Arcane Trickster as one-third casters", () => {

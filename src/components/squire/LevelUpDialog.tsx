@@ -68,7 +68,8 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
   const hitDie = targetClass?.hitDie ?? chosenCatalogClass?.hitDie ?? "d8";
   const conScore = num(character.sheet.abilities.con.score, 10);
   const conMod = abilityModifier(conScore);
-  const computedAverage = Math.max(1, averageDie(hitDie) + conMod);
+  const firstCharacterLevel = currentTotalLevel === 0;
+  const computedAverage = Math.max(1, (firstCharacterLevel ? dieSides(hitDie) : averageDie(hitDie)) + conMod);
   const availableSubclasses = entries.filter((entry) => entry.category === "subclass" && (entry.parent ?? "").toLowerCase() === className.toLowerCase());
   const subclassLevel = SUBCLASS_LEVELS[className] ?? (availableSubclasses.length ? 1 : 99);
   const needsSubclass = availableSubclasses.length > 0 && newClassLevel >= subclassLevel && (!targetClass?.subclass || isNewClass);
@@ -105,7 +106,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
       level: String(nextTotalLevel),
     };
 
-    const gainedRoll = hpMethod === "rolled" ? (hpRoll ?? rollDie(hitDie)) : averageDie(hitDie);
+    const gainedRoll = firstCharacterLevel ? dieSides(hitDie) : hpMethod === "rolled" ? (hpRoll ?? rollDie(hitDie)) : averageDie(hitDie);
     const hpGain = Math.max(1, gainedRoll + conMod);
     const hpConfig = next.statistics?.hp;
     if (hpConfig) {
@@ -243,16 +244,18 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
 
         {actualStep === 1 && <div className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground">Constitution modifier: {conMod >= 0 ? "+" : ""}{conMod}. Each level grants at least 1 HP.</p>
-          <label className="flex flex-col gap-1 text-sm font-semibold">Hit point method
-            <select className="squire-input" value={hpMethod} disabled={Boolean(character.statistics?.hp)} onChange={(event) => { setHpMethod(event.target.value as "average" | "rolled"); setHpRoll(null); }}>
-              <option value="average">Fixed average ({averageDie(hitDie)} on {hitDie})</option><option value="rolled">Roll {hitDie}</option>
-            </select>
-          </label>
-          {character.statistics?.hp && <p className="text-xs text-muted-foreground">Your sheet already has a hit-point calculation method configured. To preserve the calculation for previous levels, this level uses the same method; change it later in Status if needed.</p>}
-          {hpMethod === "rolled" && <div className="flex items-center gap-3"><Button type="button" variant="outline" className="squire-btn" onClick={() => setHpRoll(rollDie(hitDie))}>Roll hit die</Button><strong>{hpRoll === null ? "Not rolled yet" : hpRoll + (conMod >= 0 ? " + " : " − ") + Math.abs(conMod) + " = " + Math.max(1, hpRoll + conMod) + " HP"}</strong></div>}
-          {hpMethod === "average" && <p className="text-lg font-semibold">HP gained: {computedAverage}</p>}
-          {hpMethod === "rolled" && hpRoll === null && <p className="text-xs text-muted-foreground">Roll the die before continuing.</p>}
-          {hpMethod === "rolled" && hpRoll !== null && <p className="text-lg font-semibold">HP gained: {Math.max(1, hpRoll + conMod)}</p>}
+          {firstCharacterLevel ? <div className="border border-border p-3"><strong>First character level</strong><p className="text-sm text-muted-foreground">D&D 5e grants the maximum hit die at character level 1.</p><p className="text-lg font-semibold">HP gained: {computedAverage}</p></div> : <>
+            <label className="flex flex-col gap-1 text-sm font-semibold">Hit point method
+              <select className="squire-input" value={hpMethod} disabled={Boolean(character.statistics?.hp)} onChange={(event) => { setHpMethod(event.target.value as "average" | "rolled"); setHpRoll(null); }}>
+                <option value="average">Fixed average ({averageDie(hitDie)} on {hitDie})</option><option value="rolled">Roll {hitDie}</option>
+              </select>
+            </label>
+            {character.statistics?.hp && <p className="text-xs text-muted-foreground">Your sheet already has a hit-point calculation method configured. To preserve the calculation for previous levels, this level uses the same method; change it later in Status if needed.</p>}
+            {hpMethod === "rolled" && <div className="flex items-center gap-3"><Button type="button" variant="outline" className="squire-btn" onClick={() => setHpRoll(rollDie(hitDie))}>Roll hit die</Button><strong>{hpRoll === null ? "Not rolled yet" : hpRoll + (conMod >= 0 ? " + " : " − ") + Math.abs(conMod) + " = " + Math.max(1, hpRoll + conMod) + " HP"}</strong></div>}
+            {hpMethod === "average" && <p className="text-lg font-semibold">HP gained: {computedAverage}</p>}
+            {hpMethod === "rolled" && hpRoll === null && <p className="text-xs text-muted-foreground">Roll the die before continuing.</p>}
+            {hpMethod === "rolled" && hpRoll !== null && <p className="text-lg font-semibold">HP gained: {Math.max(1, hpRoll + conMod)}</p>}
+          </>}
         </div>}
 
         {needsSubclass && actualStep === steps.indexOf("Subclass") && <div className="flex flex-col gap-3">
@@ -295,7 +298,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
           <strong>Level-up summary</strong>
           <p>{className}: {isNewClass ? "New class level 1" : "Level " + oldClassLevel + " → " + newClassLevel}</p>
           <p>Total character level: {currentTotalLevel} → {nextTotalLevel}</p>
-          <p>Hit points gained: {hpMethod === "rolled" ? Math.max(1, (hpRoll ?? averageDie(hitDie)) + conMod) : computedAverage}</p>
+          <p>Hit points gained: {firstCharacterLevel ? computedAverage : hpMethod === "rolled" ? Math.max(1, (hpRoll ?? averageDie(hitDie)) + conMod) : computedAverage}</p>
           {needsSubclass && <p>Subclass: {subclassName}</p>}
           {asiDue && <p>{asiMode === "feat" ? "Feat: " + (featName === "__custom__" ? customFeatName : featName) : "ASI: " + (asiAmount === "2" ? "+2 " + abilityLabel(asiFirst) : "+1 " + abilityLabel(asiFirst) + " and +1 " + abilityLabel(asiSecond))}</p>}
           <p className="text-muted-foreground">XP is unchanged. No XP threshold is required.</p>
@@ -305,7 +308,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
         <div className="flex flex-wrap justify-between gap-2 pt-2">
           <Button type="button" variant="outline" className="squire-btn" onClick={actualStep === 0 ? close : back}> {actualStep === 0 ? "Cancel" : "Back"} </Button>
           {actualStep < steps.length - 1
-            ? <Button type="button" className="squire-btn squire-btn-primary" disabled={!canContinue() || nextTotalLevel > 20} onClick={advance}>Next</Button>
+            ? <Button type="button" className="squire-btn squire-btn-primary" disabled={!canContinue() || nextTotalLevel > 20 || (actualStep === 1 && !firstCharacterLevel && hpMethod === "rolled" && hpRoll === null)} onClick={advance}>Next</Button>
             : <Button type="button" className="squire-btn squire-btn-primary" disabled={nextTotalLevel > 20} onClick={applyLevelUp}>Confirm Level Up</Button>}
         </div>
       </DialogContent>

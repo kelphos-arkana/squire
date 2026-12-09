@@ -6,7 +6,7 @@ import { allEntries, homebrewStore } from "@/lib/catalog";
 import { SUBCLASS_LEVELS } from "@/lib/srd";
 import { calculateSpellSlots, synchronizeSpellSlots } from "@/lib/spell-slots";
 import { abilityModifier } from "@/lib/statistics";
-import { getSpellcastingProgress, spellsLearnedAtLevel } from "@/lib/spell-progression";
+import { getSpellcastingProgress } from "@/lib/spell-progression";
 
 const ASI_LEVELS: Record<string, number[]> = {
   Barbarian: [4, 8, 12, 16, 19], Bard: [4, 8, 12, 16, 19], Cleric: [4, 8, 12, 16, 19],
@@ -94,8 +94,10 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
   const classSpellEntries = entries.filter((entry) => entry.category === "spell" && entry.spell?.classes?.some((name) => name.toLowerCase() === className.toLowerCase()));
   const currentClassSpells = character.sheet.spellLevels.flatMap((level) => level.spells).filter((spell) => spell.spellcastingClass?.toLowerCase() === className.toLowerCase());
   const currentKnownSpells = currentClassSpells.filter((spell) => spell.spellKind === "known" && Number(spell.level ?? 0) > 0);
+  const currentBookSpells = currentClassSpells.filter((spell) => spell.spellKind === "spellbook" && Number(spell.level ?? 0) > 0);
   const currentCantrips = currentClassSpells.filter((spell) => Number(spell.level ?? 0) === 0);
-  const newSpellCount = spellProgress.mode === "known" || spellProgress.mode === "spellbook" ? spellsLearnedAtLevel(className, oldClassLevel, newClassLevel) : 0;
+  const targetKnownCount = spellProgress.mode === "known" ? spellProgress.spellsKnown : spellProgress.mode === "spellbook" ? 6 + Math.max(0, newClassLevel - 1) * 2 : 0;
+  const newSpellCount = spellProgress.mode === "known" ? Math.max(0, targetKnownCount - currentKnownSpells.length) : spellProgress.mode === "spellbook" ? Math.max(0, targetKnownCount - currentBookSpells.length) : 0;
   const requiredSpellCount = newSpellCount + (replaceSpellId ? 1 : 0);
   const newCantripCount = Math.max(0, spellProgress.cantrips - currentCantrips.length);
   const eligibleSpells = classSpellEntries.filter((entry) =>

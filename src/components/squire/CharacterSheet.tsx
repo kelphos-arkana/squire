@@ -412,7 +412,7 @@ function SpellLevelGroup({ index, level, onChange, onSave, character, onCharacte
           <p className="mb-2 text-sm text-muted-foreground">Maximum: {level.max} (calculated automatically)</p>
         </div>
       )}
-      <ManagedActions spell level={String(index)} actions={level.spells.map((spell) => fromSpell(spell, index))}
+      <ManagedActions spell level={String(index)} actions={level.spells.filter((spell) => (spell.spellKind !== "prepared" && spell.spellKind !== "spellbook") || spell.prepared).map((spell) => fromSpell(spell, index))}
         renderStatistics={(a) => <ActionStatistics spell character={character} onChange={onCharacterChange} id={a.id} name={a.name} />}
         getDamageAbilityModifier={(a) => {
           if (!a.damageType.toLowerCase().includes("healing") || !a.damageAbilityModifier) return "";

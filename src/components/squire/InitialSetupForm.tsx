@@ -157,6 +157,21 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
     setSpellSelections(selections);
     setSpellSelectionValid(valid);
   }, []);
+  const spellClassChoices = useMemo(() => [
+    { className: primaryClassEntry?.name ?? cls.replace(CUSTOM, ""), level: Number(level), spellcasting: primaryClassEntry?.spellcasting },
+    ...additionalClasses.filter((entry) => entry.name).map((entry) => {
+      const catalogClass = SRD.find((item) => item.category === "class" && item.name === entry.name);
+      return { className: entry.name, level: Number(entry.level), spellcasting: catalogClass?.spellcasting };
+    }),
+  ], [primaryClassEntry, cls, level, additionalClasses]);
+  const finalAbilityScores = useMemo(() => Object.fromEntries(ABILITIES.map((ability) => [
+    ability.key,
+    (abilityScores[ability.key] ?? 10) +
+    (raceAbilityEntry?.abilityBonuses?.[ability.key] ?? 0) +
+    (subraceAbilityEntry?.abilityBonuses?.[ability.key] ?? 0) +
+    (abilityChoices.includes(ability.key) ? (raceAbilityEntry?.abilityBonusChoices?.amount ?? subraceAbilityEntry?.abilityBonusChoices?.amount ?? 0) : 0),
+  ])) as Record<AbilityKey, number>, [abilityScores, raceAbilityEntry, subraceAbilityEntry, abilityChoices]);
+  const spellSelectionKey = spellClassChoices.map((entry) => entry.className + ":" + entry.level).join("|") + ":" + ABILITIES.map((ability) => finalAbilityScores[ability.key]).join(",");
 
   if (customForm === "race") {
     return <Dialog open onOpenChange={(o) => !o && setCustomForm(null)}><DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
@@ -325,41 +340,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
             }}
           />
 
-          {abilityConfirmed && cls && (() => {
-            const primaryEntry = customEntries.class ?? SRD.find((e) => e.category === "class" && e.name === cls);
-            const allClasses = [
-              { className: primaryEntry?.name ?? cls.replace(CUSTOM, ""), level: Number(level), hitDie: primaryEntry?.hitDie ?? "d8" },
-              ...additionalClasses.filter((entry) => entry.name).map((entry) => {
-                const catalogEntry = SRD.find((e) => e.category === "class" && e.name === entry.name);
-                return { className: entry.name, level: Number(entry.level), hitDie: catalogEntry?.hitDie ?? "d8" };
-              }),
-            ];
-            const fixedCon = (raceAbilityEntry?.abilityBonuses?.con ?? 0) + (subraceAbilityEntry?.abilityBonuses?.con ?? 0);
-            const choiceCon = abilityChoices.includes("con") ? (raceAbilityEntry?.abilityBonusChoices?.amount ?? subraceAbilityEntry?.abilityBonusChoices?.amount ?? 0) : 0;
-            const constitutionScore = (abilityScores.con ?? 10) + fixedCon + choiceCon;
-            return <HitPointSetup key={allClasses.map((entry) => entry.className + entry.level + entry.hitDie).join("|") + `:${constitutionScore}`} classes={allClasses} constitutionScore={constitutionScore}
-              onChange={(value, confirmed) => { setHitPoints(value); setHitPointsConfirmed(confirmed); }} />;
-          })()}
-
-          {abilityConfirmed && cls && (() => {
-            const primary = customEntries.class ?? SRD.find((entry) => entry.category === "class" && entry.name === cls);
-            const classChoices = [
-              { className: primary?.name ?? cls.replace(CUSTOM, ""), level: Number(level), spellcasting: primary?.spellcasting },
-              ...additionalClasses.filter((entry) => entry.name).map((entry) => {
-                const catalogClass = SRD.find((item) => item.category === "class" && item.name === entry.name);
-                return { className: entry.name, level: Number(entry.level), spellcasting: catalogClass?.spellcasting };
-              }),
-            ];
-            const finalScores = Object.fromEntries(ABILITIES.map((ability) => [
-              ability.key,
-              (abilityScores[ability.key] ?? 10) +
-              (raceAbilityEntry?.abilityBonuses?.[ability.key] ?? 0) +
-              (subraceAbilityEntry?.abilityBonuses?.[ability.key] ?? 0) +
-              (abilityChoices.includes(ability.key) ? (raceAbilityEntry?.abilityBonusChoices?.amount ?? subraceAbilityEntry?.abilityBonusChoices?.amount ?? 0) : 0),
-            ])) as Record<AbilityKey, number>;
-            const selectionKey = classChoices.map((entry) => entry.className + ":" + entry.level).join("|") + ":" + ABILITIES.map((ability) => finalScores[ability.key]).join(",");
-            return <InitialSpellSelection key={selectionKey} classes={classChoices} abilityScores={finalScores} onChange={handleSpellSelectionChange} />;
-          })()}
+          {abilityConfirmed && cls && <InitialSpellSelection key={spellSelectionKey} classes={spellClassChoices} abilityScores={finalAbilityScores} onChange={handleSpellSelectionChange} />}
 
           <div className="flex flex-wrap gap-3 pt-2">
             <button type="submit" className="squire-btn squire-btn-primary" disabled={!abilityConfirmed || !hitPointsConfirmed || !spellSelectionValid || isSubmitting}>{isSubmitting ? "Creating character…" : "Create character"}</button>

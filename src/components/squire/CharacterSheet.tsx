@@ -14,6 +14,7 @@ import { calculateSpellSlots, synchronizeSpellSlots } from "@/lib/spell-slots";
 import { getSpellcastingProgress } from "@/lib/spell-progression";
 import { abilityModifier } from "@/lib/statistics";
 import { LevelUpDialog } from "./LevelUpDialog";
+import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
 
@@ -22,6 +23,7 @@ const XP_THRESHOLDS = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 6400
 export function CharacterSheet({ character, onChange }: { character: Character; onChange: (c: Character) => void }) {
   const s = character.sheet;
   const [levelUpOpen, setLevelUpOpen] = useState(false);
+  const announce = useAccessibilityAnnouncer();
   const totalLevel = Math.max(1, Math.min(20, Number.parseInt(character.level, 10) || 1));
   const currentXP = Math.max(0, Number.parseInt(s.xp, 10) || 0);
   const nextLevelXP = totalLevel < 20 ? XP_THRESHOLDS[totalLevel] : null;
@@ -29,7 +31,36 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
     const synchronized = synchronizeSpellSlots(character);
     if (synchronized !== character) onChange(synchronized);
   }, [character, onChange]);
-  const set: Upd = (patch) => onChange({ ...character, sheet: { ...s, ...patch } });
+  const set: Upd = (patch) => {
+    const nextSheet = { ...s, ...patch };
+    onChange({ ...character, sheet: nextSheet });
+
+    if ("hpCurrent" in patch) {
+      announce(`Hit points: ${nextSheet.hpCurrent || "not set"} of ${nextSheet.hpMax || "maximum not set"}.`);
+    } else if ("hpTemp" in patch) {
+      announce(`Temporary hit points: ${nextSheet.hpTemp || "0"}.`);
+    } else if ("items" in patch) {
+      const previous = s.items;
+      const next = nextSheet.items;
+      const added = next.filter((item) => !previous.some((old) => old.id === item.id));
+      const removed = previous.filter((item) => !next.some((current) => current.id === item.id));
+      const changed = next.filter((item) => {
+        const old = previous.find((entry) => entry.id === item.id);
+        return old && old.quantity !== item.quantity;
+      });
+      if (added.length === 1) {
+        const item = added[0];
+        announce(`Added to backpack: ${item.name || "unnamed item"}, quantity ${item.quantity || "1"}.`);
+      } else if (removed.length === 1) {
+        announce(`Removed ${removed[0].name || "item"} from backpack.`);
+      } else if (changed.length === 1) {
+        const item = changed[0];
+        announce(`${item.name || "Item"} quantity: ${item.quantity || "1"}.`);
+      } else if (added.length || removed.length) {
+        announce(`Backpack updated. ${next.length} items.`);
+      }
+    }
+  };
   const txt = (k: { [K in keyof Dnd5eSheet]: Dnd5eSheet[K] extends string ? K : never }[keyof Dnd5eSheet], label: string, extra?: { multiline?: boolean; className?: string }) => (
     <TextField label={label} value={s[k]} statKey={`sheet:${k}`} commitOnBlur={Boolean(character.statistics?.values[`sheet:${k}`])} onChange={(v) => set({ [k]: v } as Partial<Dnd5eSheet>)} {...extra} />
   );
@@ -156,7 +187,10 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       <Section title="Magic">
         <div className="flex flex-col gap-2">
           {s.spellLevels.map((lvl, i) => (
-            <SpellLevelGroup key={i} character={character} onCharacterChange={onChange} index={i} level={lvl} onChange={(next) => set({ spellLevels: s.spellLevels.map((x, j) => (j === i ? next : x)) })}
+            <SpellLevelGroup key={i} character={character} onCharacterChange={onChange} index={i} level={lvl} onChange={(next) => {
+                set({ spellLevels: s.spellLevels.map((x, j) => (j === i ? next : x)) });
+                if (next.current !== lvl.current) announce(`Level ${i} spell slots: ${next.current} available out of ${next.max}.`);
+              }}
               onSave={(action) => set({ spellLevels: saveSpell(s.spellLevels, i, action) })} />
           ))}
         </div>
@@ -427,6 +461,7 @@ function SpellLevelGroup({ index, level, onChange, onSave, character, onCharacte
 }
 
 function PactMagicGroup({ character, onChange }: { character: Character; onChange: (c: Character) => void }) {
+  const announce = useAccessibilityAnnouncer();
   const slots = character.sheet.pactSlots ?? { level: "0", max: "0", current: "0" };
   return (
     <Section title={`Pact Magic · Level ${slots.level}`} level={3} summary={`${slots.current}/${slots.max}`}>
@@ -435,13 +470,17 @@ function PactMagicGroup({ character, onChange }: { character: Character; onChang
           label="Available pact slots"
           value={slots.current}
           inputMode="numeric"
-          onChange={(current) => onChange({
+          onChange={(current) => {
+            const available = String(Math.max(0, Math.min(Number(slots.max) || 0, Number.parseInt(current, 10) || 0)));
+            onChange({
             ...character,
             sheet: {
               ...character.sheet,
-              pactSlots: { ...slots, current: String(Math.max(0, Math.min(Number(slots.max) || 0, Number.parseInt(current, 10) || 0))) },
+              pactSlots: { ...slots, current: available },
             },
-          })}
+          });
+            if (available !== slots.current) announce(`Pact Magic: ${available} level ${slots.level} slots available out of ${slots.max}.`);
+          }}
         />
         <p className="mb-2 text-sm text-muted-foreground">
           All pact slots are level {slots.level}. They recover on a short or long rest.

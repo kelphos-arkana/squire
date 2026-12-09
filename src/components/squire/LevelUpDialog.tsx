@@ -96,6 +96,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
   const currentKnownSpells = currentClassSpells.filter((spell) => spell.spellKind === "known" && Number(spell.level ?? 0) > 0);
   const currentCantrips = currentClassSpells.filter((spell) => Number(spell.level ?? 0) === 0);
   const newSpellCount = spellProgress.mode === "known" || spellProgress.mode === "spellbook" ? spellsLearnedAtLevel(className, oldClassLevel, newClassLevel) : 0;
+  const requiredSpellCount = newSpellCount + (replaceSpellId ? 1 : 0);
   const newCantripCount = Math.max(0, spellProgress.cantrips - currentCantrips.length);
   const eligibleSpells = classSpellEntries.filter((entry) =>
     Number(entry.spell?.level ?? 0) > 0 &&
@@ -108,7 +109,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
   ).sort((a, b) => a.name.localeCompare(b.name));
   const visibleSpells = eligibleSpells.filter((entry) => !spellSearch.trim() || entry.name.toLowerCase().includes(spellSearch.trim().toLowerCase()));
   const visibleCantrips = eligibleCantrips.filter((entry) => !spellSearch.trim() || entry.name.toLowerCase().includes(spellSearch.trim().toLowerCase()));
-  const needsSpellSelection = spellProgress.mode !== "none" && (newSpellCount > 0 || newCantripCount > 0 || spellProgress.mode === "prepared");
+  const needsSpellSelection = spellProgress.mode === "known" || (spellProgress.mode !== "none" && (newSpellCount > 0 || newCantripCount > 0 || spellProgress.mode === "prepared"));
   useEffect(() => {
     if (!open) return;
     const prepared = currentClassSpells.filter((spell) => spell.spellKind === "prepared" && spell.prepared).map((spell) => spell.origin?.entryId).filter((id): id is string => Boolean(id));
@@ -130,7 +131,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
     }
     if (steps[actualStep] === "Spell selection") {
       if (spellProgress.mode === "prepared") return selectedSpellIds.length <= spellProgress.preparedLimit && selectedCantripIds.length === newCantripCount;
-      return selectedSpellIds.length === newSpellCount && selectedCantripIds.length === newCantripCount;
+      return selectedSpellIds.length === requiredSpellCount && selectedCantripIds.length === newCantripCount;
     }
     return true;
   };
@@ -409,7 +410,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
             <p className="mt-1 text-muted-foreground">Class level {newClassLevel}. Highest spell level available: {spellProgress.maxSpellLevel || "None"}.</p>
             {spellProgress.mode === "prepared"
               ? <p className="mt-1">Prepare up to {spellProgress.preparedLimit} leveled spells. Your full class list remains available in Class spell list; this selection marks the spells currently prepared.</p>
-              : <p className="mt-1">Choose {newSpellCount} new leveled spell{newSpellCount === 1 ? "" : "s"} and {newCantripCount} new cantrip{newCantripCount === 1 ? "" : "s"} for this level.</p>}
+              : <p className="mt-1">Choose {requiredSpellCount} new leveled spell{requiredSpellCount === 1 ? "" : "s"} and {newCantripCount} new cantrip{newCantripCount === 1 ? "" : "s"} for this level.</p>}
           </div>
           <input className="squire-input" value={spellSearch} onChange={(event) => setSpellSearch(event.target.value)} placeholder="Search spells…" />
           {spellProgress.mode === "prepared" ? <>
@@ -432,11 +433,11 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
               </ul>
             </>}
           </> : <>
-            {newSpellCount > 0 && <>
-              <p className="text-sm font-semibold">Leveled spells: {selectedSpellIds.length} / {newSpellCount}</p>
+            {requiredSpellCount > 0 && <>
+              <p className="text-sm font-semibold">Leveled spells: {selectedSpellIds.length} / {requiredSpellCount}</p>
               <ul className="flex max-h-56 flex-col gap-2 overflow-y-auto">
                 {visibleSpells.map((entry) => <li key={entry.id} className="border-b border-border py-2">
-                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedSpellIds.includes(entry.id)} onChange={(event) => setSelectedSpellIds((current) => event.target.checked ? [...current, entry.id] : current.filter((id) => id !== entry.id))} disabled={!selectedSpellIds.includes(entry.id) && selectedSpellIds.length >= newSpellCount} />
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedSpellIds.includes(entry.id)} onChange={(event) => setSelectedSpellIds((current) => event.target.checked ? [...current, entry.id] : current.filter((id) => id !== entry.id))} disabled={!selectedSpellIds.includes(entry.id) && selectedSpellIds.length >= requiredSpellCount} />
                     <span><strong>{entry.name}</strong><span className="ml-2 text-muted-foreground">Level {entry.spell?.level}</span></span>
                   </label>
                 </li>)}

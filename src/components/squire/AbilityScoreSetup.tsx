@@ -116,9 +116,9 @@ export function AbilityScoreSetup({ fixedBonuses, choiceBonus, onChange }: {
         <div className="flex flex-col gap-2">
           {ABILITIES.map((a) => <div key={a.key} className="flex items-center justify-between gap-3 border-b border-border py-2">
             <strong>{a.label}</strong><div className="flex items-center gap-3">
-              <button type="button" className="squire-btn" disabled={pointBuy[a.key] <= 8} onClick={() => updatePoint(a.key, pointBuy[a.key] - 1)}>−</button>
+              <button type="button" className="squire-btn" aria-label={`Decrease ${a.label} score (currently ${pointBuy[a.key]})`} disabled={pointBuy[a.key] <= 8} onClick={() => updatePoint(a.key, pointBuy[a.key] - 1)}>−</button>
               <strong className="min-w-5 text-center">{pointBuy[a.key]}</strong>
-              <button type="button" className="squire-btn" disabled={pointBuy[a.key] >= 15 || pointsSpent >= 27} onClick={() => updatePoint(a.key, pointBuy[a.key] + 1)}>+</button>
+              <button type="button" className="squire-btn" aria-label={`Increase ${a.label} score (currently ${pointBuy[a.key]})`} disabled={pointBuy[a.key] >= 15 || pointsSpent >= 27} onClick={() => updatePoint(a.key, pointBuy[a.key] + 1)}>+</button>
             </div>
           </div>)}
         </div>

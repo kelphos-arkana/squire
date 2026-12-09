@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ABILITIES, SKILLS, newCharacter, type AbilityKey, type Character } from "@/lib/character";
 import { applyInitialSetup, type CatalogEntry } from "@/lib/catalog";
@@ -31,10 +31,11 @@ function ChoiceField({ label, options, value, onChange, allowEmpty, disabled, hi
   label: string; options: string[]; value: string; onChange: (v: string) => void; allowEmpty?: boolean; disabled?: boolean; hint?: string | undefined;
 }) {
   const isCustom = value.startsWith(CUSTOM);
+  const id = useId();
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <label className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{label}</label>
-      <select className="squire-input" value={isCustom ? CUSTOM : value} disabled={disabled} onChange={(e) => onChange(e.target.value === CUSTOM ? `${CUSTOM}` : e.target.value)}>
+      <label htmlFor={id} className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{label}</label>
+      <select id={id} className="squire-input" value={isCustom ? CUSTOM : value} disabled={disabled} onChange={(e) => onChange(e.target.value === CUSTOM ? `${CUSTOM}` : e.target.value)}>
         {allowEmpty && <option value="">—</option>}
         {options.map((o) => <option key={o} value={o}>{o}</option>)}
         <option value={CUSTOM}>Custom…</option>

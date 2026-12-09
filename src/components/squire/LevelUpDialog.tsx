@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ABILITIES, uid, type AbilityKey, type Character, type ClassEntry } from "@/lib/character";
 import { allEntries, homebrewStore } from "@/lib/catalog";
-import { SRD, SUBCLASS_LEVELS } from "@/lib/srd";
+import { SUBCLASS_LEVELS } from "@/lib/srd";
 import { calculateSpellSlots, synchronizeSpellSlots } from "@/lib/spell-slots";
 import { abilityModifier } from "@/lib/statistics";
 
@@ -29,7 +29,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
   const classEntries = entries.filter((entry) => entry.category === "class");
   const [targetId, setTargetId] = useState(character.classes[0]?.id ?? "__new__");
   const [newClassName, setNewClassName] = useState("");
-  const [hpMethod, setHpMethod] = useState<"average" | "rolled">(character.statistics?.hp?.method ?? "average");
+  const [hpMethod, setHpMethod] = useState<"average" | "rolled">(character.statistics?.hp?.method ?? (character.hitPointGeneration?.method === "rolling" ? "rolled" : "average"));
   const [hpRoll, setHpRoll] = useState<number | null>(null);
   const [subclassName, setSubclassName] = useState("");
   const [asiMode, setAsiMode] = useState<"increase" | "feat">("increase");
@@ -43,7 +43,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
     if (!open) return;
     setTargetId(character.classes[0]?.id ?? "__new__");
     setNewClassName("");
-    setHpMethod(character.statistics?.hp?.method ?? "average");
+    setHpMethod(character.statistics?.hp?.method ?? (character.hitPointGeneration?.method === "rolling" ? "rolled" : "average"));
     setHpRoll(null);
     setSubclassName("");
     setAsiMode("increase");
@@ -244,10 +244,11 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
         {actualStep === 1 && <div className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground">Constitution modifier: {conMod >= 0 ? "+" : ""}{conMod}. Each level grants at least 1 HP.</p>
           <label className="flex flex-col gap-1 text-sm font-semibold">Hit point method
-            <select className="squire-input" value={hpMethod} onChange={(event) => { setHpMethod(event.target.value as "average" | "rolled"); setHpRoll(null); }}>
+            <select className="squire-input" value={hpMethod} disabled={Boolean(character.statistics?.hp)} onChange={(event) => { setHpMethod(event.target.value as "average" | "rolled"); setHpRoll(null); }}>
               <option value="average">Fixed average ({averageDie(hitDie)} on {hitDie})</option><option value="rolled">Roll {hitDie}</option>
             </select>
           </label>
+          {character.statistics?.hp && <p className="text-xs text-muted-foreground">Your sheet already has a hit-point calculation method configured. To preserve the calculation for previous levels, this level uses the same method; change it later in Status if needed.</p>}
           {hpMethod === "rolled" && <div className="flex items-center gap-3"><Button type="button" variant="outline" className="squire-btn" onClick={() => setHpRoll(rollDie(hitDie))}>Roll hit die</Button><strong>{hpRoll === null ? "Not rolled yet" : hpRoll + (conMod >= 0 ? " + " : " − ") + Math.abs(conMod) + " = " + Math.max(1, hpRoll + conMod) + " HP"}</strong></div>}
           {hpMethod === "average" && <p className="text-lg font-semibold">HP gained: {computedAverage}</p>}
           {hpMethod === "rolled" && hpRoll === null && <p className="text-xs text-muted-foreground">Roll the die before continuing.</p>}

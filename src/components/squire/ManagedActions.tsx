@@ -35,32 +35,65 @@ export function ManagedActions({
       <ul className="flex flex-col gap-3">
         {actions.map((a) => (
           <li key={a.id} className="border border-foreground p-3">
-            <Button
-              variant="outline"
-              className="squire-btn h-auto w-full justify-start whitespace-normal text-left break-words"
-              onClick={() => setSelected(a)}
-            >
-              {a.name || (spell ? "Unnamed spell" : "Unnamed attack")}
-            </Button>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              {a.damage.trim() && <span className="mr-auto text-sm text-muted-foreground">Damage: {a.damage}{a.damageType ? ` ${a.damageType}` : ""}</span>}
-              <Button
-                variant="outline"
-                className="squire-btn h-auto"
-                aria-expanded={expandedControls.includes(a.id)}
-                aria-label={`${expandedControls.includes(a.id) ? "Hide" : "Show"} controls for ${a.name || noun}`}
-                onClick={() => {
-                  const isOpen = expandedControls.includes(a.id);
-                  setExpandedControls((current) => isOpen ? current.filter((id) => id !== a.id) : [a.id]);
-                  if (!isOpen) { setDraft({ ...a }); setNotice(""); }
-                  else if (draft?.id === a.id) setDraft(null);
-                }}
-              >
-                <Pencil aria-hidden />
-                {expandedControls.includes(a.id) ? "Done" : "Edit"}
-                {expandedControls.includes(a.id) ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
-              </Button>
-            </div>
+            {spell ? (
+              <>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    className="squire-btn h-auto min-w-0 flex-1 justify-start whitespace-normal text-left break-words"
+                    onClick={() => setSelected(a)}
+                  >
+                    {a.name || "Unnamed spell"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="squire-btn h-auto shrink-0"
+                    aria-expanded={expandedControls.includes(a.id)}
+                    aria-label={`${expandedControls.includes(a.id) ? "Hide" : "Show"} controls for ${a.name || noun}`}
+                    onClick={() => {
+                      const isOpen = expandedControls.includes(a.id);
+                      setExpandedControls((current) => isOpen ? current.filter((id) => id !== a.id) : [a.id]);
+                      if (!isOpen) { setDraft({ ...a }); setNotice(""); }
+                      else if (draft?.id === a.id) setDraft(null);
+                    }}
+                  >
+                    <Pencil aria-hidden />
+                    {expandedControls.includes(a.id) ? "Done" : "Edit"}
+                    {expandedControls.includes(a.id) ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
+                  </Button>
+                </div>
+                {a.damage.trim() && <p className="mt-2 text-sm text-muted-foreground">Damage: {a.damage}{a.damageType ? ` ${a.damageType}` : ""}</p>}
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="outline"
+                  className="squire-btn h-auto w-full justify-start whitespace-normal text-left break-words"
+                  onClick={() => setSelected(a)}
+                >
+                  {a.name || "Unnamed attack"}
+                </Button>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {a.damage.trim() && <span className="mr-auto text-sm text-muted-foreground">Damage: {a.damage}{a.damageType ? ` ${a.damageType}` : ""}</span>}
+                  <Button
+                    variant="outline"
+                    className="squire-btn h-auto"
+                    aria-expanded={expandedControls.includes(a.id)}
+                    aria-label={`${expandedControls.includes(a.id) ? "Hide" : "Show"} controls for ${a.name || noun}`}
+                    onClick={() => {
+                      const isOpen = expandedControls.includes(a.id);
+                      setExpandedControls((current) => isOpen ? current.filter((id) => id !== a.id) : [a.id]);
+                      if (!isOpen) { setDraft({ ...a }); setNotice(""); }
+                      else if (draft?.id === a.id) setDraft(null);
+                    }}
+                  >
+                    <Pencil aria-hidden />
+                    {expandedControls.includes(a.id) ? "Done" : "Edit"}
+                    {expandedControls.includes(a.id) ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
+                  </Button>
+                </div>
+              </>
+            )}
             {expandedControls.includes(a.id) && (
               <div className="mt-3 border-t border-border pt-3">
                 <Button

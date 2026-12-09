@@ -97,8 +97,15 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
   const currentCantrips = currentClassSpells.filter((spell) => Number(spell.level ?? 0) === 0);
   const newSpellCount = spellProgress.mode === "known" || spellProgress.mode === "spellbook" ? spellsLearnedAtLevel(className, oldClassLevel, newClassLevel) : 0;
   const newCantripCount = Math.max(0, spellProgress.cantrips - currentCantrips.length);
-  const eligibleSpells = classSpellEntries.filter((entry) => Number(entry.spell?.level ?? 0) > 0 && Number(entry.spell?.level ?? 0) <= spellProgress.maxSpellLevel).sort((a, b) => Number(a.spell?.level ?? 0) - Number(b.spell?.level ?? 0) || a.name.localeCompare(b.name));
-  const eligibleCantrips = classSpellEntries.filter((entry) => Number(entry.spell?.level ?? 0) === 0).sort((a, b) => a.name.localeCompare(b.name));
+  const eligibleSpells = classSpellEntries.filter((entry) =>
+    Number(entry.spell?.level ?? 0) > 0 &&
+    Number(entry.spell?.level ?? 0) <= spellProgress.maxSpellLevel &&
+    (spellProgress.mode === "prepared" || !currentClassSpells.some((spell) => spell.origin?.entryId === entry.id)),
+  ).sort((a, b) => Number(a.spell?.level ?? 0) - Number(b.spell?.level ?? 0) || a.name.localeCompare(b.name));
+  const eligibleCantrips = classSpellEntries.filter((entry) =>
+    Number(entry.spell?.level ?? 0) === 0 &&
+    !currentClassSpells.some((spell) => spell.origin?.entryId === entry.id),
+  ).sort((a, b) => a.name.localeCompare(b.name));
   const visibleSpells = eligibleSpells.filter((entry) => !spellSearch.trim() || entry.name.toLowerCase().includes(spellSearch.trim().toLowerCase()));
   const visibleCantrips = eligibleCantrips.filter((entry) => !spellSearch.trim() || entry.name.toLowerCase().includes(spellSearch.trim().toLowerCase()));
   const needsSpellSelection = spellProgress.mode !== "none" && (newSpellCount > 0 || newCantripCount > 0 || spellProgress.mode === "prepared");

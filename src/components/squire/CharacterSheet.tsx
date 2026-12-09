@@ -11,6 +11,8 @@ import { fromAttack, fromSpell, saveSpell, toAttack, upsertAction, type Action }
 import { SRD } from "@/lib/srd";
 import type { CatalogEntry } from "@/lib/catalog";
 import { calculateSpellSlots, synchronizeSpellSlots } from "@/lib/spell-slots";
+import { getSpellcastingProgress } from "@/lib/spell-progression";
+import { abilityModifier } from "@/lib/statistics";
 import { LevelUpDialog } from "./LevelUpDialog";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
@@ -192,20 +194,52 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
 
 function ClassSpellBrowser({ character, onChange }: { character: Character; onChange: (c: Character) => void }) {
   const spellEntries = SRD.filter((entry) => entry.category === "spell" && entry.spell?.classes?.length);
-  const casterClasses = character.classes.filter((cls) => spellEntries.some((spell) => spell.spell?.classes?.includes(cls.name)));
+  const casterClasses = character.classes.filter((cls) => {
+    const level = Number.parseInt(cls.level, 10) || 0;
+    const progress = getSpellcastingProgress(cls.name, level, 0);
+    return progress.mode !== "none";
+  });
   const [selectedClass, setSelectedClass] = useState(casterClasses[0]?.name ?? "");
   const [query, setQuery] = useState("");
   const activeClass = casterClasses.some((cls) => cls.name === selectedClass) ? selectedClass : casterClasses[0]?.name ?? "";
-  const known = new Set(character.sheet.spellLevels.flatMap((level) => level.spells.map((spell) => spell.name.toLowerCase())));
+  const classEntry = character.classes.find((cls) => cls.name === activeClass);
+  const classLevel = Number.parseInt(classEntry?.level ?? "0", 10) || 0;
+  const baseProgress = getSpellcastingProgress(activeClass, classLevel, 0);
+  const abilityScore = Number.parseInt(character.sheet.abilities[baseProgress.ability].score, 10) || 10;
+  const progress = getSpellcastingProgress(activeClass, classLevel, abilityModifier(abilityScore));
+  const preparedMode = progress.mode === "prepared";
+  const preparedCount = character.sheet.spellLevels.flatMap((level) => level.spells)
+    .filter((spell) => spell.spellcastingClass?.toLowerCase() === activeClass.toLowerCase() && spell.spellKind === "prepared" && spell.prepared).length;
+  const allCharacterSpells = character.sheet.spellLevels.flatMap((level) => level.spells);
+  const known = new Set(allCharacterSpells.map((spell) => spell.name.toLowerCase()));
+  const findTrackedSpell = (entry: CatalogEntry) => allCharacterSpells.find((spell) =>
+    spell.spellcastingClass?.toLowerCase() === activeClass.toLowerCase() && spell.origin?.entryId === entry.id,
+  );
   const results = spellEntries.filter((entry) =>
     entry.spell?.classes?.includes(activeClass) &&
+    (Number(entry.spell.level) === 0 || Number(entry.spell.level) <= progress.maxSpellLevel) &&
+    (preparedMode && Number(entry.spell.level) > 0 || !known.has(entry.name.toLowerCase())) &&
     (!query.trim() || entry.name.toLowerCase().includes(query.trim().toLowerCase())),
   );
   const addSpell = (entry: CatalogEntry) => {
-    if (!entry.spell || known.has(entry.name.toLowerCase())) return;
-    const classEntry = character.classes.find((cls) => cls.name === activeClass);
+    if (!entry.spell) return;
+    const levelIndex = Math.min(9, Math.max(0, Number.parseInt(entry.spell.level, 10) || 0));
+    const tracked = findTrackedSpell(entry);
+    if (preparedMode && levelIndex > 0) {
+      if (tracked) {
+        if (!tracked.prepared && preparedCount >= progress.preparedLimit) return;
+        const levels = character.sheet.spellLevels.map((level) => ({
+          ...level,
+          spells: level.spells.map((spell) => spell.id === tracked.id ? { ...spell, prepared: !tracked.prepared } : spell),
+        }));
+        onChange({ ...character, sheet: { ...character.sheet, spellLevels: levels } });
+        return;
+      }
+      if (preparedCount >= progress.preparedLimit) return;
+    } else if (known.has(entry.name.toLowerCase())) return;
+
     const classCatalog = SRD.find((item) => item.category === "class" && item.name === activeClass);
-    const abilityKey = classCatalog?.spellcasting;
+    const abilityKey = classCatalog?.spellcasting ?? progress.ability;
     const ability = ABILITIES.find((item) => item.key === abilityKey);
     const existingList = character.sheet.spellLists.find((list) => list.className.toLowerCase() === activeClass.toLowerCase());
     const listId = existingList?.id ?? uid();
@@ -213,15 +247,18 @@ function ClassSpellBrowser({ character, onChange }: { character: Character; onCh
       id: listId, className: activeClass, ability: ability?.label ?? "", abilityKey,
       saveDC: "", attackBonus: "", origin: classEntry?.origin,
     };
-    const levelIndex = Math.min(9, Math.max(0, Number.parseInt(entry.spell.level, 10) || 0));
     const spellId = uid();
     const details = (entry.details ?? []).map(([label, value]) => label + ": " + value).join("\n");
+    const isPreparedSpell = preparedMode && levelIndex > 0;
     const nextSpell = {
       id: spellId, name: entry.name, description: [entry.description, details].filter(Boolean).join("\n"),
       level: String(levelIndex), castingAttribute: ability?.label ?? "", attackDie: "d20",
       bonus: "", saveAbility: entry.spell.saveAbility, saveDC: "",
       damage: entry.spell.damage, damageType: entry.spell.damageType,
       rollMode: entry.spell.rollMode, damageAbilityModifier: entry.spell.damageAbilityModifier,
+      spellcastingClass: activeClass,
+      spellKind: isPreparedSpell ? "prepared" as const : "known" as const,
+      prepared: isPreparedSpell,
       origin: { source: entry.source, entryId: entry.id },
     };
     const nextLevels = character.sheet.spellLevels.map((level, index) =>
@@ -259,14 +296,22 @@ function ClassSpellBrowser({ character, onChange }: { character: Character; onCh
             </label>
             <TextField label="Find a spell" value={query} onChange={setQuery} />
           </div>
-          <p className="mt-3 text-sm text-muted-foreground">{results.length} available SRD spell{results.length === 1 ? "" : "s"} for {activeClass}. Spells already on your sheet are hidden.</p>
+          <p className="mt-3 text-sm text-muted-foreground">
+            {preparedMode ? `Prepared spells: ${preparedCount} / ${progress.preparedLimit}. Your full class list remains available; mark the spells you currently have prepared.` : `${results.length} available SRD spells for ${activeClass}. Spells already on your sheet are hidden.`}
+          </p>
           <ul className="mt-2 flex max-h-72 flex-col gap-2 overflow-y-auto">
-            {results.map((entry) => (
-              <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2">
-                <span className="min-w-0"><strong>{entry.name}</strong><span className="ml-2 text-sm text-muted-foreground">{entry.spell?.level === "0" ? "Cantrip" : "Level " + entry.spell?.level}</span></span>
-                <Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => addSpell(entry)}>Add spell</Button>
-              </li>
-            ))}
+            {results.map((entry) => {
+              const tracked = findTrackedSpell(entry);
+              const isPreparedSpell = preparedMode && Number(entry.spell?.level) > 0;
+              return (
+                <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2">
+                  <span className="min-w-0"><strong>{entry.name}</strong><span className="ml-2 text-sm text-muted-foreground">{entry.spell?.level === "0" ? "Cantrip" : "Level " + entry.spell?.level}</span></span>
+                  <Button type="button" variant="outline" className="squire-btn h-auto" disabled={Boolean(isPreparedSpell && !tracked?.prepared && preparedCount >= progress.preparedLimit)} onClick={() => addSpell(entry)}>
+                    {isPreparedSpell ? tracked?.prepared ? "Prepared" : "Prepare" : "Add spell"}
+                  </Button>
+                </li>
+              );
+            })}
           </ul>
         </>
       )}

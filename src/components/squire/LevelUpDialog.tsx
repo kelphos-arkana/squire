@@ -249,8 +249,8 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
             damage: entry.spell?.damage ?? "", damageType: entry.spell?.damageType ?? "",
             rollMode: entry.spell?.rollMode ?? "neither", damageAbilityModifier: entry.spell?.damageAbilityModifier,
             spellcastingClass: className,
-            spellKind: spellProgress.mode === "prepared" ? "prepared" : spellProgress.mode === "spellbook" ? "spellbook" : "known",
-            prepared: spellProgress.mode === "prepared",
+            spellKind: levelIndex === 0 ? "known" : spellProgress.mode === "prepared" ? "prepared" : spellProgress.mode === "spellbook" ? "spellbook" : "known",
+            prepared: spellProgress.mode === "prepared" && levelIndex > 0,
             origin: { source: entry.source, entryId: entry.id },
           }],
         };

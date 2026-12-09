@@ -48,6 +48,13 @@ describe("D&D 5e 2014 spell slot calculations", () => {
     expect(calculateSpellSlots(characterWith([{ name: "Warlock", level: "17" }])).pact).toEqual({ level: 5, max: 4 });
   });
 
+  it("starts Pact Magic full and keeps it independent", () => {
+    const warlock = synchronizeSpellSlots(characterWith([{ name: "Warlock", level: "5" }]));
+    expect(warlock.sheet.pactSlots).toEqual({ level: "3", max: "2", current: "2" });
+    const spent = synchronizeSpellSlots({ ...warlock, sheet: { ...warlock.sheet, pactSlots: { level: "3", max: "2", current: "1" } } });
+    expect(spent.sheet.pactSlots).toEqual({ level: "3", max: "2", current: "1" });
+  });
+
   it("starts new slot pools full, preserves spent slots, and clamps when capacity falls", () => {
     const wizard = characterWith([{ name: "Wizard", level: "3" }]);
     const initialized = synchronizeSpellSlots(wizard);

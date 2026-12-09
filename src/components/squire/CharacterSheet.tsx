@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ABILITIES, SKILLS, uid, type AbilityKey, type Character, type ClassEntry, type Dnd5eSheet, type SpellLevel, type SpellList } from "@/lib/character";
 import { DerivedControls } from "./StatisticsContext";
@@ -10,11 +10,16 @@ import { CatalogBrowser } from "./CatalogBrowser";
 import { fromAttack, fromSpell, saveSpell, toAttack, upsertAction, type Action } from "@/lib/actions";
 import { SRD } from "@/lib/srd";
 import type { CatalogEntry } from "@/lib/catalog";
+import { calculateSpellSlots, synchronizeSpellSlots } from "@/lib/spell-slots";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
 
 export function CharacterSheet({ character, onChange }: { character: Character; onChange: (c: Character) => void }) {
   const s = character.sheet;
+  useEffect(() => {
+    const synchronized = synchronizeSpellSlots(character);
+    if (synchronized !== character) onChange(synchronized);
+  }, [character, onChange]);
   const set: Upd = (patch) => onChange({ ...character, sheet: { ...s, ...patch } });
   const txt = (k: { [K in keyof Dnd5eSheet]: Dnd5eSheet[K] extends string ? K : never }[keyof Dnd5eSheet], label: string, extra?: { multiline?: boolean; className?: string }) => (
     <TextField label={label} value={s[k]} statKey={`sheet:${k}`} commitOnBlur={Boolean(character.statistics?.values[`sheet:${k}`])} onChange={(v) => set({ [k]: v } as Partial<Dnd5eSheet>)} {...extra} />

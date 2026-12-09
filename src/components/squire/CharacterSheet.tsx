@@ -145,6 +145,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             <TextField label="Spell save DC" statKey={`list:${l.id}:saveDC`} commitOnBlur value={l.saveDC} onChange={(saveDC) => u({ saveDC })} />
             <TextField label="Spell attack bonus" statKey={`list:${l.id}:attackBonus`} commitOnBlur value={l.attackBonus} onChange={(attackBonus) => u({ attackBonus })} />
           </Grid>)} />
+        {calculateSpellSlots(character).pact.max > 0 && <PactMagicGroup character={character} onChange={onChange} />}
         <div className="mt-6 flex flex-col gap-2">
           {s.spellLevels.map((lvl, i) => (
             <SpellLevelGroup key={i} character={character} onCharacterChange={onChange} index={i} level={lvl} onChange={(next) => set({ spellLevels: s.spellLevels.map((x, j) => (j === i ? next : x)) })}
@@ -337,11 +338,11 @@ function ProfList({ rows, onChange, kind, character, onCharacterChange }: { rows
 function SpellLevelGroup({ index, level, onChange, onSave, character, onCharacterChange }: { index: number; level: SpellLevel; onChange: (l: SpellLevel) => void; onSave: (a: Action) => void; character: Character; onCharacterChange: (c: Character) => void }) {
   const title = index === 0 ? "Cantrips" : `Level ${index}`;
   return (
-    <Section title={title} level={3}>
+    <Section title={title} level={3} summary={index > 0 ? `${level.current}/${level.max}` : undefined}>
       {index > 0 && (
-        <div className="mb-4 grid grid-cols-2 gap-3">
-          <TextField label="Available slots" value={level.current} inputMode="numeric" onChange={(current) => onChange({ ...level, current })} />
-          <TextField label="Maximum slots" value={level.max} inputMode="numeric" onChange={(max) => onChange({ ...level, max })} />
+        <div className="mb-4 grid grid-cols-2 items-end gap-3">
+          <TextField label="Available slots" value={level.current} inputMode="numeric" onChange={(current) => onChange({ ...level, current: String(Math.max(0, Math.min(Number(level.max) || 0, Number.parseInt(current, 10) || 0))) })} />
+          <p className="mb-2 text-sm text-muted-foreground">Maximum: {level.max} (calculated automatically)</p>
         </div>
       )}
       <ManagedActions spell level={String(index)} actions={level.spells.map((spell) => fromSpell(spell, index))}
@@ -354,6 +355,31 @@ function SpellLevelGroup({ index, level, onChange, onSave, character, onCharacte
           return ability ? character.sheet.abilities[ability]?.mod ?? "" : "";
         }}
         onSave={onSave} onDelete={(id) => onChange({ ...level, spells: level.spells.filter((spell) => spell.id !== id) })} />
+    </Section>
+  );
+}
+
+function PactMagicGroup({ character, onChange }: { character: Character; onChange: (c: Character) => void }) {
+  const slots = character.sheet.pactSlots ?? { level: "0", max: "0", current: "0" };
+  return (
+    <Section title={`Pact Magic · Level ${slots.level}`} level={3} summary={`${slots.current}/${slots.max}`}>
+      <div className="grid grid-cols-2 items-end gap-3">
+        <TextField
+          label="Available pact slots"
+          value={slots.current}
+          inputMode="numeric"
+          onChange={(current) => onChange({
+            ...character,
+            sheet: {
+              ...character.sheet,
+              pactSlots: { ...slots, current: String(Math.max(0, Math.min(Number(slots.max) || 0, Number.parseInt(current, 10) || 0))) },
+            },
+          })}
+        />
+        <p className="mb-2 text-sm text-muted-foreground">
+          All pact slots are level {slots.level}. They recover on a short or long rest.
+        </p>
+      </div>
     </Section>
   );
 }

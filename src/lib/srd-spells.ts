@@ -24,6 +24,7 @@ function scaledDamage(expression: string, count: number) {
 }
 
 export const SPELLS: CatalogEntry[] = DATA.map((spell) => {
+  const components = spell.components as { v?: boolean; s?: boolean; m?: string };
   const effect = spell.effect as { type?: string; damage?: string; dice?: string; damageType?: string; save?: string; count?: number };
   const text = spell.description;
   const hasSave = !!effect.save || /\bsaving throw\b/i.test(text);
@@ -47,12 +48,12 @@ export const SPELLS: CatalogEntry[] = DATA.map((spell) => {
     ["School", title(spell.school)],
     ["Casting time", spell.castingTime],
     ["Range", spell.range],
-    ["Components", [spell.components.v ? "V" : "", spell.components.s ? "S" : "", spell.components.m ? "M" : ""].filter(Boolean).join(", ") || "—"],
+    ["Components", [components.v ? "V" : "", components.s ? "S" : "", components.m ? "M" : ""].filter(Boolean).join(", ") || "—"],
     ["Duration", spell.duration],
     ...(spell.concentration ? [["Concentration", "Yes"] as [string, string]] : []),
     ...(spell.ritual ? [["Ritual", "Yes"] as [string, string]] : []),
     ...(spell.area ? [["Area", `${spell.area.size}-foot ${spell.area.shape}`] as [string, string]] : []),
-    ...(spell.components.m ? [["Material", spell.components.m] as [string, string]] : []),
+    ...(components.m ? [["Material", components.m] as [string, string]] : []),
     ...(spell.higherLevel ? [["At Higher Levels", spell.higherLevel] as [string, string]] : []),
   ];
   return {

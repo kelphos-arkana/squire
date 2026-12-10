@@ -49,7 +49,7 @@ function SheetPage() {
             </p>
           </header>
           <ConnectedSheet key={c.id} character={c} onChange={characterStore.upsert} />
-          <VoiceButton character={c} />
+          <VoiceButton character={c} onChange={characterStore.upsert} />
         </>
       )}
     </div>

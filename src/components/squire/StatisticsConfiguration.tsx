@@ -80,7 +80,7 @@ export function ActionStatistics({ character: c, onChange, id, name, spell = fal
   return <fieldset className="mt-3 min-w-0 border-t border-border pt-3"><legend className="text-sm font-semibold">{name || "Action"} statistics</legend>
     <CheckField label="Link to character statistics" checked={Boolean(link)} onChange={enabled => set(enabled ? { ability: "str", proficient: true } : null)} />
     {link && <><Grid>
-      <Choice label="Attack ability" value={link.ability} options={abilityOptions} onChange={ability => set({ ...link, ability: ability as AbilityKey })} />
+      <Choice label={spell ? "Spellcasting ability" : "Attack and damage ability"} value={link.ability} options={abilityOptions} onChange={ability => set({ ...link, ability: ability as AbilityKey })} />
       <CheckField label="Proficient attack" checked={link.proficient} onChange={proficient => set({ ...link, proficient })} />
       {spell && <Choice label="Spellcasting class" value={link.spellListId ?? ""} options={[{ value: "", label: "Use configured ability" }, ...c.sheet.spellLists.map(l => ({ value: l.id, label: l.className || "Spell list" }))]} onChange={spellListId => { const { spellListId: _id, ...rest } = link; set(spellListId ? { ...rest, spellListId } : rest); }} />}
     </Grid><DerivedControls statKey={key} label={`${name} attack bonus`} />

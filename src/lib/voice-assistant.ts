@@ -5,11 +5,19 @@ export type VoiceAnswer = { text: string } | { error: string };
 const normalize = (value: string) =>
   value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 
+function normalizeItemName(value: string) {
+  return normalize(value.replace(/\s*\([^)]*\)/g, "")).replace(/s$/, "");
+}
+
 function findItem(items: Item[], query: string): Item | undefined {
   const normalized = normalize(query);
+  const queryWords = new Set(normalized.split(" ").filter((word) => word.length > 1));
   return items.find((item) => {
-    const name = normalize(item.name);
-    return name === normalized || name.includes(normalized) || normalized.includes(name);
+    const name = normalizeItemName(item.name);
+    if (!name) return false;
+    if (normalized.includes(name) || name.includes(normalized)) return true;
+    const nameWords = name.split(" ").filter((word) => word.length > 1);
+    return nameWords.length > 0 && nameWords.every((word) => queryWords.has(word));
   });
 }
 
@@ -25,7 +33,7 @@ export function answerCharacterQuestion(character: Character, transcript: string
   if (/\b(hit points|health|hp|puntos de golpe|vida|salud)\b/.test(query)) {
     return { text: `${character.name} has ${sheet.hpCurrent || "no current hit points recorded"} hit points out of ${sheet.hpMax || "an unset maximum"}${Number(sheet.hpTemp) > 0 ? `, plus ${sheet.hpTemp} temporary hit points` : ""}.` };
   }
-  if (/\b(armor class|armour class|ac|clase de armadura)\b/.test(query)) {
+  if (/\b(armor|armour|armadura|defense|defence|ca)\b/.test(query) || /\b(armor class|armour class|ac|clase de armadura)\b/.test(query)) {
     return { text: `${character.name}'s armor class is ${sheet.ac || "not set"}.` };
   }
   if (/\b(level|nivel)\b/.test(query) && !/\b(spell|conjuro|hechizo)\b/.test(query)) {
@@ -42,7 +50,7 @@ export function answerCharacterQuestion(character: Character, transcript: string
   const inventoryQuestion = /\b(how many|how much|do i have|quantity|cuantos|cuantas|tengo|queda|quedan)\b/.test(query);
   if (inventoryQuestion) {
     const candidates = sheet.items.filter((item) => item.name.trim()).sort((a, b) => normalize(b.name).length - normalize(a.name).length);
-    const match = candidates.find((item) => query.includes(normalize(item.name)));
+    const match = candidates.find((item) => query.includes(normalizeItemName(item.name))) ?? findItem(candidates, query);
     if (match) return { text: `You have ${match.quantity || "an unspecified quantity"} ${match.name} in your backpack.` };
     const generic = query.replace(/\b(how many|how much|do i have|quantity|of|left|remaining|cuantos|cuantas|tengo|me quedan|queda|quedan|hay|en mi mochila)\b/g, "").trim();
     const item = findItem(sheet.items, generic);

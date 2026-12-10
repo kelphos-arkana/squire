@@ -322,7 +322,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
                     {pickFrom && Array.from({ length: pickCount }, (_, index) => {
                       const offset = choice.options ? 1 : 0;
                       const currentValue = selected[index + offset] ?? "";
-                      const options = pickFrom.filter((name) => name === currentValue || !selected.slice(offset).includes(name));
+                      const options = pickFrom;
                       return <ChoiceField key={index} label={pickCount > 1 ? "Weapon " + (index + 1) : "Choose weapon"} options={options} value={currentValue} onChange={(value) => { const next = [...selected]; next[index + offset] = value; updateSelection(next); }} allowEmpty />;
                     })}
                     {selectedOption?.items.length ? <p className="text-sm text-muted-foreground">Included: {selectedOption.items.map((item) => (item.quantity && item.quantity > 1 ? item.quantity + " × " : "") + item.name).join(", ")}</p> : null}

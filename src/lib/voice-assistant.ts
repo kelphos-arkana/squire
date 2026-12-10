@@ -89,7 +89,7 @@ export function parseSpellCommand(character: Character, transcript: string): Spe
   let requested = castMatch[1];
   let requestedSlotLevel: number | null = null;
   let requestedPactSlot = false;
-  const slotMatch = requested.match(/\s+(?:using|with|at|usando|con|utilizando)\s+(?:a\s+)?(?:level\s+)?([a-z0-9]+)\s+(?:level\s+)?(?:spell\s+)?(pact\s+)?slot(?:s)?$/);
+  const slotMatch = requested.match(/\s+(?:using|with|at|usando|con|utilizando)\s+(?:a\s+)?(?:level\s+)?([a-z0-9]+)\s+(?:level\s+)?(?:spell\s+)?(pact(?:\s+magic)?\s+)?slot(?:s)?$/);
   if (slotMatch) {
     requestedSlotLevel = spokenLevel(slotMatch[1]);
     requestedPactSlot = Boolean(slotMatch[2]);

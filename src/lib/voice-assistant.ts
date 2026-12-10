@@ -1,4 +1,4 @@
-import type { Character, Item } from "./character";
+import { SKILLS, type Character, type Item } from "./character";
 
 export type VoiceAnswer = { text: string } | { error: string };
 export type InventoryCommand = { operation: "add" | "remove"; quantity: number; itemName: string; itemId?: string };
@@ -64,6 +64,51 @@ export function parseInventoryCommand(character: Character, transcript: string):
   const existing = findItem(character.sheet.items, itemQuery);
   if (operation === "remove" && !existing) return null;
   return { operation, quantity, itemName: existing?.name ?? itemQuery, ...(existing ? { itemId: existing.id } : {}) };
+}
+
+export type SkillCommand = { skillKey: string; skillName: string; bonus: string };
+
+const skillAliases: Record<string, string[]> = {
+  acrobatics: ["acrobatics", "acrobacias"],
+  animal: ["animal handling", "manejo de animales", "trato con animales"],
+  arcana: ["arcana", "arcanos"],
+  athletics: ["athletics", "atletismo"],
+  deception: ["deception", "engano", "engaño"],
+  history: ["history", "historia"],
+  insight: ["insight", "perspicacia"],
+  intimidation: ["intimidation", "intimidacion", "intimidación"],
+  investigation: ["investigation", "investigacion", "investigación"],
+  medicine: ["medicine", "medicina"],
+  nature: ["nature", "naturaleza"],
+  perception: ["perception", "percepcion", "percepción"],
+  performance: ["performance", "interpretacion", "interpretación"],
+  persuasion: ["persuasion", "persuasion", "persuasión"],
+  religion: ["religion", "religion", "religión"],
+  sleight: ["sleight of hand", "juego de manos", "prestidigitacion", "prestidigitación"],
+  stealth: ["stealth", "sigilo"],
+  survival: ["survival", "supervivencia"],
+};
+
+export function parseSkillCommand(character: Character, transcript: string): SkillCommand | null {
+  const query = normalize(transcript)
+    .replace(/^(?:please\\s+)?(?:roll|make|do)\\s+(?:for\\s+)?/, "")
+    .replace(/^(?:a\\s+)?(?:skill\\s+)?(?:check|check roll)$/, "")
+    .replace(/^(?:haz|hacer)\\s+(?:una\\s+)?(?:tirada|prueba)\\s+(?:de\\s+)?/, "")
+    .replace(/^(?:tira|tirar|prueba)\\s+(?:por|de)\\s+/, "")
+    .replace(/\\s+(?:check|check roll|skill check|roll)$/, "")
+    .trim();
+  if (!query) return null;
+
+  const match = SKILLS.map(skill => ({
+    skill,
+    aliases: skillAliases[skill.key] ?? [skill.label.toLowerCase()],
+  })).sort((a, b) => Math.max(...b.aliases.map(x => x.length)) - Math.max(...a.aliases.map(x => x.length)))
+    .find(({ aliases }) => aliases.some(alias => query === normalize(alias)));
+
+  if (!match) return null;
+  const saved = character.sheet.skills[match.skill.key];
+  if (!saved) return null;
+  return { skillKey: match.skill.key, skillName: match.skill.label, bonus: saved.value };
 }
 
 export type AttackCommand = { attackId: string; attackName: string };

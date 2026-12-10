@@ -96,7 +96,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           const result = rollDice(attack.attackDie?.trim() || "d20", [attack.bonus, attack.attackModifier ?? ""]);
           const natural = result.dice[0]?.values[0];
           const naturalText = natural === 20 ? " Natural 20." : natural === 1 ? " Natural 1." : "";
-          const message = `Attack roll with ${attack.name}: ${result.total}.${naturalText} Say roll damage when you are ready to roll damage.`;
+          const message = `Attack roll with ${attack.name}: ${result.total}.${naturalText}`;
           setNotice(message);
           speak(message);
         } catch {

@@ -55,7 +55,6 @@ const SIMPLE_MELEE = ["Club", "Dagger", "Greatclub", "Handaxe", "Javelin", "Ligh
 const SIMPLE_WEAPONS = [...SIMPLE_MELEE, "Light crossbow", "Dart", "Shortbow", "Sling"];
 const MARTIAL_MELEE = ["Battleaxe", "Flail", "Glaive", "Greataxe", "Greatsword", "Halberd", "Lance", "Longsword", "Maul", "Morningstar", "Pike", "Rapier", "Scimitar", "Shortsword", "Trident", "War pick", "Warhammer", "Whip"];
 const MARTIAL_WEAPONS = [...MARTIAL_MELEE, "Blowgun", "Hand crossbow", "Heavy crossbow", "Longbow", "Net"];
-const MARTIAL_WEAPONS = [...MARTIAL_MELEE, "Blowgun", "Hand crossbow", "Heavy crossbow", "Longbow", "Net"];
 const choices = (names: string[]) => names.map((name) => ({ label: name, items: [{ name }] }));
 const packChoices = (names: string[]) => choices(names);
 const STARTING_EQUIPMENT: Record<string, NonNullable<CatalogEntry["startingEquipment"]>> = {

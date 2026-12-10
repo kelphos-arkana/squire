@@ -34,7 +34,6 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const [state, setState] = useState<VoiceState>("idle");
   const [notice, setNotice] = useState("Tap the button and ask about your character.");
   const [error, setError] = useState("");
-  const [pendingCommand, setPendingCommand] = useState<InventoryCommand | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const stateRef = useRef<VoiceState>("idle");
   const pendingRef = useRef<InventoryCommand | null>(null);
@@ -62,7 +61,6 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
 
   const clearPending = () => {
     pendingRef.current = null;
-    setPendingCommand(null);
   };
 
   const handleTranscript = (transcript: string) => {
@@ -78,7 +76,12 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         const index = pending.itemId ? items.findIndex((item) => item.id === pending.itemId) : -1;
         if (pending.operation === "add") {
           if (index >= 0) {
-            const current = Number(items[index].quantity) || 0;
+            const current = Number(items[index].quantity);
+            if (!Number.isSafeInteger(current) || current < 0) {
+              clearPending();
+              speak("The current quantity is invalid. Nothing was changed.");
+              return;
+            }
             items[index] = { ...items[index], quantity: String(current + pending.quantity) };
           } else {
             items.push({ id: uid(), name: pending.itemName, quantity: String(pending.quantity), notes: "" });
@@ -118,7 +121,6 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         return;
       }
       pendingRef.current = command;
-      setPendingCommand(command);
       const confirmation = `Please confirm: ${command.operation} ${command.quantity} ${command.itemName} ${command.operation === "add" ? "to" : "from"} your backpack. Say yes to confirm or no to cancel.`;
       setNotice(confirmation);
       speak(confirmation);

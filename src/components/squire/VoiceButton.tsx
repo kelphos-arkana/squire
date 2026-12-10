@@ -77,7 +77,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
 
     const pendingHp = pendingHpRef.current;
     if (pendingHp) {
-      const answer = transcript.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
+      const answer = transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
       if (/^(yes|yeah|confirm|correct|si|confirmo|correcto)$/.test(answer)) {
         const current = Number(character.sheet.hpCurrent);
         const maximum = Number(character.sheet.hpMax);

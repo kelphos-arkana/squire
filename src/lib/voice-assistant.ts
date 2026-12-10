@@ -71,9 +71,9 @@ export type SpellCommand = { spellId: string; spellName: string; level: number }
 
 export function parseSpellCommand(character: Character, transcript: string): SpellCommand | null {
   const query = normalize(transcript);
-  const match = query.match(/^(?:please\\s+)?(?:cast|use|lanza|lanza el hechizo|conjura|conjurar)\\s+(.+?)\\s*$/);
+  const match = query.match(/^(?:please\s+)?(?:cast|use|lanza|lanza el hechizo|conjura|conjurar)\s+(.+?)\s*$/);
   if (!match) return null;
-  const requested = match[1].replace(/^(?:my|the|a|an|mi|el|la)\\s+/, "").trim();
+  const requested = match[1].replace(/^(?:my|the|a|an|mi|el|la)\s+/, "").trim();
   if (!requested) return null;
   const available = character.sheet.spellLevels.flatMap((level, index) =>
     level.spells

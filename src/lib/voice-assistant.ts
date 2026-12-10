@@ -6,6 +6,13 @@ export type InventoryCommand = { operation: "add" | "remove"; quantity: number; 
 const normalize = (value: string) =>
   value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 
+const spokenNumbers: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20,
+  uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10,
+  once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20,
+};
+
 function normalizeItemName(value: string) {
   return normalize(value.replace(/\s*\([^)]*\)/g, "")).replace(/s$/, "");
 }
@@ -23,14 +30,14 @@ function findItem(items: Item[], query: string): Item | undefined {
 }
 
 export function parseInventoryCommand(character: Character, transcript: string): InventoryCommand | null {
-  const query = normalize(transcript);
-  const match = query.match(/^(add|remove|subtract|take away|agrega|agregar|anade|añade|quita|quitar|elimina|eliminar)\s+(\d+)\s+(.+?)\s*$/);
+  const query = normalize(transcript).replace(/^(please|can you|could you)\s+/, "");
+  const match = query.match(/^(add|remove|subtract|take away|agrega|agregar|anade|quita|quitar|elimina|eliminar)\s+(\d+|[a-z]+)\s+(.+?)\s*$/);
   if (!match) return null;
   const operation = /^(remove|subtract|take away|quita|quitar|elimina|eliminar)$/.test(match[1]) ? "remove" : "add";
-  const quantity = Number(match[2]);
+  const quantity = /^\d+$/.test(match[2]) ? Number(match[2]) : spokenNumbers[match[2]];
   if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 9999) return null;
   const itemQuery = match[3]
-    .replace(/\b(to my inventory|to inventory|in my backpack|from my backpack|from inventory|a mi inventario|a la mochila|de mi mochila|del inventario)\b/g, "")
+    .replace(/\b(to my inventory|to inventory|in my backpack|from my backpack|from inventory|a mi inventario|a la mochila|de mi mochila|del inventario|please)\b/g, "")
     .trim();
   if (!itemQuery) return null;
   const existing = findItem(character.sheet.items, itemQuery);

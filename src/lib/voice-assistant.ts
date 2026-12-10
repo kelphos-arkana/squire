@@ -9,6 +9,7 @@ const normalize = (value: string) =>
 const spokenNumbers: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
   eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20,
+  tree: 3, thre: 3, "threet": 3,
   uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10,
   once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20,
 };
@@ -30,7 +31,13 @@ function findItem(items: Item[], query: string): Item | undefined {
 }
 
 export function parseInventoryCommand(character: Character, transcript: string): InventoryCommand | null {
-  const query = normalize(transcript).replace(/^(please|can you|could you)\s+/, "");
+  let query = normalize(transcript).replace(/^(please|can you|could you)\s+/, "");
+
+  // Speech recognition may merge "add three" into one word, for example "Astrid".
+  // Keep these phonetic aliases narrow so ordinary conversation is not treated as a command.
+  query = query.replace(/^(astrid|ast rid|addstrid)\s+/, "add three ");
+  query = query.replace(/^(ad|at|addd)\s+/, "add ");
+
   const match = query.match(/^(add|remove|subtract|take away|agrega|agregar|anade|quita|quitar|elimina|eliminar)\s+(\d+|[a-z]+)\s+(.+?)\s*$/);
   if (!match) return null;
   const operation = /^(remove|subtract|take away|quita|quitar|elimina|eliminar)$/.test(match[1]) ? "remove" : "add";

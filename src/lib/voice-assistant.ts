@@ -2,6 +2,7 @@ import type { Character, Item } from "./character";
 
 export type VoiceAnswer = { text: string } | { error: string };
 export type InventoryCommand = { operation: "add" | "remove"; quantity: number; itemName: string; itemId?: string };
+export type HitPointCommand = { operation: "damage" | "heal"; amount: number };
 
 const normalize = (value: string) =>
   value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
@@ -65,6 +66,17 @@ export function parseInventoryCommand(character: Character, transcript: string):
   return { operation, quantity, itemName: existing?.name ?? itemQuery, ...(existing ? { itemId: existing.id } : {}) };
 }
 
+export function parseHitPointCommand(transcript: string): HitPointCommand | null {
+  const query = normalize(transcript);
+  const damageMatch = query.match(/^(?:i\s+)?(?:take|receive|suffer|recibo|recibir)\s+(\d+|[a-z]+)\s+(?:(?:hit|health)\s+points?\s+of\s+)?(?:damage|dano)$/);
+  const healMatch = query.match(/^(?:i\s+)?(?:heal|restore|recover|curame|cura|recupera|recuperar)\s+(\d+|[a-z]+)\s+(?:hit points?|hp|health|puntos? de golpe|vida|salud)$/);
+  const match = damageMatch ?? healMatch;
+  if (!match) return null;
+  const amount = /^\d+$/.test(match[1]) ? Number(match[1]) : spokenNumbers[match[1]];
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 9999) return null;
+  return { operation: damageMatch ? "damage" : "heal", amount };
+}
+
 export function answerCharacterQuestion(character: Character, transcript: string): VoiceAnswer {
   const query = normalize(transcript);
   const sheet = character.sheet;
@@ -72,7 +84,7 @@ export function answerCharacterQuestion(character: Character, transcript: string
   if (!query) return { error: "I didn't catch that. Please try again." };
 
   if (/\b(help|what can you do|commands|ayuda|que puedes hacer)\b/.test(query)) {
-    return { text: "You can ask about your hit points, armor class, level, inventory, or spell slots. For example: how many arrows do I have?" };
+    return { text: "You can ask about your hit points, armor class, level, inventory, or spell slots. You can also say take five damage or heal five hit points. For example: how many arrows do I have?" };
   }
   if (/\b(hit points|health|hp|puntos de golpe|vida|salud)\b/.test(query)) {
     return { text: `${character.name} has ${sheet.hpCurrent || "no current hit points recorded"} hit points out of ${sheet.hpMax || "an unset maximum"}${Number(sheet.hpTemp) > 0 ? `, plus ${sheet.hpTemp} temporary hit points` : ""}.` };

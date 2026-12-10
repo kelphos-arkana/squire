@@ -3,7 +3,7 @@ import type { Character, Item } from "./character";
 export type VoiceAnswer = { text: string } | { error: string };
 
 const normalize = (value: string) =>
-  value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\\s]/g, " ").replace(/\\s+/g, " ").trim();
+  value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 
 function findItem(items: Item[], query: string): Item | undefined {
   const normalized = normalize(query);
@@ -19,39 +19,39 @@ export function answerCharacterQuestion(character: Character, transcript: string
 
   if (!query) return { error: "I didn't catch that. Please try again." };
 
-  if (/\\b(help|what can you do|commands|ayuda|que puedes hacer)\\b/.test(query)) {
+  if (/\b(help|what can you do|commands|ayuda|que puedes hacer)\b/.test(query)) {
     return { text: "You can ask about your hit points, armor class, level, inventory, or spell slots. For example: how many arrows do I have?" };
   }
-  if (/\\b(hit points|health|hp|puntos de golpe|vida|salud)\\b/.test(query)) {
+  if (/\b(hit points|health|hp|puntos de golpe|vida|salud)\b/.test(query)) {
     return { text: `${character.name} has ${sheet.hpCurrent || "no current hit points recorded"} hit points out of ${sheet.hpMax || "an unset maximum"}${Number(sheet.hpTemp) > 0 ? `, plus ${sheet.hpTemp} temporary hit points` : ""}.` };
   }
-  if (/\\b(armor class|armour class|ac|clase de armadura)\\b/.test(query)) {
+  if (/\b(armor class|armour class|ac|clase de armadura)\b/.test(query)) {
     return { text: `${character.name}'s armor class is ${sheet.ac || "not set"}.` };
   }
-  if (/\\b(level|nivel)\\b/.test(query) && !/\\b(spell|conjuro|hechizo)\\b/.test(query)) {
+  if (/\b(level|nivel)\b/.test(query) && !/\b(spell|conjuro|hechizo)\b/.test(query)) {
     const classes = character.classes.map((entry) => `${entry.name} level ${entry.level}`).join(", ");
     return { text: `${character.name} is level ${character.level || "not set"} overall${classes ? `, ${classes}` : ""}.` };
   }
-  if (/\\b(proficiency bonus|bonificador de competencia)\\b/.test(query)) {
+  if (/\b(proficiency bonus|bonificador de competencia)\b/.test(query)) {
     return { text: `${character.name}'s proficiency bonus is ${sheet.proficiency || "not set"}.` };
   }
-  if (/\\b(passive perception|percepcion pasiva)\\b/.test(query)) {
+  if (/\b(passive perception|percepcion pasiva)\b/.test(query)) {
     return { text: `${character.name}'s passive perception is ${sheet.passivePerception || "not set"}.` };
   }
 
-  const inventoryQuestion = /\\b(how many|how much|do i have|quantity|cuantos|cuantas|tengo|queda|quedan)\\b/.test(query);
+  const inventoryQuestion = /\b(how many|how much|do i have|quantity|cuantos|cuantas|tengo|queda|quedan)\b/.test(query);
   if (inventoryQuestion) {
     const candidates = sheet.items.filter((item) => item.name.trim()).sort((a, b) => normalize(b.name).length - normalize(a.name).length);
     const match = candidates.find((item) => query.includes(normalize(item.name)));
     if (match) return { text: `You have ${match.quantity || "an unspecified quantity"} ${match.name} in your backpack.` };
-    const generic = query.replace(/\\b(how many|how much|do i have|quantity|of|left|remaining|cuantos|cuantas|tengo|me quedan|queda|quedan|hay|en mi mochila)\\b/g, "").trim();
+    const generic = query.replace(/\b(how many|how much|do i have|quantity|of|left|remaining|cuantos|cuantas|tengo|me quedan|queda|quedan|hay|en mi mochila)\b/g, "").trim();
     const item = findItem(sheet.items, generic);
     if (item) return { text: `You have ${item.quantity || "an unspecified quantity"} ${item.name} in your backpack.` };
     return { error: "I couldn't identify that item in your backpack. Please say its name." };
   }
 
-  const slotMatch = query.match(/(?:level|nivel)\\s*(\\d+)/);
-  if (/\\b(spell slots|slots|spell slot|espacios de conjuro|espacios de hechizo)\\b/.test(query)) {
+  const slotMatch = query.match(/(?:level|nivel)\s*(\\d+)/);
+  if (/\b(spell slots|slots|spell slot|espacios de conjuro|espacios de hechizo)\b/.test(query)) {
     const requestedLevel = slotMatch ? Number(slotMatch[1]) : 0;
     const slot = requestedLevel > 0 ? sheet.spellLevels[requestedLevel] : undefined;
     if (slot) return { text: `You have ${slot.current} of ${slot.max} level ${requestedLevel} spell slots remaining.` };

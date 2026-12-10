@@ -77,26 +77,26 @@ export type SpellCommand = {
 
 const spokenLevel = (value: string): number | null => {
   const token = normalize(value);
-  if (/^\\d+$/.test(token)) return Number(token);
+  if (/^\d+$/.test(token)) return Number(token);
   return spokenNumbers[token] ?? null;
 };
 
 export function parseSpellCommand(character: Character, transcript: string): SpellCommand | null {
   const query = normalize(transcript);
-  const castMatch = query.match(/^(?:please\\s+)?(?:cast|use|lanza|conjura|conjurar)\\s+(.+?)\\s*$/);
+  const castMatch = query.match(/^(?:please\s+)?(?:cast|use|lanza|conjura|conjurar)\s+(.+?)\s*$/);
   if (!castMatch) return null;
 
   let requested = castMatch[1];
   let requestedSlotLevel: number | null = null;
   let requestedPactSlot = false;
-  const slotMatch = requested.match(/\\s+(?:using|with|at|usando|con|utilizando)\\s+(?:a\\s+)?(?:level\\s+)?([a-z0-9]+)\\s+(?:level\\s+)?(?:spell\\s+)?(pact\\s+)?slot(?:s)?$/);
+  const slotMatch = requested.match(/\s+(?:using|with|at|usando|con|utilizando)\s+(?:a\s+)?(?:level\s+)?([a-z0-9]+)\s+(?:level\s+)?(?:spell\s+)?(pact\s+)?slot(?:s)?$/);
   if (slotMatch) {
     requestedSlotLevel = spokenLevel(slotMatch[1]);
     requestedPactSlot = Boolean(slotMatch[2]);
     if (requestedSlotLevel === null || requestedSlotLevel < 1 || requestedSlotLevel > 9) return null;
     requested = requested.slice(0, slotMatch.index).trim();
   }
-  requested = requested.replace(/^(?:my|the|a|an|mi|el|la)\\s+/, "").trim();
+  requested = requested.replace(/^(?:my|the|a|an|mi|el|la)\s+/, "").trim();
   if (!requested) return null;
 
   const available = character.sheet.spellLevels.flatMap((level, index) =>

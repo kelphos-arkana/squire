@@ -114,7 +114,7 @@ export function AbilityScoreSetup({ fixedBonuses, choiceBonus, onChange, initial
           <button type="button" className="squire-btn" onClick={reroll}>Reroll all</button></div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {rolls.map((roll, i) => <div key={i} className="border border-foreground p-2 text-sm">
-            <strong>Roll {i + 1}: {roll.total}</strong><div className="text-muted-foreground">[{roll.dice.join(", ")}] – drop {Math.min(...roll.dice)}</div>
+            <strong>Roll {i + 1}: {roll.total}</strong><div className="text-muted-foreground">[{roll.dice.length ? roll.dice.join(", ") + "] – drop " + Math.min(...roll.dice) : "Assigned by voice"}</div>
           </div>)}
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

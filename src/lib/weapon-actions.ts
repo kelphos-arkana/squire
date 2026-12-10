@@ -1,5 +1,5 @@
 import { ABILITIES, uid, type AbilityKey, type Character } from "./character";
-import { abilityModifier } from "./statistics";
+import { abilityModifier, synchronize } from "./statistics";
 import { SRD } from "./srd";
 import { homebrewStore } from "./catalog";
 
@@ -43,6 +43,8 @@ export function synchronizeWeaponActions(character: Character): Character {
   const activeItemIds = new Set(weapons.map(({ item }) => item.id));
   let attacks = character.sheet.attacks.filter((attack) => !attack.sourceItemId || activeItemIds.has(attack.sourceItemId));
   const links = { ...(character.statistics?.links ?? {}) };
+  const removedGenerated = character.sheet.attacks.filter((attack) => attack.sourceItemId && !activeItemIds.has(attack.sourceItemId));
+  removedGenerated.forEach((attack) => { delete links[attack.id]; });
   let changed = attacks.length !== character.sheet.attacks.length;
   for (const { item, entry } of weapons) {
     const existing = attacks.find((attack) => attack.sourceItemId === item.id);
@@ -72,9 +74,10 @@ export function synchronizeWeaponActions(character: Character): Character {
     changed = true;
   }
   if (!changed) return character;
-  return {
+  const next: Character = {
     ...character,
     sheet: { ...character.sheet, attacks },
-    ...(character.statistics ? { statistics: { ...character.statistics, links } } : {}),
+    statistics: { ...(character.statistics ?? { version: 1 as const, values: {} }), links },
   };
+  return synchronize(next);
 }

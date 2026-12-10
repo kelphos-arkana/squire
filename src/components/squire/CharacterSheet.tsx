@@ -164,6 +164,26 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
         <EditableList items={s.items} onChange={(items) => set({ items })} addLabel="Add item" itemLabel={(i) => i.name || "Unnamed item"}
           summary={(i) => <span>Quantity: {i.quantity || "1"}</span>}
           details={(i) => i.notes.trim() ? i.notes : null}
+          renderActions={(item) => {
+            const quantityText = item.quantity.trim();
+            const quantity = quantityText === "" ? 1 : Number(quantityText);
+            const validQuantity = Number.isSafeInteger(quantity) && quantity >= 0;
+            const currentLabel = item.quantity || "1";
+            return (
+              <>
+                <button type="button" className="squire-btn size-11 px-0" disabled={!validQuantity || quantity <= 0}
+                  aria-label={`Decrease ${item.name || "item"} quantity (currently ${currentLabel})`}
+                  onClick={() => set({ items: s.items.map((entry) => entry.id === item.id ? { ...entry, quantity: String(Math.max(0, quantity - 1)) } : entry) })}>
+                  <span aria-hidden="true">−</span>
+                </button>
+                <button type="button" className="squire-btn size-11 px-0" disabled={!validQuantity}
+                  aria-label={`Increase ${item.name || "item"} quantity (currently ${currentLabel})`}
+                  onClick={() => set({ items: s.items.map((entry) => entry.id === item.id ? { ...entry, quantity: String(quantity + 1) } : entry) })}>
+                  <span aria-hidden="true">+</span>
+                </button>
+              </>
+            );
+          }}
           make={() => ({ id: uid(), name: "", quantity: "1", notes: "" })}
           render={(i, u) => (<><Grid><TextField label="Item" value={i.name} onChange={(name) => u({ name })} /><TextField label="Quantity" value={i.quantity} onChange={(quantity) => u({ quantity })} /></Grid><TextField label="Notes" value={i.notes} onChange={(notes) => u({ notes })} /></>)} />
       </Section>

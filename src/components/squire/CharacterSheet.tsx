@@ -239,6 +239,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
               onSave={(action) => set({ spellLevels: saveSpell(s.spellLevels, i, action) })} />
           ))}
         </div>
+        <WizardSpellbookPreparation character={character} onChange={onChange} />
         {calculateSpellSlots(character).pact.max > 0 && <PactMagicGroup character={character} onChange={onChange} />}
         <ClassSpellBrowser character={character} onChange={onChange} />
         <Section title="Spellcasting classes" level={3}>
@@ -271,6 +272,45 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
 }
 
 
+function WizardSpellbookPreparation({ character, onChange }: { character: Character; onChange: (c: Character) => void }) {
+  const wizardClasses = character.classes.filter((cls) => cls.name.trim().toLowerCase() === "wizard" && (Number.parseInt(cls.level, 10) || 0) > 0);
+  if (wizardClasses.length === 0) return null;
+  const spellbookEntries = character.sheet.spellLevels.flatMap((level, levelIndex) =>
+    level.spells.filter((spell) => spell.spellKind === "spellbook" && levelIndex > 0).map((spell) => ({ spell, levelIndex })),
+  );
+  if (spellbookEntries.length === 0) return null;
+  return (
+    <Section title="Prepare wizard spells" level={3}>
+      {wizardClasses.map((cls) => {
+        const classLevel = Number.parseInt(cls.level, 10) || 0;
+        const intelligence = Number.parseInt(character.sheet.abilities.int.score, 10) || 10;
+        const progress = getSpellcastingProgress("Wizard", classLevel, abilityModifier(intelligence));
+        const classSpells = spellbookEntries.filter(({ spell }) => spell.spellcastingClass?.toLowerCase() === cls.name.toLowerCase());
+        const preparedCount = classSpells.filter(({ spell }) => spell.prepared).length;
+        return (
+          <div key={cls.id} className="mb-4 last:mb-0">
+            <p className="mb-2 text-sm font-semibold">{cls.name}: {preparedCount} / {progress.preparedLimit} prepared</p>
+            <ul className="flex flex-col gap-2">
+              {classSpells.map(({ spell, levelIndex }) => (
+                <li key={spell.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2">
+                  <span className="min-w-0">{spell.name} <span className="text-sm text-muted-foreground">Level {levelIndex}</span></span>
+                  <Button type="button" variant={spell.prepared ? "default" : "outline"} className="squire-btn h-auto" aria-pressed={Boolean(spell.prepared)} disabled={!spell.prepared && preparedCount >= progress.preparedLimit}
+                    onClick={() => {
+                      const levels = character.sheet.spellLevels.map((level) => ({ ...level, spells: level.spells.map((entry) => entry.id === spell.id ? { ...entry, prepared: !entry.prepared } : entry) }));
+                      onChange({ ...character, sheet: { ...character.sheet, spellLevels: levels } });
+                    }}>
+                    {spell.prepared ? "Prepared — remove" : "Prepare"}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            {preparedCount >= progress.preparedLimit && <p className="mt-2 text-sm text-muted-foreground">Preparation limit reached. Unprepare a spell before preparing another.</p>}
+          </div>
+        );
+      })}
+    </Section>
+  );
+}
 function ClassSpellBrowser({ character, onChange }: { character: Character; onChange: (c: Character) => void }) {
   const spellEntries = SRD.filter((entry) => entry.category === "spell" && entry.spell?.classes?.length);
   const casterClasses = character.classes.filter((cls) => {

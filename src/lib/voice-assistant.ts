@@ -66,6 +66,20 @@ export function parseInventoryCommand(character: Character, transcript: string):
   return { operation, quantity, itemName: existing?.name ?? itemQuery, ...(existing ? { itemId: existing.id } : {}) };
 }
 
+export type AttackCommand = { attackId: string; attackName: string };
+
+export function parseAttackCommand(character: Character, transcript: string): AttackCommand | null {
+  const query = normalize(transcript);
+  const match = query.match(/^(?:please\s+)?(?:attack with|make an attack with|use|ataco con|atacar con|ataca con)\s+(.+?)\s*$/);
+  if (!match) return null;
+  const requested = match[1].replace(/^(?:my|the|a|an|mi|la|el)\s+/, "").trim();
+  if (!requested) return null;
+  const attacks = character.sheet.attacks.filter((attack) => attack.name.trim());
+  const found = [...attacks].sort((a, b) => normalize(b.name).length - normalize(a.name).length)
+    .find((attack) => normalize(attack.name) === requested || requested.includes(normalize(attack.name)));
+  return found ? { attackId: found.id, attackName: found.name } : null;
+}
+
 export function parseHitPointCommand(transcript: string): HitPointCommand | null {
   const query = normalize(transcript);
   const damageMatch = query.match(/^(?:i\s+)?(?:take|receive|suffer|recibo|recibir)\s+(\d+|[a-z]+)\s+(?:(?:hit|health)\s+points?\s+of\s+)?(?:damage|dano)$/);

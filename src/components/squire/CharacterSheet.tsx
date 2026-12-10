@@ -30,7 +30,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
   const nextLevelXP = totalLevel < 20 ? XP_THRESHOLDS[totalLevel] : null;
   const damageSpells = s.spellLevels.flatMap((level, index) =>
     level.spells
-      .filter((spell) => (spell.spellKind !== "prepared" && spell.spellKind !== "spellbook" || spell.prepared) && spell.damage.trim() && !spell.damageType.toLowerCase().includes("healing"))
+      .filter((spell) => (spell.spellKind !== "prepared" && spell.spellKind !== "spellbook" || spell.prepared) && spell.damage.trim() && !spell.damageType.toLowerCase().includes("healing") && spell.damageType.toLowerCase() !== "hit points affected")
       .map((spell) => ({ spell, level: index })),
   );
   useEffect(() => {

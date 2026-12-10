@@ -182,7 +182,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     }
 
     if (ABILITIES.some((ability) => ability.key === current)) {
-      const score = Number(text.match(/\d+/)?.[0]);
+      const score = parseSpokenScore(text);
       if (!Number.isInteger(score)) { speak("Please say a number for " + LABELS[current] + "."); return; }
       const method = draftRef.current.abilityMethod;
       const scores = draftRef.current.abilityScores;

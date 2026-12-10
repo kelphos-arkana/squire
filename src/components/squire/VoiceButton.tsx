@@ -82,7 +82,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         const current = Number(character.sheet.hpCurrent);
         const maximum = Number(character.sheet.hpMax);
         const temporary = Number(character.sheet.hpTemp || "0");
-        if (!Number.isSafeInteger(current) || current < 0 || !Number.isSafeInteger(maximum) || maximum < 1 || current > maximum || !Number.isSafeInteger(temporary) || temporary < 0) {
+        if (!String(character.sheet.hpCurrent).trim() || !String(character.sheet.hpMax).trim() || !Number.isSafeInteger(current) || current < 0 || !Number.isSafeInteger(maximum) || maximum < 1 || current > maximum || !Number.isSafeInteger(temporary) || temporary < 0) {
           pendingHpRef.current = null;
           speak("Your hit point values are incomplete or invalid. Nothing was changed.");
           return;

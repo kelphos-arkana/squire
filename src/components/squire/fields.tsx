@@ -32,11 +32,12 @@ export function Grid({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>;
 }
 
-export function EditableList<T extends { id: string }>({ items, onChange, make, render, addLabel, itemLabel, summary, details }: {
+export function EditableList<T extends { id: string }>({ items, onChange, make, render, addLabel, itemLabel, summary, details, renderActions }: {
   items: T[]; onChange: (v: T[]) => void; make: () => T; addLabel: string; itemLabel: (t: T, i: number) => string;
   render: (t: T, update: (patch: Partial<T>) => void) => ReactNode;
   summary?: (t: T, i: number) => ReactNode;
   details?: (t: T, i: number) => ReactNode;
+  renderActions?: (t: T, i: number) => ReactNode;
 }) {
   const [editing, setEditing] = useState<string[]>([]);
   const [selectedDetails, setSelectedDetails] = useState<{ title: string; content: ReactNode } | null>(null);
@@ -75,9 +76,12 @@ export function EditableList<T extends { id: string }>({ items, onChange, make, 
                     ) : <div className="font-semibold">{itemLabel(t, i)}</div>}
                     {summary && <div className="mt-1 text-sm text-muted-foreground">{summary(t, i)}</div>}
                   </div>
-                  <button type="button" onClick={() => toggleEditing(t.id)} className="squire-btn">
-                    Edit<span className="sr-only"> {itemLabel(t, i)}</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {renderActions?.(t, i)}
+                    <button type="button" onClick={() => toggleEditing(t.id)} className="squire-btn">
+                      Edit<span className="sr-only"> {itemLabel(t, i)}</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </li>

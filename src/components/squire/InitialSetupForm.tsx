@@ -296,6 +296,41 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
             <p className="text-sm font-semibold">Total character level: {Number(level) + additionalClasses.reduce((sum, item) => sum + Number(item.level || 0), 0)}</p>
           </div>
 
+          {startingEquipment && (
+            <fieldset className="flex flex-col gap-3 border border-border p-3">
+              <legend className="px-1 font-semibold">Starting equipment</legend>
+              <p className="text-sm text-muted-foreground">Choose the equipment granted by your starting class. Items will be added to your Backpack when the character is created. Additional multiclass levels do not grant another class's starting equipment.</p>
+              {startingEquipment.fixed.length > 0 && (
+                <div>
+                  <p className="text-sm font-semibold">Always included</p>
+                  <ul className="list-disc pl-5 text-sm">
+                    {startingEquipment.fixed.map((item, index) => <li key={index}>{item.quantity && item.quantity > 1 ? item.quantity + " × " : ""}{item.name}</li>)}
+                  </ul>
+                </div>
+              )}
+              {startingEquipment.choices.map((choice) => {
+                const selected = startingEquipmentSelections[choice.id] ?? [];
+                const selectedOption = choice.options?.find((option) => option.label === selected[0]);
+                const updateSelection = (next: string[]) => setStartingEquipmentSelections((current) => ({ ...current, [choice.id]: next }));
+                const pickFrom = selectedOption?.pickFrom ?? choice.pickFrom;
+                const pickCount = selectedOption?.pickCount ?? choice.pickCount ?? 1;
+                return (
+                  <div key={choice.id} className="flex flex-col gap-2 border-t border-border pt-3">
+                    {choice.options ? (
+                      <ChoiceField label={choice.prompt} options={choice.options.map((option) => option.label)} value={selected[0] ?? ""} onChange={(value) => updateSelection([value])} allowEmpty />
+                    ) : <p className="font-semibold">{choice.prompt}</p>}
+                    {pickFrom && Array.from({ length: pickCount }, (_, index) => {
+                      const offset = choice.options ? 1 : 0;
+                      const currentValue = selected[index + offset] ?? "";
+                      const options = pickFrom.filter((name) => name === currentValue || !selected.slice(offset).includes(name));
+                      return <ChoiceField key={index} label={pickCount > 1 ? "Weapon " + (index + 1) : "Choose weapon"} options={options} value={currentValue} onChange={(value) => { const next = [...selected]; next[index + offset] = value; updateSelection(next); }} allowEmpty />;
+                    })}
+                    {selectedOption?.items.length ? <p className="text-sm text-muted-foreground">Included: {selectedOption.items.map((item) => (item.quantity && item.quantity > 1 ? item.quantity + " × " : "") + item.name).join(", ")}</p> : null}
+                  </div>
+                );
+              })}
+            </fieldset>
+          )}
           {cls !== "" && primarySkillCount > 0 && (
             <div className="flex flex-col gap-2 border border-border p-3">
               <strong>Class skill proficiencies</strong>

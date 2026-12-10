@@ -134,34 +134,100 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         }
         const spell = entry.spell;
         const mode = spell.rollMode ?? "neither";
+        const baseLevel = pendingSpell.spellLevel;
+        let slotToSpend: { type: "regular" | "pact"; level: number } | null = null;
+        if (baseLevel > 0) {
+          const pact = character.sheet.pactSlots;
+          const pactLevel = Number.parseInt(pact?.level ?? "0", 10) || 0;
+          const pactCurrent = Number.parseInt(pact?.current ?? "0", 10) || 0;
+          if (pendingSpell.requestedSlotLevel !== null) {
+            const chosen = pendingSpell.requestedSlotLevel;
+            if (chosen < baseLevel) {
+              speak(spell.name + " requires a level " + baseLevel + " slot or higher. No slot was spent.");
+              return;
+            }
+            if (pendingSpell.requestedPactSlot) {
+              if (pactLevel !== chosen || pactCurrent < 1) {
+                speak("You don't have an available level " + chosen + " Pact Magic slot. No slot was spent.");
+                return;
+              }
+              slotToSpend = { type: "pact", level: chosen };
+            } else {
+              const regular = character.sheet.spellLevels[chosen];
+              if (regular && (Number.parseInt(regular.current, 10) || 0) > 0) {
+                slotToSpend = { type: "regular", level: chosen };
+              } else if (pactLevel === chosen && pactCurrent > 0) {
+                slotToSpend = { type: "pact", level: chosen };
+              } else {
+                speak("You don't have an available level " + chosen + " spell slot. No slot was spent.");
+                return;
+              }
+            }
+          } else {
+            const regularLevel = character.sheet.spellLevels.findIndex((level, index) =>
+              index >= baseLevel && (Number.parseInt(level.current, 10) || 0) > 0,
+            );
+            if (regularLevel > 0) {
+              slotToSpend = { type: "regular", level: regularLevel };
+            } else if (pactCurrent > 0 && pactLevel >= baseLevel) {
+              slotToSpend = { type: "pact", level: pactLevel };
+            } else {
+              speak("You don't have an available spell slot for " + spell.name + ". No spell was cast.");
+              return;
+            }
+          }
+        }
+        const spendSlot = () => {
+          if (!slotToSpend) return;
+          if (slotToSpend.type === "regular") {
+            const levels = character.sheet.spellLevels.map((level, index) =>
+              index === slotToSpend!.level
+                ? { ...level, current: String(Math.max(0, (Number.parseInt(level.current, 10) || 0) - 1)) }
+                : level,
+            );
+            onChange({ ...character, sheet: { ...character.sheet, spellLevels: levels } });
+          } else {
+            const pact = character.sheet.pactSlots ?? { level: String(slotToSpend.level), max: "0", current: "0" };
+            onChange({
+              ...character,
+              sheet: {
+                ...character.sheet,
+                pactSlots: { ...pact, current: String(Math.max(0, (Number.parseInt(pact.current, 10) || 0) - 1)) },
+              },
+            });
+          }
+        };
+        const slotNote = slotToSpend
+          ? " Using " + (slotToSpend.type === "pact" ? "Pact Magic" : "a") + " level " + slotToSpend.level + " slot."
+          : " No spell slot was used.";
         try {
           if (mode === "attack" || mode === "both") {
             const result = rollDice(spell.attackDie?.trim() || "d20", [spell.bonus ?? "", spell.attackModifier ?? ""]);
+            spendSlot();
             const natural = result.dice[0]?.values[0];
             const naturalText = natural === 20 ? " Natural 20." : natural === 1 ? " Natural 1." : "";
             lastSpellRef.current = spell.id;
-            const saveNote = mode === "both" ? ` The target must also make a ${spell.saveAbility || "saving"} saving throw against DC ${spell.saveDC || "not set"}.` : "";
-            const message = `Spell attack with ${spell.name}: ${result.total}.${naturalText}${saveNote} If you hit, say Roll for damage.`;
+            const saveNote = mode === "both" ? " The target must also make a " + (spell.saveAbility || "saving") + " saving throw against DC " + (spell.saveDC || "not set") + "." : "";
+            const message = "Spell attack with " + spell.name + ": " + result.total + "." + naturalText + slotNote + saveNote + " If you hit, say Roll for damage.";
             setNotice(message);
             speak(message);
             return;
           }
           if (mode === "save") {
+            spendSlot();
             lastSpellRef.current = spell.id;
-            const message = `${spell.name}: the target must make a ${spell.saveAbility || "saving"} saving throw against DC ${spell.saveDC || "not set"}. If you want to roll its damage, say Roll for damage.`;
+            const message = spell.name + ": the target must make a " + (spell.saveAbility || "saving") + " saving throw against DC " + (spell.saveDC || "not set") + "." + slotNote + " If you want to roll its damage, say Roll for damage.";
             setNotice(message);
             speak(message);
             return;
           }
-          if (mode === "both") {
-            lastSpellRef.current = spell.id;
-          }
+          spendSlot();
           lastSpellRef.current = spell.id;
-          const message = `Casting ${spell.name}. ${spell.description || "No additional effect is recorded."} If you want to roll its damage, say Roll for damage.`;
+          const message = "Casting " + spell.name + ". " + (spell.description || "No additional effect is recorded.") + slotNote + " If you want to roll its damage, say Roll for damage.";
           setNotice(message);
           speak(message);
         } catch {
-          speak("I couldn't resolve this spell because its roll settings or modifiers are invalid. Nothing was changed.");
+          speak("I couldn't resolve this spell because its roll settings or modifiers are invalid. No slot was spent.");
         }
         return;
       }
@@ -298,7 +364,12 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     const spellCommand = parseSpellCommand(character, transcript);
     if (spellCommand) {
       pendingSpellRef.current = spellCommand;
-      const confirmation = `Please confirm: cast ${spellCommand.spellName}? Say yes to cast or no to cancel.`;
+      const slotDetail = spellCommand.spellLevel === 0
+        ? " It is a cantrip, so it uses no spell slot."
+        : spellCommand.requestedSlotLevel !== null
+          ? " Using a " + (spellCommand.requestedPactSlot ? "Pact Magic " : "") + "level " + spellCommand.requestedSlotLevel + " slot."
+          : " Squire will use the lowest available slot that can cast it.";
+      const confirmation = "Please confirm: cast " + spellCommand.spellName + "?" + slotDetail + " Say yes to cast or no to cancel.";
       setNotice(confirmation);
       speak(confirmation);
       return;

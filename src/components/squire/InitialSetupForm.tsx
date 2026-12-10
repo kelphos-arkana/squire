@@ -46,7 +46,7 @@ function ChoiceField({ label, options, value, onChange, allowEmpty, allowCustom 
   );
 }
 
-export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void; initialValues?: { name?: string; className?: string; race?: string; background?: string; alignment?: string } }) {
+export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void; initialValues?: { name?: string; className?: string; race?: string; background?: string; alignment?: string; abilityScores?: Partial<Record<AbilityKey, number>>; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray"; abilityRollTotals?: number[] } }) {
   const [name, setName] = useState(initialValues?.name ?? "");
   const [image, setImage] = useState("");
   const [race, setRace] = useState(initialValues?.race ?? "");
@@ -66,9 +66,9 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitLock = useRef(false);
-  const [abilityScores, setAbilityScores] = useState<Partial<Record<AbilityKey, number>>>({});
+  const [abilityScores, setAbilityScores] = useState<Partial<Record<AbilityKey, number>>>(initialValues?.abilityScores ?? {});
   const [abilityChoices, setAbilityChoices] = useState<AbilityKey[]>([]);
-  const [abilityMethod, setAbilityMethod] = useState<"manual" | "rolling" | "pointBuy" | "standardArray">("standardArray");
+  const [abilityMethod, setAbilityMethod] = useState<"manual" | "rolling" | "pointBuy" | "standardArray">(initialValues?.abilityMethod ?? "standardArray");
   const [abilityConfirmed, setAbilityConfirmed] = useState(false);
   const [customForm, setCustomForm] = useState<CustomCategory | null>(null);
   // Full custom entries produced by the dedicated editors (character-specific; never added to the global catalog).
@@ -373,6 +373,9 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
               (subraceAbilityEntry?.abilityBonuses?.[a.key] ?? 0)
             ])) as Partial<Record<AbilityKey, number>>}
             choiceBonus={raceAbilityEntry?.abilityBonusChoices ?? subraceAbilityEntry?.abilityBonusChoices}
+            initialBase={initialValues?.abilityScores}
+            initialMethod={initialValues?.abilityMethod}
+            initialRollTotals={initialValues?.abilityRollTotals}
             onChange={(base, choices, method, confirmed) => {
               setAbilityScores(base); setAbilityChoices(choices); setAbilityMethod(method);
               setAbilityConfirmed(!!confirmed);

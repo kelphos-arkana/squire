@@ -12,17 +12,32 @@ const rollFourDropLowest = () => {
   return { dice, total: dice.reduce((sum, die) => sum + die, 0) - Math.min(...dice) };
 };
 
-export function AbilityScoreSetup({ fixedBonuses, choiceBonus, onChange }: {
+export function AbilityScoreSetup({ fixedBonuses, choiceBonus, onChange, initialBase, initialMethod, initialRollTotals }: {
   fixedBonuses: Partial<Record<AbilityKey, number>>;
   choiceBonus?: ChoiceBonus;
   onChange: (base: Scores, choices: AbilityKey[], method: Method, confirmed?: boolean) => void;
+  initialBase?: Partial<Record<AbilityKey, number>>;
+  initialMethod?: Method;
+  initialRollTotals?: number[];
 }) {
-  const [method, setMethod] = useState<Method>("standardArray");
-  const [manual, setManual] = useState<Scores>(() => emptyScores(10));
-  const [rolls, setRolls] = useState(() => Array.from({ length: 6 }, rollFourDropLowest));
-  const [assignment, setAssignment] = useState<Partial<Record<AbilityKey, number>>>({});
-  const [pointBuy, setPointBuy] = useState<Scores>(() => emptyScores(8));
-  const [standard, setStandard] = useState<Partial<Record<AbilityKey, number>>>({});
+  const [method, setMethod] = useState<Method>(initialMethod ?? "standardArray");
+  const [manual, setManual] = useState<Scores>(() => ({ ...emptyScores(10), ...initialBase }));
+  const [rolls, setRolls] = useState(() => initialRollTotals?.length ? initialRollTotals.map((total) => ({ dice: [] as number[], total })) : Array.from({ length: 6 }, rollFourDropLowest));
+  const [assignment, setAssignment] = useState<Partial<Record<AbilityKey, number>>>(() => {
+    if (initialMethod !== "rolling" || !initialBase || !initialRollTotals) return {};
+    const remaining = initialRollTotals.map((total, index) => ({ total, index }));
+    const result: Partial<Record<AbilityKey, number>> = {};
+    for (const key of keys) {
+      const index = remaining.findIndex((roll) => roll.total === (initialBase[key] ?? -1));
+      if (index >= 0) {
+        result[key] = remaining[index].index;
+        remaining.splice(index, 1);
+      }
+    }
+    return result;
+  });
+  const [pointBuy, setPointBuy] = useState<Scores>(() => ({ ...emptyScores(8), ...(initialMethod === "pointBuy" ? initialBase : {}) }));
+  const [standard, setStandard] = useState<Partial<Record<AbilityKey, number>>>(() => initialMethod === "standardArray" ? { ...initialBase } : {});
   const [choices, setChoices] = useState<AbilityKey[]>([]);
   const pointsSpent = Object.values(pointBuy).reduce((sum, score) => sum + (costs[score] ?? 99), 0);
   const base = useMemo(() => {
@@ -98,7 +113,7 @@ export function AbilityScoreSetup({ fixedBonuses, choiceBonus, onChange }: {
           <button type="button" className="squire-btn" onClick={reroll}>Reroll all</button></div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {rolls.map((roll, i) => <div key={i} className="border border-foreground p-2 text-sm">
-            <strong>Roll {i + 1}: {roll.total}</strong><div className="text-muted-foreground">[{roll.dice.join(", ")}] – drop {Math.min(...roll.dice)}</div>
+            <strong>Roll {i + 1}: {roll.total}</strong><div className="text-muted-foreground">{roll.dice.length ? "[" + roll.dice.join(", ") + "] – drop " + Math.min(...roll.dice) : "Assigned by voice"}</div>
           </div>)}
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

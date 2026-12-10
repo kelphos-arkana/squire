@@ -3,25 +3,67 @@ import { Languages, Mic, Square } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SRD } from "@/lib/srd";
 
-type Step = "name" | "class" | "race" | "background" | "alignment";
-export type VoiceCreationDraft = { name: string; className: string; race: string; background: string; alignment: string };
+type AbilityKey = "str" | "dex" | "con" | "int" | "wis" | "cha";
+type AbilityMethod = "manual" | "rolling" | "pointBuy" | "standardArray";
+type Step = "name" | "class" | "race" | "background" | "alignment" | "abilityMethod" | AbilityKey;
+export type VoiceCreationDraft = {
+  name: string; className: string; race: string; background: string; alignment: string;
+  abilityMethod: AbilityMethod; abilityScores: Record<AbilityKey, number>; abilityRollTotals: number[];
+};
 type Props = { open: boolean; onOpenChange: (open: boolean) => void; onComplete: (draft: VoiceCreationDraft) => void };
 
 const ALIGNMENTS = ["Lawful Good", "Neutral Good", "Chaotic Good", "Lawful Neutral", "True Neutral", "Chaotic Neutral", "Lawful Evil", "Neutral Evil", "Chaotic Evil", "Unaligned"];
-const STEP_ORDER: Step[] = ["name", "class", "race", "background", "alignment"];
-const LABELS: Record<Step, string> = { name: "Name", class: "Class", race: "Race", background: "Background", alignment: "Alignment" };
+const ABILITIES: { key: AbilityKey; label: string }[] = [
+  { key: "str", label: "Strength" }, { key: "dex", label: "Dexterity" }, { key: "con", label: "Constitution" },
+  { key: "int", label: "Intelligence" }, { key: "wis", label: "Wisdom" }, { key: "cha", label: "Charisma" },
+];
+const METHODS: { key: AbilityMethod; label: string }[] = [
+  { key: "manual", label: "Manual assignment" }, { key: "standardArray", label: "Standard array" },
+  { key: "pointBuy", label: "Point buy" }, { key: "rolling", label: "Roll 4d6, drop the lowest" },
+];
+const STEP_ORDER: Step[] = ["name", "class", "race", "background", "alignment", "abilityMethod", "str", "dex", "con", "int", "wis", "cha"];
+const LABELS: Record<Step, string> = {
+  name: "Name", class: "Class", race: "Race", background: "Background", alignment: "Alignment",
+  abilityMethod: "Ability score method", str: "Strength", dex: "Dexterity", con: "Constitution",
+  int: "Intelligence", wis: "Wisdom", cha: "Charisma",
+};
 const INFORMATION: Record<Step, string> = {
   name: "Your character's name. Say the name you want to use.",
   class: "Your class defines your character's main abilities, combat role, and special features.",
   race: "Your race describes your character's ancestry and grants traits such as movement, senses, and other features.",
   background: "Your background describes what your character did before becoming an adventurer. It can grant skills and other proficiencies.",
   alignment: "Alignment is a brief description of your character's moral outlook and attitude toward order and chaos.",
+  abilityMethod: "Choose how to generate your six ability scores. Manual lets you say each score. Standard array assigns 15, 14, 13, 12, 10 and 8 once each. Point buy uses 27 points. Rolling generates six rolls using four six-sided dice and discards the lowest die.",
+  str: "Strength measures physical power. Say a score between 3 and 20, or one of the available values for your chosen method.",
+  dex: "Dexterity measures agility, reflexes and balance. Say a score between 3 and 20, or one of the available values for your chosen method.",
+  con: "Constitution measures endurance and resilience. Say a score between 3 and 20, or one of the available values for your chosen method.",
+  int: "Intelligence measures reasoning, memory and knowledge. Say a score between 3 and 20, or one of the available values for your chosen method.",
+  wis: "Wisdom measures awareness, intuition and insight. Say a score between 3 and 20, or one of the available values for your chosen method.",
+  cha: "Charisma measures confidence, presence and force of personality. Say a score between 3 and 20, or one of the available values for your chosen method.",
 };
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 const choicesFor = (step: Step) => step === "class" || step === "race" || step === "background"
   ? SRD.filter((entry) => entry.category === step).map((entry) => entry.name).sort((a, b) => a.localeCompare(b))
-  : step === "alignment" ? ALIGNMENTS : [];
-
+  : step === "alignment" ? ALIGNMENTS : step === "abilityMethod" ? METHODS.map((method) => method.label) : [];
+const costs: Record<number, number> = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
+const spokenNumbers: Record<string, number> = {
+  three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
+  seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20,
+  tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10,
+  once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16,
+  diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20,
+};
+const parseSpokenScore = (text: string) => {
+  const digit = text.match(/\d+/)?.[0];
+  if (digit) return Number(digit);
+  const word = text.split(" ").find((part) => spokenNumbers[part] !== undefined);
+  return word ? spokenNumbers[word] : NaN;
+};
+const rollAbilityScores = () => Array.from({ length: 6 }, () => {
+  const dice = Array.from({ length: 4 }, () => Math.floor(Math.random() * 6) + 1);
+  return dice.reduce((sum, die) => sum + die, 0) - Math.min(...dice);
+});
 type SpeechResultEvent = { results: ArrayLike<ArrayLike<{ transcript: string }>> };
 type SpeechErrorEvent = { error: string };
 type Recognition = { lang: string; continuous: boolean; interimResults: boolean; onresult: ((event: SpeechResultEvent) => void) | null; onerror: ((event: SpeechErrorEvent) => void) | null; onend: (() => void) | null; start: () => void; stop: () => void; abort: () => void };
@@ -29,7 +71,10 @@ type SpeechWindow = Window & { SpeechRecognition?: new () => Recognition; webkit
 
 export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props) {
   const [step, setStep] = useState<Step>("name");
-  const [draft, setDraft] = useState<VoiceCreationDraft>({ name: "", className: "", race: "", background: "", alignment: "" });
+  const [draft, setDraft] = useState<VoiceCreationDraft>({
+    name: "", className: "", race: "", background: "", alignment: "", abilityMethod: "standardArray",
+    abilityScores: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 }, abilityRollTotals: [],
+  });
   const [notice, setNotice] = useState("Creating character. Name?");
   const [heard, setHeard] = useState("");
   const [error, setError] = useState("");
@@ -55,14 +100,21 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(message);
     utterance.lang = language;
-    utterance.onend = () => setListening(false);
     window.speechSynthesis.speak(utterance);
   };
   const updateDraft = (next: VoiceCreationDraft) => { draftRef.current = next; setDraft(next); };
   const prompt = (next: Step) => {
     stepRef.current = next;
     setStep(next);
-    speak(LABELS[next] + "?");
+    if (next === "abilityMethod") speak("Ability score method? Say Manual assignment, Standard array, Point buy, or Roll 4d6 drop the lowest.");
+    else if (ABILITIES.some((ability) => ability.key === next)) {
+      const method = draftRef.current.abilityMethod;
+      const extra = method === "standardArray" ? " Available scores: 15, 14, 13, 12, 10, 8."
+        : method === "pointBuy" ? " Choose a score from 8 to 15. You have 27 points in total."
+        : method === "rolling" ? " Your rolls are: " + draftRef.current.abilityRollTotals.join(", ") + ". Assign one roll to this ability."
+        : " Say a score from 3 to 20.";
+      speak(LABELS[next] + "?" + extra);
+    } else speak(LABELS[next] + "?");
   };
   const close = () => {
     recognitionRef.current?.abort();
@@ -70,22 +122,34 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     setListening(false);
     onOpenChange(false);
   };
+  const finish = (next: VoiceCreationDraft) => {
+    const message = "Ability scores entered. Continue with racial bonuses, hit points, skills, equipment, and spells.";
+    setNotice(message);
+    if ("speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined") {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(message);
+      utterance.lang = language;
+      utterance.onend = () => { onComplete(next); close(); };
+      window.speechSynthesis.speak(utterance);
+    } else { onComplete(next); close(); }
+  };
   const handleTranscript = (raw: string) => {
     const text = normalize(raw);
     setHeard(raw);
     setError("");
     if (/^(cancel|cancel creation|stop|cancelar|cancela)$/.test(text)) { speak("Creation cancelled."); close(); return; }
-    if (/^(repeat|again|repite|repetir)$/.test(text)) { speak(LABELS[stepRef.current] + "?"); return; }
+    if (/^(repeat|again|repite|repetir)$/.test(text)) { prompt(stepRef.current); return; }
     if (/^(go back|back|previous|atras|regresar|anterior)$/.test(text)) {
       const index = STEP_ORDER.indexOf(stepRef.current);
       if (index > 0) prompt(STEP_ORDER[index - 1]); else speak("This is the first step. Name?");
       return;
     }
-    if (/^(information|info|informacion|información)$/.test(text)) { speak(INFORMATION[stepRef.current]); return; }
-    if (/^(options|option|opciones|opcion|opción)$/.test(text)) {
+    if (/^(information|info|informacion)$/.test(text)) { speak(INFORMATION[stepRef.current]); return; }
+    if (/^(options|option|opciones|opcion)$/.test(text)) {
       const current = stepRef.current;
       if (current === "name") speak("Say the name you want for your character.");
-      else speak("Available " + LABELS[current].toLowerCase() + " options are: " + choicesFor(current).join(", ") + ".");
+      else if (ABILITIES.some((ability) => ability.key === current)) prompt(current);
+      else speak("Available options are: " + choicesFor(current).join(", ") + ".");
       return;
     }
     if (/^(help|ayuda)$/.test(text)) { speak("You can say your choice, Information, Options, Repeat, Go back, or Cancel creation."); return; }
@@ -94,32 +158,62 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     if (current === "name") {
       if (!raw.trim()) { speak("I didn't hear a name. Name?"); return; }
       const next = { ...draftRef.current, name: raw.trim() };
+      updateDraft(next); prompt("class"); return;
+    }
+    if (current === "abilityMethod") {
+      const method = METHODS.find((item) => normalize(item.label) === text || normalize(item.key) === text || (item.key === "rolling" && text.includes("roll")) || (item.key === "standardArray" && text.includes("standard")) || (item.key === "pointBuy" && text.includes("point")) || (item.key === "manual" && text.includes("manual")));
+      if (!method) { speak("Please choose Manual assignment, Standard array, Point buy, or Roll 4d6 drop the lowest."); return; }
+      const rolls = method.key === "rolling" ? rollAbilityScores() : [];
+      const scores = method.key === "standardArray" ? { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 }
+        : { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
+      const next = { ...draftRef.current, abilityMethod: method.key, abilityScores: scores, abilityRollTotals: rolls };
+      updateDraft(next); prompt("str"); return;
+    }
+    if (current === "class" || current === "race" || current === "background" || current === "alignment") {
+      const choices = choicesFor(current);
+      const selected = choices.find((choice) => normalize(choice) === text)
+        ?? choices.find((choice) => text.includes(normalize(choice)) || normalize(choice).includes(text));
+      if (!selected) { speak("I couldn't match that to an available " + LABELS[current].toLowerCase() + ". Say Options to hear the list, or try again."); return; }
+      const key = current === "class" ? "className" : current;
+      const next = { ...draftRef.current, [key]: selected };
       updateDraft(next);
-      prompt("class");
+      prompt(STEP_ORDER[STEP_ORDER.indexOf(current) + 1]);
       return;
     }
-    const choices = choicesFor(current);
-    const selected = choices.find((choice) => normalize(choice) === text)
-      ?? choices.find((choice) => text.includes(normalize(choice)) || normalize(choice).includes(text));
-    if (!selected) { speak("I couldn't match that to an available " + LABELS[current].toLowerCase() + ". Say Options to hear the list, or try again."); return; }
-    const key = current === "class" ? "className" : current;
-    const next = { ...draftRef.current, [key]: selected };
-    updateDraft(next);
-    const index = STEP_ORDER.indexOf(current);
-    if (index < STEP_ORDER.length - 1) prompt(STEP_ORDER[index + 1]);
-    else {
-      const message = "Basic character details saved. Continue with ability scores, hit points, skills, equipment, and spells.";
-      setNotice(message);
-      if ("speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined") {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(message);
-        utterance.lang = language;
-        utterance.onend = () => { onComplete(next); close(); };
-        window.speechSynthesis.speak(utterance);
-      } else {
-        onComplete(next);
-        close();
+
+    if (ABILITIES.some((ability) => ability.key === current)) {
+      const score = parseSpokenScore(text);
+      if (!Number.isInteger(score)) { speak("Please say a number for " + LABELS[current] + "."); return; }
+      const method = draftRef.current.abilityMethod;
+      const scores = draftRef.current.abilityScores;
+      if (method === "manual" && (score < 3 || score > 20)) { speak("Manual scores must be between 3 and 20. Try again."); return; }
+      if (method === "standardArray" && (![15, 14, 13, 12, 10, 8].includes(score) || ABILITIES.some((ability) => ability.key !== current && scores[ability.key] === score))) { speak("Use each standard array score once: 15, 14, 13, 12, 10, and 8."); return; }
+      if (method === "pointBuy") {
+        if (score < 8 || score > 15) { speak("Point buy scores must be between 8 and 15."); return; }
+        const nextScores = { ...scores, [current]: score };
+        const spent = Object.values(nextScores).reduce((sum, value) => sum + (costs[value] ?? 99), 0);
+        if (spent > 27) { speak("That would exceed the 27 point budget. Choose a lower score."); return; }
       }
+      if (method === "rolling") {
+        const remaining = [...draftRef.current.abilityRollTotals];
+        for (const ability of ABILITIES) if (ability.key !== current) {
+          const index = remaining.indexOf(scores[ability.key]);
+          if (index >= 0) remaining.splice(index, 1);
+        }
+        const index = remaining.indexOf(score);
+        if (index < 0) { speak("That number is not one of your remaining rolls. Your remaining rolls are: " + remaining.join(", ")); return; }
+      }
+      const nextScores = { ...scores, [current]: score };
+      const next = { ...draftRef.current, abilityScores: nextScores };
+      updateDraft(next);
+      if (current === "cha") {
+        speak("Charisma saved. Your ability scores are ready.");
+        finish(next);
+      } else {
+        const index = STEP_ORDER.indexOf(current);
+        prompt(STEP_ORDER[index + 1]);
+      }
+      return;
     }
   };
 
@@ -158,7 +252,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
           <div className="flex flex-wrap gap-2">
             <button type="button" className="squire-btn" onClick={() => speak(INFORMATION[step])}>Information</button>
             <button type="button" className="squire-btn" onClick={() => speak(step === "name" ? "Say the name you want for your character." : "Available options are: " + options.join(", "))}>Options</button>
-            <button type="button" className="squire-btn" onClick={() => speak(LABELS[step] + "?")}>Repeat</button>
+            <button type="button" className="squire-btn" onClick={() => prompt(step)}>Repeat</button>
           </div>
           <button type="button" className="squire-btn self-start" onClick={close}>Cancel creation</button>
           <button type="button" aria-label="Change voice language" className="squire-btn self-start" onClick={() => { const next = language === "en-US" ? "es-MX" : "en-US"; setLanguage(next); window.localStorage.setItem("squire.voice-language", next); }}>

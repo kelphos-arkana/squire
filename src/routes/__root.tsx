@@ -11,7 +11,6 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { VoiceButton } from "../components/squire/VoiceButton";
 import { AccessibilitySettings } from "../components/squire/AccessibilitySettings";
 import { AccessibilityAnnouncerProvider } from "../components/squire/AccessibilityAnnouncer";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -135,7 +134,6 @@ function RootComponent() {
         <main className="min-h-screen pb-44">
           <Outlet />
         </main>
-        <VoiceButton />
       </AccessibilitySettings>
       </AccessibilityAnnouncerProvider>
     </QueryClientProvider>

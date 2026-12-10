@@ -83,7 +83,7 @@ const spokenLevel = (value: string): number | null => {
 
 export function parseSpellCommand(character: Character, transcript: string): SpellCommand | null {
   const query = normalize(transcript);
-  const castMatch = query.match(/^(?:please\s+)?(?:cast|use|lanza|conjura|conjurar)\s+(.+?)\s*$/);
+  const castMatch = query.match(/^(?:please\s+)?(?:cast|use|lanza el hechizo|lanza|conjura|conjurar)\s+(.+?)\s*$/);
   if (!castMatch) return null;
 
   let requested = castMatch[1];

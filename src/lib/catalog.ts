@@ -244,7 +244,7 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
       const selected = setup.startingEquipmentSelections?.[choice.id] ?? [];
       if (choice.options) {
         const option = choice.options.find((candidate) => candidate.label === selected[0]);
-        if (option) selectedItems.push(...option.items);
+        if (option) { selectedItems.push(...option.items); if (option.pickFrom) for (const name of selected.slice(1, 1 + (option.pickCount ?? 1))) selectedItems.push({ name }); }
       } else if (choice.pickFrom) {
         for (const name of selected.slice(0, choice.pickCount ?? 1)) selectedItems.push({ name });
       }

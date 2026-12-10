@@ -249,7 +249,13 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
         for (const name of selected.slice(0, choice.pickCount ?? 1)) selectedItems.push({ name });
       }
     }
-    for (const selected of selectedItems) {
+    const groupedItems = new Map<string, StartingEquipmentItem>();
+    for (const item of selectedItems) {
+      const key = item.name.toLowerCase();
+      const previous = groupedItems.get(key);
+      groupedItems.set(key, { name: item.name, quantity: (previous?.quantity ?? 0) + (item.quantity ?? 1) });
+    }
+    for (const selected of groupedItems.values()) {
       const itemEntry = catalogEntries.find((entry) => entry.name.toLowerCase() === selected.name.toLowerCase())
         ?? catalogEntries.find((entry) => entry.name.toLowerCase().startsWith(selected.name.toLowerCase() + " ("));
       const origin: Origin = itemEntry ? { source: itemEntry.source, entryId: itemEntry.id } : { source: primaryClassEntry.source, entryId: primaryClassEntry.id };

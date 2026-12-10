@@ -36,9 +36,12 @@ function Index() {
       {characters === null ? null : characters.length === 0 ? (
         <div className="mx-auto mt-10 max-w-md border-2 border-foreground p-6 text-center">
           <p className="text-lg">You don't have any characters yet.</p>
-          <button className="squire-btn squire-btn-primary mt-4" onClick={() => setSetupFor(true)}>
-            <Plus aria-hidden className="size-5" /> Create your first character
-          </button>
+          <div className="mt-4 flex flex-col gap-3">
+            <button className="squire-btn squire-btn-primary justify-center" onClick={() => { setVoiceDraft(undefined); setVoiceCreationOpen(true); }}>
+              <Plus aria-hidden className="size-5" /> Create new character with voice
+            </button>
+            <button className="squire-btn justify-center" onClick={() => { setVoiceDraft(undefined); setSetupFor(true); }}>Create character manually</button>
+          </div>
         </div>
       ) : (
         <ul className="mt-8 grid grid-cols-1 gap-6 min-[420px]:grid-cols-2 md:grid-cols-3">
@@ -74,8 +77,11 @@ function Index() {
       {formFor && (
         <CharacterForm key={formFor === "new" ? "new" : formFor.id} open onOpenChange={(o) => !o && setFormFor(null)} initial={formFor === "new" ? undefined : formFor} onSubmit={submit} />
       )}
+      {voiceCreationOpen && (
+        <VoiceCharacterCreation open onOpenChange={setVoiceCreationOpen} onComplete={(draft) => { setVoiceDraft(draft); setVoiceCreationOpen(false); setSetupFor(true); }} />
+      )}
       {setupFor && (
-        <InitialSetupForm open onOpenChange={(o) => !o && setSetupFor(false)} onSubmit={(c) => { characterStore.upsert(c); setSetupFor(false); }} />
+        <InitialSetupForm key={voiceDraft ? "voice-prefilled" : "manual"} open onOpenChange={(o) => { if (!o) { setSetupFor(false); setVoiceDraft(undefined); } }} initialValues={voiceDraft} onSubmit={(c) => { characterStore.upsert(c); setSetupFor(false); setVoiceDraft(undefined); }} />
       )}
       <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
         <AlertDialogContent className="rounded-none border-2 border-foreground">

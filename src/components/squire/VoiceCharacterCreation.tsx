@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Ear, Languages, Mic, Square } from "lucide-react";
+import { Languages, Mic, Square } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SRD } from "@/lib/srd";
 
@@ -99,9 +99,18 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     const index = STEP_ORDER.indexOf(current);
     if (index < STEP_ORDER.length - 1) prompt(STEP_ORDER[index + 1]);
     else {
-      speak("Basic character details saved. Next, complete ability scores, hit points, skills, equipment, and spells.");
-      onComplete(next);
-      close();
+      const message = "Basic character details saved. Continue with ability scores, hit points, skills, equipment, and spells.";
+      setNotice(message);
+      if ("speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined") {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(message);
+        utterance.lang = language;
+        utterance.onend = () => { onComplete(next); close(); };
+        window.speechSynthesis.speak(utterance);
+      } else {
+        onComplete(next);
+        close();
+      }
     }
   };
 
@@ -146,7 +155,6 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
           <button type="button" aria-label="Change voice language" className="squire-btn self-start" onClick={() => { const next = language === "en-US" ? "es-MX" : "en-US"; setLanguage(next); window.localStorage.setItem("squire.voice-language", next); }}>
             <Languages aria-hidden className="size-4" /> {language === "en-US" ? "English" : "Español"}
           </button>
-          <div className="sr-only"><Ear aria-hidden /></div>
         </div>
       </DialogContent>
     </Dialog>

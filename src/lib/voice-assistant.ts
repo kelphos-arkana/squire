@@ -103,6 +103,29 @@ export function answerCharacterQuestion(character: Character, transcript: string
     return { text: `${character.name}'s passive perception is ${sheet.passivePerception || "not set"}.` };
   }
 
+  const attackQuestion = /\b(attack|weapon|weapons|damage|bonus|to hit|arma|armas|ataque|dan[oó]|golpe)\b/.test(query);
+  if (attackQuestion) {
+    const attacks = sheet.attacks.filter((attack) => attack.name.trim());
+    const requestedAttack = [...attacks].sort((a, b) => normalize(b.name).length - normalize(a.name).length)
+      .find((attack) => query.includes(normalize(attack.name)));
+    if (requestedAttack) {
+      const asksBonus = /\b(bonus|to hit|attack roll|bonificador|impactar|ataque)\b/.test(query);
+      const asksDamage = /\b(damage|damage die|dano|daño|golpe)\b/.test(query);
+      if (asksBonus && !asksDamage) {
+        return { text: `${requestedAttack.name} has an attack bonus of ${requestedAttack.bonus || "not set"}.` };
+      }
+      if (asksDamage && !asksBonus) {
+        return { text: `${requestedAttack.name} deals ${requestedAttack.damage || "no damage recorded"} ${requestedAttack.damageType || ""} damage.`.replace(/\s+damage$/, " damage") };
+      }
+      return { text: `${requestedAttack.name}: attack bonus ${requestedAttack.bonus || "not set"}, damage ${requestedAttack.damage || "not set"} ${requestedAttack.damageType || ""}.` };
+    }
+    if (/\b(what|which|list|show|have|my|weapons|attacks|armas)\b/.test(query) && attacks.length) {
+      return { text: `Your recorded attacks are: ${attacks.map((attack) => `${attack.name}, bonus ${attack.bonus || "not set"}, damage ${attack.damage || "not set"} ${attack.damageType || ""}`).join("; ")}.` };
+    }
+    if (!attacks.length) return { text: "You have no attacks recorded in your combat list yet." };
+    return { error: "I couldn't identify that attack. Please say its name as it appears in your combat list." };
+  }
+
   const inventoryQuestion = /\b(how many|how much|do i have|quantity|cuantos|cuantas|tengo|queda|quedan)\b/.test(query);
   if (inventoryQuestion) {
     const candidates = sheet.items.filter((item) => item.name.trim()).sort((a, b) => normalize(b.name).length - normalize(a.name).length);

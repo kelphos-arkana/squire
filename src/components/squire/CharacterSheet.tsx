@@ -171,12 +171,12 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             const currentLabel = item.quantity || "1";
             return (
               <>
-                <button type="button" className="squire-btn size-11 px-0" disabled={!validQuantity || quantity <= 0}
+                <button type="button" className="squire-btn !min-h-0 size-9 px-0 text-base leading-none" disabled={!validQuantity || quantity <= 0}
                   aria-label={`Decrease ${item.name || "item"} quantity (currently ${currentLabel})`}
                   onClick={() => set({ items: s.items.map((entry) => entry.id === item.id ? { ...entry, quantity: String(Math.max(0, quantity - 1)) } : entry) })}>
                   <span aria-hidden="true">−</span>
                 </button>
-                <button type="button" className="squire-btn size-11 px-0" disabled={!validQuantity}
+                <button type="button" className="squire-btn !min-h-0 size-9 px-0 text-base leading-none" disabled={!validQuantity}
                   aria-label={`Increase ${item.name || "item"} quantity (currently ${currentLabel})`}
                   onClick={() => set({ items: s.items.map((entry) => entry.id === item.id ? { ...entry, quantity: String(quantity + 1) } : entry) })}>
                   <span aria-hidden="true">+</span>

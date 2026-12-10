@@ -10,7 +10,10 @@ function weaponDetails(entry: (typeof SRD)[number]) {
   return { category, properties };
 }
 
-function defaultAbility(character: Character, category: string, properties: string): AbilityKey {
+function defaultAbility(character: Character, weaponName: string, category: string, properties: string): AbilityKey {
+  const hasMonkLevels = character.classes.some((entry) => entry.name.toLowerCase() === "monk" && (Number.parseInt(entry.level, 10) || 0) > 0);
+  const monkWeapon = weaponName.toLowerCase() === "shortsword" || (category.includes("simple melee") && !properties.includes("heavy") && !properties.includes("two-handed"));
+  if (hasMonkLevels && monkWeapon) return "dex";
   if (properties.includes("finesse")) {
     const str = Number.parseInt(character.sheet.abilities.str.score, 10) || 10;
     const dex = Number.parseInt(character.sheet.abilities.dex.score, 10) || 10;
@@ -51,7 +54,7 @@ export function synchronizeWeaponActions(character: Character): Character {
     const existing = attacks.find((attack) => attack.sourceItemId === item.id);
     if (existing) continue;
     const { category, properties } = weaponDetails(entry);
-    const ability = defaultAbility(character, category, properties);
+    const ability = defaultAbility(character, entry.name, category, properties);
     const proficient = isProficient(character, entry.name, category);
     const damage = entry.damage ?? "";
     attacks = [...attacks, {

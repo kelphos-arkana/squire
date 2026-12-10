@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Ear, Languages, Loader2, Mic, Square } from "lucide-react";
 import { uid, type Character } from "@/lib/character";
-import { answerCharacterQuestion, parseHitPointCommand, parseInventoryCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { rollDice } from "@/lib/actions";
+import { answerCharacterQuestion, parseAttackCommand, parseHitPointCommand, parseInventoryCommand, type AttackCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 const LABELS: Record<VoiceState, string> = {
@@ -43,6 +44,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const stateRef = useRef<VoiceState>("idle");
   const pendingRef = useRef<InventoryCommand | null>(null);
   const pendingHpRef = useRef<HitPointCommand | null>(null);
+  const pendingAttackRef = useRef<AttackCommand | null>(null);
 
   const updateState = (next: VoiceState) => {
     stateRef.current = next;
@@ -74,6 +76,42 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     setError("");
     setHeardTranscript(transcript);
     setNotice(`You said: “${transcript}”`);
+
+    const pendingAttack = pendingAttackRef.current;
+    if (pendingAttack) {
+      const answer = transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+      if (/^(yes|yeah|confirm|correct|si|confirmo|correcto)$/.test(answer)) {
+        const attack = character.sheet.attacks.find((entry) => entry.id === pendingAttack.attackId);
+        pendingAttackRef.current = null;
+        if (!attack) {
+          speak("I can no longer find that attack in your combat list. Nothing was rolled.");
+          return;
+        }
+        const mode = attack.rollMode ?? (attack.saveRequired ? "save" : "attack");
+        if (mode !== "attack" && mode !== "both") {
+          speak("This action does not use an attack roll. Nothing was rolled.");
+          return;
+        }
+        try {
+          const result = rollDice(attack.attackDie?.trim() || "d20", [attack.bonus, attack.attackModifier ?? ""]);
+          const natural = result.dice[0]?.values[0];
+          const naturalText = natural === 20 ? " Natural 20." : natural === 1 ? " Natural 1." : "";
+          const message = `Attack roll with ${attack.name}: ${result.total}.${naturalText}`;
+          setNotice(message);
+          speak(message);
+        } catch {
+          speak("I couldn't roll this attack because its die or bonus is invalid. Nothing was changed.");
+        }
+        return;
+      }
+      if (/^(no|nope|cancel|cancelar)$/.test(answer)) {
+        pendingAttackRef.current = null;
+        speak("Cancelled. No attack was rolled.");
+        return;
+      }
+      speak("Please say yes to roll the attack or no to cancel.");
+      return;
+    }
 
     const pendingHp = pendingHpRef.current;
     if (pendingHp) {
@@ -159,6 +197,15 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       return;
     }
 
+    const attackCommand = parseAttackCommand(character, transcript);
+    if (attackCommand) {
+      pendingAttackRef.current = attackCommand;
+      const confirmation = `Please confirm: roll an attack with ${attackCommand.attackName}? Say yes to roll or no to cancel.`;
+      setNotice(confirmation);
+      speak(confirmation);
+      return;
+    }
+
     const hpCommand = parseHitPointCommand(transcript);
     if (hpCommand) {
       pendingHpRef.current = hpCommand;
@@ -204,7 +251,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     }
     if (!("speechSynthesis" in window)) setError("Speech output is not available in this browser.");
     setError("");
-    setNotice(pendingRef.current ? "Listening for confirmation. Say yes or no." : "Listening. Ask about your hit points, armor class, inventory, level, or spell slots.");
+    setNotice((pendingRef.current || pendingHpRef.current || pendingAttackRef.current) ? "Listening for confirmation. Say yes or no." : "Listening. Ask about your character, inventory, attacks, or spell slots.");
     const recognition = new SpeechRecognition();
     recognition.lang = voiceLanguage;
     recognition.continuous = false;

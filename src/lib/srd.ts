@@ -50,8 +50,88 @@ const CLASS_DATA: C[] = [
   ["Warlock", "d8", ["wis", "cha"], "Light armor; simple weapons", "", "Choose 2: Arcana, Deception, History, Intimidation, Investigation, Nature, Religion", "Light crossbow and bolts or simple weapon; component pouch or arcane focus; scholar's or dungeoneer's pack; leather armor, simple weapon and two daggers", [["Otherworldly Patron", "Strike a bargain with a being of otherworldly power."], ["Pact Magic", "Cast warlock spells using Charisma; slots recover on a short rest."]], "cha", 1, "The Fiend", ["Dark One's Blessing", "When you reduce a hostile creature to 0 hit points, gain temporary hit points."]],
   ["Wizard", "d6", ["int", "wis"], "Daggers, darts, slings, quarterstaffs, light crossbows", "", "Choose 2: Arcana, History, Insight, Investigation, Medicine, Religion", "Quarterstaff or dagger; component pouch or arcane focus; scholar's or explorer's pack; spellbook", [["Spellcasting", "Cast wizard spells from your spellbook using Intelligence."], ["Arcane Recovery", "Once per day during a short rest, recover some expended spell slots."]], "int", 2, "School of Evocation", ["Sculpt Spells", "Protect chosen creatures from your evocation spells' full effect."]],
 ];
+
+const SIMPLE_MELEE = ["Club", "Dagger", "Greatclub", "Handaxe", "Javelin", "Light hammer", "Mace", "Quarterstaff", "Sickle", "Spear"];
+const SIMPLE_WEAPONS = [...SIMPLE_MELEE, "Light crossbow", "Dart", "Shortbow", "Sling"];
+const MARTIAL_MELEE = ["Battleaxe", "Flail", "Glaive", "Greataxe", "Greatsword", "Halberd", "Lance", "Longsword", "Maul", "Morningstar", "Pike", "Rapier", "Scimitar", "Shortsword", "Trident", "War pick", "Warhammer", "Whip"];
+const choices = (names: string[]) => names.map((name) => ({ label: name, items: [{ name }] }));
+const packChoices = (names: string[]) => choices(names);
+const STARTING_EQUIPMENT: Record<string, NonNullable<CatalogEntry["startingEquipment"]>> = {
+  Barbarian: { fixed: [{ name: "Explorer's pack" }, { name: "Javelin", quantity: 4 }], choices: [
+    { id: "barbarian-weapon-a", prompt: "Choose a greataxe or a martial melee weapon.", options: choices(["Greataxe", ...MARTIAL_MELEE.filter((n) => n !== "Greataxe")]) },
+    { id: "barbarian-weapon-b", prompt: "Choose two handaxes or one simple weapon.", options: [{ label: "Two handaxes", items: [{ name: "Handaxe", quantity: 2 }] }, ...choices(SIMPLE_WEAPONS)] },
+  ] },
+  Bard: { fixed: [{ name: "Diplomat's pack" }, { name: "Lute" }, { name: "Leather armor" }, { name: "Dagger" }], choices: [
+    { id: "bard-weapon", prompt: "Choose a rapier, a longsword, or a simple weapon.", options: choices(["Rapier", "Longsword", ...SIMPLE_WEAPONS]) },
+  ] },
+  Cleric: { fixed: [{ name: "Priest's pack" }, { name: "Shield" }, { name: "Holy symbol (amulet)" }], choices: [
+    { id: "cleric-weapon-a", prompt: "Choose a mace or a warhammer (warhammer requires proficiency).", options: choices(["Mace", "Warhammer"]) },
+    { id: "cleric-armor", prompt: "Choose scale mail, leather armor, or chain mail (chain mail requires proficiency).", options: choices(["Scale mail armor", "Leather armor", "Chain mail armor"]) },
+    { id: "cleric-weapon-b", prompt: "Choose a light crossbow with 20 bolts or any simple weapon.", options: [{ label: "Light crossbow and 20 bolts", items: [{ name: "Light crossbow" }, { name: "Crossbow bolts", quantity: 20 }] }, ...choices(SIMPLE_WEAPONS)] },
+  ] },
+  Druid: { fixed: [{ name: "Leather armor" }, { name: "Explorer's pack" }, { name: "Druidic focus" }], choices: [
+    { id: "druid-weapon-a", prompt: "Choose a wooden shield or any simple weapon.", options: [{ label: "Wooden shield", items: [{ name: "Shield" }] }, ...choices(SIMPLE_WEAPONS)] },
+    { id: "druid-weapon-b", prompt: "Choose a scimitar or any simple melee weapon.", options: choices(["Scimitar", ...SIMPLE_MELEE]) },
+  ] },
+  Fighter: { fixed: [], choices: [
+    { id: "fighter-armor", prompt: "Choose chain mail, or leather armor with a longbow and 20 arrows.", options: [
+      { label: "Chain mail", items: [{ name: "Chain mail armor" }] },
+      { label: "Leather armor, longbow and 20 arrows", items: [{ name: "Leather armor" }, { name: "Longbow" }, { name: "Arrows", quantity: 20 }] },
+    ] },
+    { id: "fighter-weapon-a", prompt: "Choose one martial weapon and a shield, or two martial weapons.", options: [
+      { label: "Martial weapon and shield", items: [{ name: "Longsword" }, { name: "Shield" }] },
+      { label: "Two martial weapons", items: [{ name: "Longsword" }, { name: "Battleaxe" }] },
+    ] },
+    { id: "fighter-weapon-b", prompt: "Choose a light crossbow with 20 bolts, or two handaxes.", options: [
+      { label: "Light crossbow and 20 bolts", items: [{ name: "Light crossbow" }, { name: "Crossbow bolts", quantity: 20 }] },
+      { label: "Two handaxes", items: [{ name: "Handaxe", quantity: 2 }] },
+    ] },
+    { id: "fighter-pack", prompt: "Choose a dungeoneer's pack or an explorer's pack.", options: packChoices(["Dungeoneer's pack", "Explorer's pack"]) },
+  ] },
+  Monk: { fixed: [{ name: "Dungeoneer's pack" }, { name: "Dart", quantity: 10 }], choices: [
+    { id: "monk-weapon", prompt: "Choose a shortsword or any simple weapon.", options: choices(["Shortsword", ...SIMPLE_WEAPONS]) },
+  ] },
+  Paladin: { fixed: [{ name: "Chain mail armor" }, { name: "Holy symbol (amulet)" }], choices: [
+    { id: "paladin-weapon-a", prompt: "Choose one martial weapon and a shield, or two martial weapons.", options: [
+      { label: "Martial weapon and shield", items: [{ name: "Longsword" }, { name: "Shield" }] },
+      { label: "Two martial weapons", items: [{ name: "Longsword" }, { name: "Battleaxe" }] },
+    ] },
+    { id: "paladin-weapon-b", prompt: "Choose five javelins or any simple melee weapon.", options: [{ label: "Five javelins", items: [{ name: "Javelin", quantity: 5 }] }, ...choices(SIMPLE_MELEE)] },
+    { id: "paladin-pack", prompt: "Choose a priest's pack or an explorer's pack.", options: packChoices(["Priest's pack", "Explorer's pack"]) },
+  ] },
+  Ranger: { fixed: [{ name: "Dungeoneer's pack" }, { name: "Longbow" }, { name: "Arrows", quantity: 20 }], choices: [
+    { id: "ranger-armor", prompt: "Choose scale mail or leather armor.", options: choices(["Scale mail armor", "Leather armor"]) },
+    { id: "ranger-weapons", prompt: "Choose two shortswords or two simple melee weapons.", options: [
+      { label: "Two shortswords", items: [{ name: "Shortsword", quantity: 2 }] },
+      { label: "Two simple melee weapons", items: [{ name: "Shortsword" }, { name: "Dagger" }] },
+    ] },
+  ] },
+  Rogue: { fixed: [{ name: "Burglar's pack" }, { name: "Leather armor" }, { name: "Dagger", quantity: 2 }, { name: "Thieves' tools" }], choices: [
+    { id: "rogue-weapon-a", prompt: "Choose a rapier or a shortsword.", options: choices(["Rapier", "Shortsword"]) },
+    { id: "rogue-weapon-b", prompt: "Choose a shortbow with 20 arrows, or a shortsword.", options: [
+      { label: "Shortbow and 20 arrows", items: [{ name: "Shortbow" }, { name: "Arrows", quantity: 20 }] },
+      { label: "Shortsword", items: [{ name: "Shortsword" }] },
+    ] },
+    { id: "rogue-pack", prompt: "Choose a burglar's pack, dungeoneer's pack, or explorer's pack.", options: packChoices(["Burglar's pack", "Dungeoneer's pack", "Explorer's pack"]) },
+  ] },
+  Sorcerer: { fixed: [{ name: "Dungeoneer's pack" }, { name: "Dagger", quantity: 2 }], choices: [
+    { id: "sorcerer-weapon", prompt: "Choose a light crossbow with 20 bolts or any simple weapon.", options: [{ label: "Light crossbow and 20 bolts", items: [{ name: "Light crossbow" }, { name: "Crossbow bolts", quantity: 20 }] }, ...choices(SIMPLE_WEAPONS)] },
+    { id: "sorcerer-focus", prompt: "Choose a component pouch or an arcane focus.", options: [{ label: "Component pouch", items: [{ name: "Component pouch" }] }, { label: "Arcane focus", items: [{ name: "Arcane focus (crystal)" }] }] },
+  ] },
+  Warlock: { fixed: [{ name: "Scholar's pack" }, { name: "Leather armor" }, { name: "Dagger", quantity: 2 }], choices: [
+    { id: "warlock-weapon", prompt: "Choose a light crossbow with 20 bolts or any simple weapon.", options: [{ label: "Light crossbow and 20 bolts", items: [{ name: "Light crossbow" }, { name: "Crossbow bolts", quantity: 20 }] }, ...choices(SIMPLE_WEAPONS)] },
+    { id: "warlock-focus", prompt: "Choose a component pouch or an arcane focus.", options: [{ label: "Component pouch", items: [{ name: "Component pouch" }] }, { label: "Arcane focus", items: [{ name: "Arcane focus (crystal)" }] }] },
+    { id: "warlock-simple-weapon", prompt: "Choose one simple weapon.", options: choices(SIMPLE_WEAPONS) },
+  ] },
+  Wizard: { fixed: [{ name: "Scholar's pack" }, { name: "Spellbook" }], choices: [
+    { id: "wizard-weapon", prompt: "Choose a quarterstaff or a dagger.", options: choices(["Quarterstaff", "Dagger"]) },
+    { id: "wizard-focus", prompt: "Choose a component pouch or an arcane focus.", options: [{ label: "Component pouch", items: [{ name: "Component pouch" }] }, { label: "Arcane focus", items: [{ name: "Arcane focus (crystal)" }] }] },
+    { id: "wizard-pack", prompt: "Choose a scholar's pack or an explorer's pack.", options: packChoices(["Scholar's pack", "Explorer's pack"]) },
+  ] },
+};
+
 const CLASSES = CLASS_DATA.map(([name, hitDie, saves, armorWeapons, tools, skillChoices, equipment, features, spellcasting]) =>
-  e("class", name, { hitDie, saves, armorWeapons, tools, skillChoices, details: [["Starting equipment", equipment]], traits: features.map(([n, d]) => t(n, d)), spellcasting: spellcasting || undefined }));
+  e("class", name, { hitDie, saves, armorWeapons, tools, skillChoices, details: [["Starting equipment", equipment]], startingEquipment: STARTING_EQUIPMENT[name], traits: features.map(([n, d]) => t(n, d)), spellcasting: spellcasting || undefined }));
 const SUBCLASSES = CLASS_DATA.map(([cls, , , , , , , , , , name, [fn, fd]]) => e("subclass", name, { parent: cls, traits: [t(fn, fd)] }));
 /** Level at which each SRD class chooses its subclass (D&D 5e 2014). */
 export const SUBCLASS_LEVELS: Record<string, number> = Object.fromEntries(CLASS_DATA.map(([name, , , , , , , , , level]) => [name, level]));

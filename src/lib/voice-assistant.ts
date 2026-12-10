@@ -31,7 +31,13 @@ function findItem(items: Item[], query: string): Item | undefined {
 }
 
 export function parseInventoryCommand(character: Character, transcript: string): InventoryCommand | null {
-  const query = normalize(transcript).replace(/^(please|can you|could you)\s+/, "");
+  let query = normalize(transcript).replace(/^(please|can you|could you)\s+/, "");
+
+  // Speech recognition may merge "add three" into one word, for example "Astrid".
+  // Keep these phonetic aliases narrow so ordinary conversation is not treated as a command.
+  query = query.replace(/^(astrid|ast rid|addstrid)\s+/, "add three ");
+  query = query.replace(/^(ad|at|addd)\s+/, "add ");
+
   const match = query.match(/^(add|remove|subtract|take away|agrega|agregar|anade|quita|quitar|elimina|eliminar)\s+(\d+|[a-z]+)\s+(.+?)\s*$/);
   if (!match) return null;
   const operation = /^(remove|subtract|take away|quita|quitar|elimina|eliminar)$/.test(match[1]) ? "remove" : "add";

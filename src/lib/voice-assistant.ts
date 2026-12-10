@@ -68,11 +68,11 @@ export function parseInventoryCommand(character: Character, transcript: string):
 
 export function parseHitPointCommand(transcript: string): HitPointCommand | null {
   const query = normalize(transcript);
-  const damageMatch = query.match(/^(?:i\\s+)?(?:take|receive|suffer|recibo|recibir)\\s+(\\d+|[a-z]+)\\s+(?:(?:hit|health)\\s+points?\\s+of\\s+)?(?:damage|dano)$/);
-  const healMatch = query.match(/^(?:i\\s+)?(?:heal|restore|recover|curame|cura|recupera|recuperar)\\s+(\\d+|[a-z]+)\\s+(?:hit points?|hp|health|puntos? de golpe|vida|salud)$/);
+  const damageMatch = query.match(/^(?:i\s+)?(?:take|receive|suffer|recibo|recibir)\s+(\d+|[a-z]+)\s+(?:(?:hit|health)\s+points?\s+of\s+)?(?:damage|dano)$/);
+  const healMatch = query.match(/^(?:i\s+)?(?:heal|restore|recover|curame|cura|recupera|recuperar)\s+(\d+|[a-z]+)\s+(?:hit points?|hp|health|puntos? de golpe|vida|salud)$/);
   const match = damageMatch ?? healMatch;
   if (!match) return null;
-  const amount = /^\\d+$/.test(match[1]) ? Number(match[1]) : spokenNumbers[match[1]];
+  const amount = /^\d+$/.test(match[1]) ? Number(match[1]) : spokenNumbers[match[1]];
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > 9999) return null;
   return { operation: damageMatch ? "damage" : "heal", amount };
 }

@@ -26,7 +26,7 @@ export const SOURCE_LABEL: Record<Source, string> = { official: "Official – SR
 
 /** Structured fields are optional so homebrew can be anything; they also feed future (optional) calculations. */
 export interface StartingEquipmentItem { name: string; quantity?: number }
-export interface StartingEquipmentOption { label: string; items: StartingEquipmentItem[] }
+export interface StartingEquipmentOption { label: string; items: StartingEquipmentItem[]; pickFrom?: string[]; pickCount?: number }
 export interface StartingEquipmentChoice { id: string; prompt: string; options?: StartingEquipmentOption[]; pickFrom?: string[]; pickCount?: number }
 export interface StartingEquipment { fixed: StartingEquipmentItem[]; choices: StartingEquipmentChoice[] }
 

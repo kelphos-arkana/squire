@@ -50,7 +50,7 @@ export function answerCharacterQuestion(character: Character, transcript: string
     return { error: "I couldn't identify that item in your backpack. Please say its name." };
   }
 
-  const slotMatch = query.match(/(?:level|nivel)\s*(\\d+)/);
+  const slotMatch = query.match(/(?:level|nivel)\s*(\d+)/);
   if (/\b(spell slots|slots|spell slot|espacios de conjuro|espacios de hechizo)\b/.test(query)) {
     const requestedLevel = slotMatch ? Number(slotMatch[1]) : 0;
     const slot = requestedLevel > 0 ? sheet.spellLevels[requestedLevel] : undefined;

@@ -1,6 +1,7 @@
 import type { Character, Item } from "./character";
 
 export type VoiceAnswer = { text: string } | { error: string };
+export type InventoryCommand = { operation: "add" | "remove"; quantity: number; itemName: string; itemId?: string };
 
 const normalize = (value: string) =>
   value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
@@ -19,6 +20,22 @@ function findItem(items: Item[], query: string): Item | undefined {
     const nameWords = name.split(" ").filter((word) => word.length > 1);
     return nameWords.length > 0 && nameWords.every((word) => queryWords.has(word));
   });
+}
+
+export function parseInventoryCommand(character: Character, transcript: string): InventoryCommand | null {
+  const query = normalize(transcript);
+  const match = query.match(/^(add|remove|subtract|take away|agrega|agregar|anade|añade|quita|quitar|elimina|eliminar)\s+(\d+)\s+(.+?)\s*$/);
+  if (!match) return null;
+  const operation = /^(remove|subtract|take away|quita|quitar|elimina|eliminar)$/.test(match[1]) ? "remove" : "add";
+  const quantity = Number(match[2]);
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 9999) return null;
+  const itemQuery = match[3]
+    .replace(/\b(to my inventory|to inventory|in my backpack|from my backpack|from inventory|a mi inventario|a la mochila|de mi mochila|del inventario)\b/g, "")
+    .trim();
+  if (!itemQuery) return null;
+  const existing = findItem(character.sheet.items, itemQuery);
+  if (operation === "remove" && !existing) return null;
+  return { operation, quantity, itemName: existing?.name ?? itemQuery, ...(existing ? { itemId: existing.id } : {}) };
 }
 
 export function answerCharacterQuestion(character: Character, transcript: string): VoiceAnswer {

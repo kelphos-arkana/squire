@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Ear, Loader2, Mic, Square } from "lucide-react";
-import type { Character } from "@/lib/character";
-import { answerCharacterQuestion } from "@/lib/voice-assistant";
+import { uid, type Character } from "@/lib/character";
+import { answerCharacterQuestion, parseInventoryCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 const LABELS: Record<VoiceState, string> = {
@@ -30,12 +30,13 @@ type SpeechWindow = Window & {
   webkitSpeechRecognition?: BrowserSpeechRecognitionConstructor;
 };
 
-export function VoiceButton({ character }: { character: Character }) {
+export function VoiceButton({ character, onChange }: { character: Character; onChange: (c: Character) => void }) {
   const [state, setState] = useState<VoiceState>("idle");
   const [notice, setNotice] = useState("Tap the button and ask about your character.");
   const [error, setError] = useState("");
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const stateRef = useRef<VoiceState>("idle");
+  const pendingRef = useRef<InventoryCommand | null>(null);
 
   const updateState = (next: VoiceState) => {
     stateRef.current = next;
@@ -58,10 +59,74 @@ export function VoiceButton({ character }: { character: Character }) {
     window.speechSynthesis.speak(utterance);
   };
 
+  const clearPending = () => {
+    pendingRef.current = null;
+  };
+
   const handleTranscript = (transcript: string) => {
     updateState("processing");
     setError("");
     setNotice(`You said: “${transcript}”`);
+
+    const pending = pendingRef.current;
+    if (pending) {
+      const answer = transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+      if (/^(yes|yeah|confirm|correct|si|sí|confirmo|correcto)$/.test(answer)) {
+        const items = [...character.sheet.items];
+        const index = pending.itemId ? items.findIndex((item) => item.id === pending.itemId) : -1;
+        if (pending.operation === "add") {
+          if (index >= 0) {
+            const current = Number(items[index].quantity);
+            if (!Number.isSafeInteger(current) || current < 0) {
+              clearPending();
+              speak("The current quantity is invalid. Nothing was changed.");
+              return;
+            }
+            items[index] = { ...items[index], quantity: String(current + pending.quantity) };
+          } else {
+            items.push({ id: uid(), name: pending.itemName, quantity: String(pending.quantity), notes: "" });
+          }
+        } else {
+          const current = Number(items[index]?.quantity);
+          if (index < 0 || !Number.isSafeInteger(current) || current < pending.quantity) {
+            clearPending();
+            speak("There are not enough items in your backpack. Nothing was changed.");
+            return;
+          }
+          items[index] = { ...items[index], quantity: String(current - pending.quantity) };
+        }
+        onChange({ ...character, sheet: { ...character.sheet, items } });
+        const updated = pending.operation === "add"
+          ? `Added ${pending.quantity} ${pending.itemName}. Your new quantity is ${(index >= 0 ? Number(items[index].quantity) : pending.quantity)}.`
+          : `Removed ${pending.quantity} ${pending.itemName}. Your new quantity is ${items[index].quantity}.`;
+        clearPending();
+        setNotice(updated);
+        speak(updated);
+        return;
+      }
+      if (/^(no|nope|cancel|cancelar)$/.test(answer)) {
+        clearPending();
+        speak("Cancelled. Your backpack was not changed.");
+        return;
+      }
+      speak("Please say yes to confirm or no to cancel.");
+      return;
+    }
+
+    const command = parseInventoryCommand(character, transcript);
+    if (command) {
+      const current = command.itemId ? Number(character.sheet.items.find((item) => item.id === command.itemId)?.quantity) || 0 : 0;
+      if (command.operation === "remove" && current < command.quantity) {
+        speak(`You only have ${current} ${command.itemName}. Nothing was changed.`);
+        return;
+      }
+      pendingRef.current = command;
+      const confirmation = `Please confirm: ${command.operation} ${command.quantity} ${command.itemName} ${command.operation === "add" ? "to" : "from"} your backpack. Say yes to confirm or no to cancel.`;
+      setNotice(confirmation);
+      speak(confirmation);
+      return;
+    }
+
     const answer = answerCharacterQuestion(character, transcript);
     if ("error" in answer) {
       setError(answer.error);
@@ -80,11 +145,9 @@ export function VoiceButton({ character }: { character: Character }) {
       setNotice(message);
       return;
     }
-    if (!("speechSynthesis" in window)) {
-      setError("Speech output is not available in this browser.");
-    }
+    if (!("speechSynthesis" in window)) setError("Speech output is not available in this browser.");
     setError("");
-    setNotice("Listening. Ask about your hit points, armor class, inventory, level, or spell slots.");
+    setNotice(pendingRef.current ? "Listening for confirmation. Say yes or no." : "Listening. Ask about your hit points, armor class, inventory, level, or spell slots.");
     const recognition = new SpeechRecognition();
     recognition.lang = navigator.language || "en-US";
     recognition.continuous = false;

@@ -154,11 +154,14 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
               slotToSpend = { type: "pact", level: chosen };
             } else {
               const regular = character.sheet.spellLevels[chosen];
-              if (!regular || (Number.parseInt(regular.current, 10) || 0) < 1) {
+              if (regular && (Number.parseInt(regular.current, 10) || 0) > 0) {
+                slotToSpend = { type: "regular", level: chosen };
+              } else if (pactLevel === chosen && pactCurrent > 0) {
+                slotToSpend = { type: "pact", level: chosen };
+              } else {
                 speak("You don't have an available level " + chosen + " spell slot. No slot was spent.");
                 return;
               }
-              slotToSpend = { type: "regular", level: chosen };
             }
           } else {
             const regularLevel = character.sheet.spellLevels.findIndex((level, index) =>

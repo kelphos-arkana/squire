@@ -373,6 +373,9 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
               (subraceAbilityEntry?.abilityBonuses?.[a.key] ?? 0)
             ])) as Partial<Record<AbilityKey, number>>}
             choiceBonus={raceAbilityEntry?.abilityBonusChoices ?? subraceAbilityEntry?.abilityBonusChoices}
+            initialBase={initialValues?.abilityScores}
+            initialMethod={initialValues?.abilityMethod}
+            initialRollTotals={initialValues?.abilityRollTotals}
             onChange={(base, choices, method, confirmed) => {
               setAbilityScores(base); setAbilityChoices(choices); setAbilityMethod(method);
               setAbilityConfirmed(!!confirmed);

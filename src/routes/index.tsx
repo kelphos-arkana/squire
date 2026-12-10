@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Pencil, Plus, Trash2, UserRound } from "lucide-react";
+import { Mic, Pencil, Plus, Trash2, UserRound } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -64,10 +64,15 @@ function Index() {
               </div>
             </li>
           ))}
-          <li>
-            <button onClick={() => { setVoiceDraft(undefined); setVoiceCreationOpen(true); }} className="squire-card flex aspect-[3/4] w-full flex-col items-start justify-between p-4 text-left hover:bg-accent">
+          <li className="grid grid-cols-1 gap-3">
+            <button onClick={() => { setVoiceDraft(undefined); setVoiceCreationOpen(true); }} className="squire-card flex aspect-[3/2] w-full flex-col items-start justify-between p-4 text-left hover:bg-accent">
               <span className="font-display text-2xl font-semibold leading-tight">New character<br /><span className="text-base">Create with voice</span></span>
-              <Plus aria-hidden className="size-20 self-center" strokeWidth={1.5} />
+              <Mic aria-hidden className="size-12 self-center" strokeWidth={1.5} />
+              <span />
+            </button>
+            <button onClick={() => { setVoiceDraft(undefined); setSetupFor(true); }} className="squire-card flex aspect-[3/2] w-full flex-col items-start justify-between p-4 text-left hover:bg-accent">
+              <span className="font-display text-2xl font-semibold leading-tight">New character<br /><span className="text-base">Create manually</span></span>
+              <Pencil aria-hidden className="size-12 self-center" strokeWidth={1.5} />
               <span />
             </button>
           </li>

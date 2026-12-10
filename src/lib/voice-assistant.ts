@@ -24,7 +24,7 @@ function findItem(items: Item[], query: string): Item | undefined {
 
 export function parseInventoryCommand(character: Character, transcript: string): InventoryCommand | null {
   const query = normalize(transcript);
-  const match = query.match(/^(add|addd|remove|subtract|take away|agrega|agregar|anade|añade|quita|quitar|elimina|eliminar)\s+(\d+)\s+(.+?)\s*$/);
+  const match = query.match(/^(add|remove|subtract|take away|agrega|agregar|anade|añade|quita|quitar|elimina|eliminar)\s+(\d+)\s+(.+?)\s*$/);
   if (!match) return null;
   const operation = /^(remove|subtract|take away|quita|quitar|elimina|eliminar)$/.test(match[1]) ? "remove" : "add";
   const quantity = Number(match[2]);

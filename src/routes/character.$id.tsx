@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { ConnectedSheet } from "@/components/squire/ConnectedSheet";
+import { VoiceButton } from "@/components/squire/VoiceButton";
 import { characterStore, useCharacters } from "@/lib/character";
 
 export const Route = createFileRoute("/character/$id")({
@@ -48,6 +49,7 @@ function SheetPage() {
             </p>
           </header>
           <ConnectedSheet key={c.id} character={c} onChange={characterStore.upsert} />
+          <VoiceButton character={c} />
         </>
       )}
     </div>

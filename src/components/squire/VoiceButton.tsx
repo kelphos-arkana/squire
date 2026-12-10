@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Ear, Loader2, Mic, Square } from "lucide-react";
+import { Ear, Languages, Loader2, Mic, Square } from "lucide-react";
 import { uid, type Character } from "@/lib/character";
 import { answerCharacterQuestion, parseInventoryCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
@@ -35,6 +35,10 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const [notice, setNotice] = useState("Tap the button and ask about your character.");
   const [heardTranscript, setHeardTranscript] = useState("");
   const [error, setError] = useState("");
+  const [voiceLanguage, setVoiceLanguage] = useState<"en-US" | "es-MX">(() => {
+    if (typeof window === "undefined") return "en-US";
+    return window.localStorage.getItem("squire.voice-language") === "es-MX" ? "es-MX" : "en-US";
+  });
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const stateRef = useRef<VoiceState>("idle");
   const pendingRef = useRef<InventoryCommand | null>(null);
@@ -52,7 +56,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     }
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(message);
-    utterance.lang = navigator.language || "en-US";
+    utterance.lang = voiceLanguage;
     utterance.rate = 1;
     utterance.onend = () => updateState("idle");
     utterance.onerror = () => updateState("idle");
@@ -151,7 +155,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     setError("");
     setNotice(pendingRef.current ? "Listening for confirmation. Say yes or no." : "Listening. Ask about your hit points, armor class, inventory, level, or spell slots.");
     const recognition = new SpeechRecognition();
-    recognition.lang = navigator.language || "en-US";
+    recognition.lang = voiceLanguage;
     recognition.continuous = false;
     recognition.interimResults = false;
     recognition.onresult = (event) => {
@@ -200,6 +204,10 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     startListening();
   };
 
+  useEffect(() => {
+    window.localStorage.setItem("squire.voice-language", voiceLanguage);
+  }, [voiceLanguage]);
+
   useEffect(() => () => {
     recognitionRef.current?.abort();
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
@@ -213,6 +221,15 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         <p className="text-sm">{notice}</p>
         {error && <p className="text-sm font-semibold text-destructive">{error}</p>}
       </div>
+      <button
+        type="button"
+        onClick={() => setVoiceLanguage((current) => current === "en-US" ? "es-MX" : "en-US")}
+        aria-label={`Voice language: ${voiceLanguage === "en-US" ? "English" : "Spanish"}. Change language`}
+        className="pointer-events-auto inline-flex min-h-10 items-center gap-2 rounded-full border bg-background/90 px-4 text-sm font-semibold shadow-sm"
+      >
+        <Languages aria-hidden className="size-4" />
+        {voiceLanguage === "en-US" ? "English" : "Español"}
+      </button>
       <button
         type="button"
         data-state={state}

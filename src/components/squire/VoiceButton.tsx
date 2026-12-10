@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Ear, Languages, Loader2, Mic, Square } from "lucide-react";
 import { uid, type Character } from "@/lib/character";
 import { rollDice } from "@/lib/actions";
-import { answerCharacterQuestion, isDamageRollCommand, parseAttackCommand, parseHitPointCommand, parseInventoryCommand, type AttackCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, isDamageRollCommand, parseAttackCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 const LABELS: Record<VoiceState, string> = {
@@ -45,7 +45,9 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const pendingRef = useRef<InventoryCommand | null>(null);
   const pendingHpRef = useRef<HitPointCommand | null>(null);
   const pendingAttackRef = useRef<AttackCommand | null>(null);
+  const pendingSpellRef = useRef<SpellCommand | null>(null);
   const lastAttackRef = useRef<string | null>(null);
+  const lastSpellRef = useRef<string | null>(null);
 
   const updateState = (next: VoiceState) => {
     stateRef.current = next;
@@ -80,20 +82,35 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
 
     // The most recent attack can receive a damage roll only as the very next voice command.
     // Any other command abandons that opportunity and is handled normally below.
-    if (lastAttackRef.current) {
+    if (lastAttackRef.current || lastSpellRef.current) {
       if (isDamageRollCommand(transcript)) {
         const lastAttackId = lastAttackRef.current;
+        const lastSpellId = lastSpellRef.current;
         lastAttackRef.current = null;
-        const attack = character.sheet.attacks.find((entry) => entry.id === lastAttackId);
-        if (!attack || !attack.damage.trim()) {
-          speak("I couldn't find damage dice for your last attack. Nothing was rolled.");
+        lastSpellRef.current = null;
+        const attack = lastAttackId ? character.sheet.attacks.find((entry) => entry.id === lastAttackId) : undefined;
+        const spellEntry = lastSpellId ? character.sheet.spellLevels.flatMap((level, index) => level.spells.map((spell) => ({ spell, level: index }))).find(({ spell }) => spell.id === lastSpellId) : undefined;
+        const action = attack ?? spellEntry?.spell;
+        if (!action || !action.damage.trim()) {
+          speak("I couldn't find damage dice for your last action. Nothing was rolled.");
           return;
         }
         try {
-          const ability = character.statistics?.links?.[attack.id]?.ability;
-          const damageAbilityModifier = ability ? character.sheet.abilities[ability]?.mod ?? "" : "";
-          const result = rollDice(attack.damage, [attack.damageModifier ?? "", damageAbilityModifier]);
-          const message = `Damage roll with ${attack.name}: ${result.total}${attack.damageType ? ` ${attack.damageType}` : ""}.`;
+          let abilityModifier = "";
+          if (attack) {
+            const ability = character.statistics?.links?.[attack.id]?.ability;
+            abilityModifier = ability ? character.sheet.abilities[ability]?.mod ?? "" : "";
+          } else if (spellEntry?.spell.damageAbilityModifier) {
+            const spell = spellEntry.spell;
+            const link = character.statistics?.links?.[spell.id];
+            const fallback = character.sheet.spellLists.find((list) => list.className.toLowerCase() === (spell.spellcastingClass ?? "").toLowerCase())?.abilityKey
+              ?? ({ strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha" } as Record<string, "str" | "dex" | "con" | "int" | "wis" | "cha">)[spell.castingAttribute?.toLowerCase() ?? ""]
+              ?? (["str", "dex", "con", "int", "wis", "cha"].includes(spell.castingAttribute?.toLowerCase() ?? "") ? spell.castingAttribute?.toLowerCase() as "str" | "dex" | "con" | "int" | "wis" | "cha" : undefined);
+            const ability = link?.ability ?? fallback;
+            abilityModifier = ability ? character.sheet.abilities[ability]?.mod ?? "" : "";
+          }
+          const result = rollDice(action.damage, [action.damageModifier ?? "", abilityModifier]);
+          const message = `Damage roll with ${action.name}: ${result.total}${action.damageType ? ` ${action.damageType}` : ""}.`;
           setNotice(message);
           speak(message);
         } catch {
@@ -102,6 +119,58 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         return;
       }
       lastAttackRef.current = null;
+      lastSpellRef.current = null;
+    }
+
+    const pendingSpell = pendingSpellRef.current;
+    if (pendingSpell) {
+      const answer = transcript.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
+      if (/^(yes|yeah|confirm|correct|si|confirmo|correcto)$/.test(answer)) {
+        const entry = character.sheet.spellLevels.flatMap((level, index) => level.spells.map((spell) => ({ spell, level: index }))).find(({ spell }) => spell.id === pendingSpell.spellId);
+        pendingSpellRef.current = null;
+        if (!entry) {
+          speak("I can no longer find that spell in your combat list. Nothing was rolled.");
+          return;
+        }
+        const spell = entry.spell;
+        const mode = spell.rollMode ?? "neither";
+        try {
+          if (mode === "attack" || mode === "both") {
+            const result = rollDice(spell.attackDie?.trim() || "d20", [spell.bonus ?? "", spell.attackModifier ?? ""]);
+            const natural = result.dice[0]?.values[0];
+            const naturalText = natural === 20 ? " Natural 20." : natural === 1 ? " Natural 1." : "";
+            lastSpellRef.current = spell.id;
+            const message = `Spell attack with ${spell.name}: ${result.total}.${naturalText} If you hit, say Roll for damage.`;
+            setNotice(message);
+            speak(message);
+            return;
+          }
+          if (mode === "save") {
+            lastSpellRef.current = spell.id;
+            const message = `${spell.name}: the target must make a ${spell.saveAbility || "saving"} saving throw against DC ${spell.saveDC || "not set"}. If you want to roll its damage, say Roll for damage.`;
+            setNotice(message);
+            speak(message);
+            return;
+          }
+          if (mode === "both") {
+            lastSpellRef.current = spell.id;
+          }
+          lastSpellRef.current = spell.id;
+          const message = `Casting ${spell.name}. ${spell.effects || spell.description || "No additional effect is recorded."} If you want to roll its damage, say Roll for damage.`;
+          setNotice(message);
+          speak(message);
+        } catch {
+          speak("I couldn't resolve this spell because its roll settings or modifiers are invalid. Nothing was changed.");
+        }
+        return;
+      }
+      if (/^(no|nope|cancel|cancelar)$/.test(answer)) {
+        pendingSpellRef.current = null;
+        speak("Cancelled. The spell was not cast.");
+        return;
+      }
+      speak("Please say yes to confirm or no to cancel.");
+      return;
     }
 
     const pendingAttack = pendingAttackRef.current;
@@ -225,6 +294,15 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       return;
     }
 
+    const spellCommand = parseSpellCommand(character, transcript);
+    if (spellCommand) {
+      pendingSpellRef.current = spellCommand;
+      const confirmation = `Please confirm: cast ${spellCommand.spellName}? Say yes to cast or no to cancel.`;
+      setNotice(confirmation);
+      speak(confirmation);
+      return;
+    }
+
     const attackCommand = parseAttackCommand(character, transcript);
     if (attackCommand) {
       pendingAttackRef.current = attackCommand;
@@ -279,7 +357,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     }
     if (!("speechSynthesis" in window)) setError("Speech output is not available in this browser.");
     setError("");
-    setNotice((pendingRef.current || pendingHpRef.current || pendingAttackRef.current) ? "Listening for confirmation. Say yes or no." : "Listening. Ask about your character, inventory, attacks, or spell slots.");
+    setNotice((pendingRef.current || pendingHpRef.current || pendingAttackRef.current || pendingSpellRef.current) ? "Listening for confirmation. Say yes or no." : "Listening. Ask about your character, inventory, attacks, or spell slots.");
     const recognition = new SpeechRecognition();
     recognition.lang = voiceLanguage;
     recognition.continuous = false;

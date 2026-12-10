@@ -156,7 +156,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
             lastSpellRef.current = spell.id;
           }
           lastSpellRef.current = spell.id;
-          const message = `Casting ${spell.name}. ${spell.effects || spell.description || "No additional effect is recorded."} If you want to roll its damage, say Roll for damage.`;
+          const message = `Casting ${spell.name}. ${spell.description || "No additional effect is recorded."} If you want to roll its damage, say Roll for damage.`;
           setNotice(message);
           speak(message);
         } catch {

@@ -33,6 +33,7 @@ type SpeechWindow = Window & {
 export function VoiceButton({ character, onChange }: { character: Character; onChange: (c: Character) => void }) {
   const [state, setState] = useState<VoiceState>("idle");
   const [notice, setNotice] = useState("Tap the button and ask about your character.");
+  const [heardTranscript, setHeardTranscript] = useState("");
   const [error, setError] = useState("");
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const stateRef = useRef<VoiceState>("idle");
@@ -66,6 +67,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const handleTranscript = (transcript: string) => {
     updateState("processing");
     setError("");
+    setHeardTranscript(transcript);
     setNotice(`You said: “${transcript}”`);
 
     const pending = pendingRef.current;
@@ -207,6 +209,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 bg-linear-to-t from-background via-background/95 to-transparent px-4 pb-4 pt-6">
       <div className="pointer-events-auto max-w-md text-center" aria-live="polite" aria-atomic="true">
+        {heardTranscript && <p className="text-xs opacity-70">Heard: “{heardTranscript}”</p>}
         <p className="text-sm">{notice}</p>
         {error && <p className="text-sm font-semibold text-destructive">{error}</p>}
       </div>

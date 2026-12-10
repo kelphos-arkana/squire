@@ -67,6 +67,23 @@ export function parseInventoryCommand(character: Character, transcript: string):
 }
 
 export type AttackCommand = { attackId: string; attackName: string };
+export type SpellCommand = { spellId: string; spellName: string; level: number };
+
+export function parseSpellCommand(character: Character, transcript: string): SpellCommand | null {
+  const query = normalize(transcript);
+  const match = query.match(/^(?:please\s+)?(?:cast|use|lanza|lanza el hechizo|conjura|conjurar)\s+(.+?)\s*$/);
+  if (!match) return null;
+  const requested = match[1].replace(/^(?:my|the|a|an|mi|el|la)\s+/, "").trim();
+  if (!requested) return null;
+  const available = character.sheet.spellLevels.flatMap((level, index) =>
+    level.spells
+      .filter((spell) => (spell.spellKind !== "prepared" && spell.spellKind !== "spellbook" || spell.prepared) && (spell.damage ?? "").trim() && !(spell.damageType ?? "").toLowerCase().includes("healing") && (spell.damageType ?? "").toLowerCase() !== "hit points affected")
+      .map((spell) => ({ spell, level: index })),
+  );
+  const found = [...available].sort((a, b) => normalize(b.spell.name).length - normalize(a.spell.name).length)
+    .find(({ spell }) => normalize(spell.name) === requested || requested.includes(normalize(spell.name)));
+  return found ? { spellId: found.spell.id, spellName: found.spell.name, level: found.level } : null;
+}
 
 export function isDamageRollCommand(transcript: string): boolean {
   const query = normalize(transcript);

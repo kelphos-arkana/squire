@@ -91,7 +91,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         const attack = lastAttackId ? character.sheet.attacks.find((entry) => entry.id === lastAttackId) : undefined;
         const spellEntry = lastSpellId ? character.sheet.spellLevels.flatMap((level, index) => level.spells.map((spell) => ({ spell, level: index }))).find(({ spell }) => spell.id === lastSpellId) : undefined;
         const action = attack ?? spellEntry?.spell;
-        if (!action || !action.damage.trim()) {
+        if (!action || !(action.damage ?? "").trim()) {
           speak("I couldn't find damage dice for your last action. Nothing was rolled.");
           return;
         }
@@ -109,7 +109,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
             const ability = link?.ability ?? fallback;
             abilityModifier = ability ? character.sheet.abilities[ability]?.mod ?? "" : "";
           }
-          const result = rollDice(action.damage, [action.damageModifier ?? "", abilityModifier]);
+          const result = rollDice(action.damage ?? "", [action.damageModifier ?? "", abilityModifier]);
           const message = `Damage roll with ${action.name}: ${result.total}${action.damageType ? ` ${action.damageType}` : ""}.`;
           setNotice(message);
           speak(message);

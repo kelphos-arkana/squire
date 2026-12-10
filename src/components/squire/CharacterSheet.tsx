@@ -15,6 +15,7 @@ import { getSpellcastingProgress } from "@/lib/spell-progression";
 import { abilityModifier } from "@/lib/statistics";
 import { LevelUpDialog } from "./LevelUpDialog";
 import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
+import { synchronizeWeaponActions } from "@/lib/weapon-actions";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
 
@@ -27,6 +28,10 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
   const totalLevel = Math.max(1, Math.min(20, Number.parseInt(character.level, 10) || 1));
   const currentXP = Math.max(0, Number.parseInt(s.xp, 10) || 0);
   const nextLevelXP = totalLevel < 20 ? XP_THRESHOLDS[totalLevel] : null;
+  useEffect(() => {
+    const synchronized = synchronizeWeaponActions(character);
+    if (synchronized !== character) onChange(synchronized);
+  }, [character, onChange]);
   useEffect(() => {
     const synchronized = synchronizeSpellSlots(character);
     if (synchronized !== character) onChange(synchronized);

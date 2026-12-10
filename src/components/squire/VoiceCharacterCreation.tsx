@@ -46,6 +46,20 @@ const choicesFor = (step: Step) => step === "class" || step === "race" || step =
   ? SRD.filter((entry) => entry.category === step).map((entry) => entry.name).sort((a, b) => a.localeCompare(b))
   : step === "alignment" ? ALIGNMENTS : step === "abilityMethod" ? METHODS.map((method) => method.label) : [];
 const costs: Record<number, number> = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
+const spokenNumbers: Record<string, number> = {
+  three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
+  seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20,
+  tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10,
+  once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16,
+  diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20,
+};
+const parseSpokenScore = (text: string) => {
+  const digit = text.match(/\\d+/)?.[0];
+  if (digit) return Number(digit);
+  const word = text.split(" ").find((part) => spokenNumbers[part] !== undefined);
+  return word ? spokenNumbers[word] : NaN;
+};
 const rollAbilityScores = () => Array.from({ length: 6 }, () => {
   const dice = Array.from({ length: 4 }, () => Math.floor(Math.random() * 6) + 1);
   return dice.reduce((sum, die) => sum + die, 0) - Math.min(...dice);
@@ -192,14 +206,12 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       const nextScores = { ...scores, [current]: score };
       const next = { ...draftRef.current, abilityScores: nextScores };
       updateDraft(next);
-      const index = STEP_ORDER.indexOf(current);
-      if (index < STEP_ORDER.length - 1) {
-        const following = STEP_ORDER[index + 1];
-        if (following === "cha") {
-          // The final ability is still confirmed in the ordinary setup form, where racial choices are applied.
-          speak("Charisma saved. Your ability scores are ready.");
-          finish(next);
-        } else prompt(following);
+      if (current === "cha") {
+        speak("Charisma saved. Your ability scores are ready.");
+        finish(next);
+      } else {
+        const index = STEP_ORDER.indexOf(current);
+        prompt(STEP_ORDER[index + 1]);
       }
       return;
     }

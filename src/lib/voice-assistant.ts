@@ -68,6 +68,11 @@ export function parseInventoryCommand(character: Character, transcript: string):
 
 export type AttackCommand = { attackId: string; attackName: string };
 
+export function isDamageRollCommand(transcript: string): boolean {
+  const query = normalize(transcript);
+  return /^(?:please )?(?:roll for damage|roll damage|roll the damage|damage roll|tira (?:el )?dano|tirar (?:el )?dano|lanza (?:el )?dano)$/.test(query);
+}
+
 export function parseAttackCommand(character: Character, transcript: string): AttackCommand | null {
   const query = normalize(transcript);
   const match = query.match(/^(?:please\s+)?(?:attack with|make an attack with|use|ataco con|atacar con|ataca con)\s+(.+?)\s*$/);

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Ear, Languages, Loader2, Mic, Square } from "lucide-react";
 import { uid, type Character } from "@/lib/character";
 import { rollDice } from "@/lib/actions";
-import { answerCharacterQuestion, parseAttackCommand, parseHitPointCommand, parseInventoryCommand, type AttackCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, isDamageRollCommand, parseAttackCommand, parseHitPointCommand, parseInventoryCommand, type AttackCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 const LABELS: Record<VoiceState, string> = {
@@ -45,6 +45,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const pendingRef = useRef<InventoryCommand | null>(null);
   const pendingHpRef = useRef<HitPointCommand | null>(null);
   const pendingAttackRef = useRef<AttackCommand | null>(null);
+  const lastAttackRef = useRef<string | null>(null);
 
   const updateState = (next: VoiceState) => {
     stateRef.current = next;
@@ -77,6 +78,32 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     setHeardTranscript(transcript);
     setNotice(`You said: “${transcript}”`);
 
+    // The most recent attack can receive a damage roll only as the very next voice command.
+    // Any other command abandons that opportunity and is handled normally below.
+    if (lastAttackRef.current) {
+      if (isDamageRollCommand(transcript)) {
+        const lastAttackId = lastAttackRef.current;
+        lastAttackRef.current = null;
+        const attack = character.sheet.attacks.find((entry) => entry.id === lastAttackId);
+        if (!attack || !attack.damage.trim()) {
+          speak("I couldn't find damage dice for your last attack. Nothing was rolled.");
+          return;
+        }
+        try {
+          const ability = character.statistics?.links?.[attack.id]?.ability;
+          const damageAbilityModifier = ability ? character.sheet.abilities[ability]?.mod ?? "" : "";
+          const result = rollDice(attack.damage, [attack.damageModifier ?? "", damageAbilityModifier]);
+          const message = `Damage roll with ${attack.name}: ${result.total}${attack.damageType ? ` ${attack.damageType}` : ""}.`;
+          setNotice(message);
+          speak(message);
+        } catch {
+          speak("I couldn't roll this damage because its dice or modifiers are invalid. Nothing was changed.");
+        }
+        return;
+      }
+      lastAttackRef.current = null;
+    }
+
     const pendingAttack = pendingAttackRef.current;
     if (pendingAttack) {
       const answer = transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -96,7 +123,8 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           const result = rollDice(attack.attackDie?.trim() || "d20", [attack.bonus, attack.attackModifier ?? ""]);
           const natural = result.dice[0]?.values[0];
           const naturalText = natural === 20 ? " Natural 20." : natural === 1 ? " Natural 1." : "";
-          const message = `Attack roll with ${attack.name}: ${result.total}.${naturalText}`;
+          lastAttackRef.current = attack.id;
+          const message = `Attack roll with ${attack.name}: ${result.total}.${naturalText} If you hit, say Roll for damage.`;
           setNotice(message);
           speak(message);
         } catch {

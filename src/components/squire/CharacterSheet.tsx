@@ -483,8 +483,10 @@ function ProfList({ rows, onChange, kind, character, onCharacterChange }: { rows
 
 function SpellLevelGroup({ index, level, onChange, onSave, character, onCharacterChange }: { index: number; level: SpellLevel; onChange: (l: SpellLevel) => void; onSave: (a: Action) => void; character: Character; onCharacterChange: (c: Character) => void }) {
   const title = index === 0 ? "Cantrips" : `Level ${index}`;
+  const unpreparedBookSpells = level.spells.filter((spell) => spell.spellKind === "spellbook" && !spell.prepared);
   return (
     <Section title={title} level={3} summary={index > 0 ? `${level.current}/${level.max}` : undefined}>
+      {unpreparedBookSpells.length > 0 && <p className="mb-3 text-sm text-muted-foreground">{unpreparedBookSpells.length} spell{unpreparedBookSpells.length === 1 ? "" : "s"} in your spellbook not currently prepared. Prepare them in Class spell list before using them in Combat.</p>}
       {index > 0 && (
         <div className="mb-4 grid grid-cols-2 items-end gap-3">
           <TextField label="Available slots" value={level.current} inputMode="numeric" onChange={(current) => onChange({ ...level, current: String(Math.max(0, Math.min(Number(level.max) || 0, Number.parseInt(current, 10) || 0))) })} />

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Ear, Languages, Loader2, Mic, Square } from "lucide-react";
 import { uid, type Character } from "@/lib/character";
 import { rollDice } from "@/lib/actions";
-import { answerCharacterQuestion, isDamageRollCommand, parseAttackCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 const LABELS: Record<VoiceState, string> = {
@@ -358,6 +358,21 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         return;
       }
       speak("Please say yes to confirm or no to cancel.");
+      return;
+    }
+
+    const skillCommand = parseSkillCommand(character, transcript);
+    if (skillCommand) {
+      try {
+        const result = rollDice("d20", [skillCommand.bonus]);
+        const message = skillCommand.skillName + " check: " + result.total + ".";
+        setNotice(message);
+        speak(message);
+      } catch {
+        const message = "I couldn't roll " + skillCommand.skillName + " because its skill bonus is invalid. Nothing was changed.";
+        setNotice(message);
+        speak(message);
+      }
       return;
     }
 

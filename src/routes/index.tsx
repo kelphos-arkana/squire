@@ -6,6 +6,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { CharacterForm, type CharacterFormValues } from "@/components/squire/CharacterForm";
 import { InitialSetupForm } from "@/components/squire/InitialSetupForm";
+import { VoiceCharacterCreation, type VoiceCreationDraft } from "@/components/squire/VoiceCharacterCreation";
 import { characterStore, classLabel, newCharacter, systemLabel, useCharacters, type Character } from "@/lib/character";
 
 export const Route = createFileRoute("/")({
@@ -17,6 +18,8 @@ function Index() {
   const characters = useCharacters();
   const [formFor, setFormFor] = useState<Character | "new" | null>(null);
   const [setupFor, setSetupFor] = useState(false);
+  const [voiceCreationOpen, setVoiceCreationOpen] = useState(false);
+  const [voiceDraft, setVoiceDraft] = useState<VoiceCreationDraft | undefined>();
   const [toDelete, setToDelete] = useState<Character | null>(null);
 
   const submit = (v: CharacterFormValues) => {
@@ -59,8 +62,8 @@ function Index() {
             </li>
           ))}
           <li>
-            <button onClick={() => setSetupFor(true)} className="squire-card flex aspect-[3/4] w-full flex-col items-start justify-between p-4 text-left hover:bg-accent">
-              <span className="font-display text-2xl font-semibold leading-tight">New character</span>
+            <button onClick={() => { setVoiceDraft(undefined); setVoiceCreationOpen(true); }} className="squire-card flex aspect-[3/4] w-full flex-col items-start justify-between p-4 text-left hover:bg-accent">
+              <span className="font-display text-2xl font-semibold leading-tight">New character<br /><span className="text-base">Create with voice</span></span>
               <Plus aria-hidden className="size-20 self-center" strokeWidth={1.5} />
               <span />
             </button>

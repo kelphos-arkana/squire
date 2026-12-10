@@ -91,11 +91,11 @@ const skillAliases: Record<string, string[]> = {
 
 export function parseSkillCommand(character: Character, transcript: string): SkillCommand | null {
   const query = normalize(transcript)
-    .replace(/^(?:please\\s+)?(?:roll|make|do)\\s+(?:for\\s+)?/, "")
-    .replace(/^(?:a\\s+)?(?:skill\\s+)?(?:check|check roll)$/, "")
-    .replace(/^(?:haz|hacer)\\s+(?:una\\s+)?(?:tirada|prueba)\\s+(?:de\\s+)?/, "")
-    .replace(/^(?:tira|tirar|prueba)\\s+(?:por|de)\\s+/, "")
-    .replace(/\\s+(?:check|check roll|skill check|roll)$/, "")
+    .replace(/^(?:please\s+)?(?:roll|make|do)\s+(?:for\s+)?/, "")
+    .replace(/^(?:a\s+)?(?:skill\s+)?(?:check|check roll)$/, "")
+    .replace(/^(?:haz|hacer)\s+(?:una\s+)?(?:tirada|prueba)\s+(?:de\s+)?/, "")
+    .replace(/^(?:tira|tirar|prueba)\s+(?:por|de)\s+/, "")
+    .replace(/\s+(?:check|check roll|skill check|roll)$/, "")
     .trim();
   if (!query) return null;
 

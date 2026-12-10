@@ -47,7 +47,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     utterance.lang = language;
     window.speechSynthesis.speak(utterance);
     return () => window.speechSynthesis.cancel();
-  }, [open]);
+  }, [open, language]);
 
   const speak = (message: string) => {
     setNotice(message);

@@ -1,4 +1,4 @@
-import { ABILITIES, uid, type AbilityKey, type Character } from "./character";
+import { uid, type AbilityKey, type Character } from "./character";
 import { abilityModifier, synchronize } from "./statistics";
 import { SRD } from "./srd";
 import { homebrewStore } from "./catalog";

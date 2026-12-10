@@ -140,7 +140,8 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
             const natural = result.dice[0]?.values[0];
             const naturalText = natural === 20 ? " Natural 20." : natural === 1 ? " Natural 1." : "";
             lastSpellRef.current = spell.id;
-            const saveNote = mode === "both" ? ` The target must also make a ${spell.saveAbility || "saving"} saving throw against DC ${spell.saveDC || "not set"}.` : "";\n            const message = `Spell attack with ${spell.name}: ${result.total}.${naturalText}${saveNote} If you hit, say Roll for damage.`;
+            const saveNote = mode === "both" ? ` The target must also make a ${spell.saveAbility || "saving"} saving throw against DC ${spell.saveDC || "not set"}.` : "";
+            const message = `Spell attack with ${spell.name}: ${result.total}.${naturalText}${saveNote} If you hit, say Roll for damage.`;
             setNotice(message);
             speak(message);
             return;

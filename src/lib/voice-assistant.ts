@@ -6,7 +6,7 @@ const normalize = (value: string) =>
   value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 
 function normalizeItemName(value: string) {
-  return normalize(value.replace(/\\s*\\([^)]*\\)/g, "")).replace(/s$/, "");
+  return normalize(value.replace(/\s*\([^)]*\)/g, "")).replace(/s$/, "");
 }
 
 function findItem(items: Item[], query: string): Item | undefined {

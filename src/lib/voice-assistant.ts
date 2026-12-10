@@ -84,7 +84,7 @@ export function answerCharacterQuestion(character: Character, transcript: string
   if (!query) return { error: "I didn't catch that. Please try again." };
 
   if (/\b(help|what can you do|commands|ayuda|que puedes hacer)\b/.test(query)) {
-    return { text: "You can ask about your hit points, armor class, level, inventory, or spell slots. For example: how many arrows do I have?" };
+    return { text: "You can ask about your hit points, armor class, level, inventory, or spell slots. You can also say take five damage or heal five hit points. For example: how many arrows do I have?" };
   }
   if (/\b(hit points|health|hp|puntos de golpe|vida|salud)\b/.test(query)) {
     return { text: `${character.name} has ${sheet.hpCurrent || "no current hit points recorded"} hit points out of ${sheet.hpMax || "an unset maximum"}${Number(sheet.hpTemp) > 0 ? `, plus ${sheet.hpTemp} temporary hit points` : ""}.` };

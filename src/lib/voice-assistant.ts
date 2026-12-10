@@ -14,12 +14,25 @@ const spokenNumbers: Record<string, number> = {
   once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20,
 };
 
+// Common speech-recognition substitutions for D&D inventory vocabulary.
+// Aliases only resolve to items that already exist in the backpack.
+const itemSpeechAliases: Record<string, string> = {
+  ocean: "potion",
+  oceans: "potions",
+  otion: "potion",
+  otions: "potions",
+};
+
 function normalizeItemName(value: string) {
   return normalize(value.replace(/\s*\([^)]*\)/g, "")).replace(/s$/, "");
 }
 
+function normalizeItemQuery(value: string) {
+  return normalize(value).split(" ").map((word) => itemSpeechAliases[word] ?? word).join(" ");
+}
+
 function findItem(items: Item[], query: string): Item | undefined {
-  const normalized = normalize(query);
+  const normalized = normalizeItemQuery(query);
   const queryWords = new Set(normalized.split(" ").filter((word) => word.length > 1));
   return items.find((item) => {
     const name = normalizeItemName(item.name);

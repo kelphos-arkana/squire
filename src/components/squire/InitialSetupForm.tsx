@@ -55,6 +55,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
   const [level, setLevel] = useState("1");
   const [additionalClasses, setAdditionalClasses] = useState<{ name: string; level: string; subclass: string }[]>([]);
   const [classSkills, setClassSkills] = useState<string[]>([]);
+  const [startingEquipmentSelections, setStartingEquipmentSelections] = useState<Record<string, string[]>>({});
   const [hitPoints, setHitPoints] = useState<HitPointResult | undefined>();
   const [hitPointsConfirmed, setHitPointsConfirmed] = useState(false);
   const [spellSelections, setSpellSelections] = useState<InitialSpellSelectionData[]>([]);
@@ -81,6 +82,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
   const subclasses = useMemo(() => (isCustom(cls) ? [] : of("subclass", cls)), [cls]);
   const primaryClassEntry = customEntries.class ?? SRD.find((e) => e.category === "class" && e.name === cls);
   const primarySkillChoice = classSkillChoices(primaryClassEntry);
+  const startingEquipment = primaryClassEntry?.startingEquipment;
   const primarySkillCount = primarySkillChoice.count;
   const isClassCustom = cls.startsWith(CUSTOM);
   const subclassLevel = isClassCustom || customEntries.class ? 1 : SUBCLASS_LEVELS[cls] ?? 3;
@@ -95,6 +97,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
     if (!abilityConfirmed) { setError("Please confirm your ability scores before creating the character."); return; }
     if (!cls.trim()) { setError("Please choose a class."); return; }
     if (classSkills.length !== primarySkillCount) { setError("Choose exactly " + primarySkillCount + " class skill proficiencies."); return; }
+    if (startingEquipment?.choices.some((choice) => { const selected = startingEquipmentSelections[choice.id] ?? []; if (choice.options) { const option = choice.options.find((candidate) => candidate.label === selected[0]); return !option || (!!option.pickFrom && selected.slice(1).filter(Boolean).length !== (option.pickCount ?? 1)); } return !!choice.pickFrom && selected.filter(Boolean).length !== (choice.pickCount ?? 1); })) { setError("Please complete every starting equipment choice."); return; }
     if (additionalClasses.some((entry) => !entry.name.trim()) || Number(level) + additionalClasses.reduce((sum, entry) => sum + Number(entry.level), 0) > 20) { setError("Complete each additional class and keep the total character level at 20 or below."); return; }
     if (!hitPointsConfirmed || !hitPoints) { setError("Please confirm your hit points before creating the character."); return; }
     if (!spellSelectionValid) { setError("Please complete your spell selections before creating the character."); return; }
@@ -114,6 +117,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
           classLevel: level,
           additionalClasses: additionalClasses.map((entry) => ({ ...entry, entry: SRD.find((e) => e.category === "class" && e.name === entry.name), subclassEntry: SRD.find((e) => e.category === "subclass" && e.name === entry.subclass) })),
           classSkills,
+          startingEquipmentSelections,
           hitPoints,
           subclass: canChooseSubclass ? subclass : "",
           background,
@@ -240,7 +244,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
           )}
 
           <div className="flex flex-col gap-2">
-            <ChoiceField label="Class" options={classes} value={cls} onChange={(v) => { setCls(v); setSubclass(""); setClassSkills([]); setHitPoints(undefined); setHitPointsConfirmed(false); setSpellSelections([]); setSpellSelectionValid(false); }} allowEmpty />
+            <ChoiceField label="Class" options={classes} value={cls} onChange={(v) => { setCls(v); setSubclass(""); setClassSkills([]); setStartingEquipmentSelections({}); setHitPoints(undefined); setHitPointsConfirmed(false); setSpellSelections([]); setSpellSelectionValid(false); }} allowEmpty />
             {editorButton("class", "class")}
           </div>
           <div className="flex min-w-0 flex-col gap-1">

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Languages, Mic, Square } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SRD } from "@/lib/srd";
@@ -39,6 +39,15 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
   const stepRef = useRef<Step>("name");
   const draftRef = useRef(draft);
   const options = useMemo(() => choicesFor(step), [step]);
+
+  useEffect(() => {
+    if (!open || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance("Creating character. Name?");
+    utterance.lang = language;
+    window.speechSynthesis.speak(utterance);
+    return () => window.speechSynthesis.cancel();
+  }, [open]);
 
   const speak = (message: string) => {
     setNotice(message);

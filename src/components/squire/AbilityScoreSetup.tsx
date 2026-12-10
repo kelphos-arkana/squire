@@ -12,7 +12,7 @@ const rollFourDropLowest = () => {
   return { dice, total: dice.reduce((sum, die) => sum + die, 0) - Math.min(...dice) };
 };
 
-export function AbilityScoreSetup({ fixedBonuses, choiceBonus, onChange }: {
+export function AbilityScoreSetup({ fixedBonuses, choiceBonus, onChange, initialBase, initialMethod, initialRollTotals }: {
   fixedBonuses: Partial<Record<AbilityKey, number>>;
   choiceBonus?: ChoiceBonus;
   onChange: (base: Scores, choices: AbilityKey[], method: Method, confirmed?: boolean) => void;

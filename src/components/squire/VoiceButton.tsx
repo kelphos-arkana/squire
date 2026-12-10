@@ -223,6 +223,15 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       </div>
       <button
         type="button"
+        onClick={() => setVoiceLanguage((current) => current === "en-US" ? "es-MX" : "en-US")}
+        aria-label={`Voice language: ${voiceLanguage === "en-US" ? "English" : "Spanish"}. Change language`}
+        className="pointer-events-auto inline-flex min-h-10 items-center gap-2 rounded-full border bg-background/90 px-4 text-sm font-semibold shadow-sm"
+      >
+        <Languages aria-hidden className="size-4" />
+        {voiceLanguage === "en-US" ? "English" : "Español"}
+      </button>
+      <button
+        type="button"
         data-state={state}
         aria-label={state === "listening" ? "Stop listening" : state === "speaking" ? "Stop speaking" : "A la orden. Start voice assistant"}
         aria-live="off"

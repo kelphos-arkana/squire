@@ -25,13 +25,12 @@ export function AbilityScoreSetup({ fixedBonuses, choiceBonus, onChange, initial
   const [rolls, setRolls] = useState(() => initialRollTotals?.length ? initialRollTotals.map((total) => ({ dice: [] as number[], total })) : Array.from({ length: 6 }, rollFourDropLowest));
   const [assignment, setAssignment] = useState<Partial<Record<AbilityKey, number>>>(() => {
     if (initialMethod !== "rolling" || !initialBase || !initialRollTotals) return {};
-    const remaining = [...initialRollTotals];
+    const remaining = initialRollTotals.map((total, index) => ({ total, index }));
     const result: Partial<Record<AbilityKey, number>> = {};
     for (const key of keys) {
-      const index = remaining.indexOf(initialBase[key] ?? -1);
+      const index = remaining.findIndex((roll) => roll.total === (initialBase[key] ?? -1));
       if (index >= 0) {
-        const usedBefore = initialRollTotals.length - remaining.length;
-        result[key] = usedBefore + index;
+        result[key] = remaining[index].index;
         remaining.splice(index, 1);
       }
     }

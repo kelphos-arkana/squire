@@ -25,7 +25,7 @@ function defaultAbility(character: Character, weaponName: string, category: stri
 function isProficient(character: Character, weaponName: string, category: string): boolean {
   const text = character.sheet.otherProficiencies.toLowerCase();
   const name = weaponName.toLowerCase();
-  if (text.includes(name)) return true;
+  if (text.includes(name) || text.includes(`${name}s`) || text.includes(`${name}es`)) return true;
   if (text.includes("simple and martial weapons")) return true;
   if (category.includes("simple") && text.includes("simple weapons")) return true;
   if (category.includes("martial") && text.includes("martial weapons")) return true;

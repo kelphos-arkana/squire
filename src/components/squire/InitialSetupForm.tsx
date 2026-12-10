@@ -46,12 +46,12 @@ function ChoiceField({ label, options, value, onChange, allowEmpty, allowCustom 
   );
 }
 
-export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void }) {
-  const [name, setName] = useState("");
+export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void; initialValues?: { name?: string; className?: string; race?: string; background?: string; alignment?: string } }) {
+  const [name, setName] = useState(initialValues?.name ?? "");
   const [image, setImage] = useState("");
-  const [race, setRace] = useState("");
+  const [race, setRace] = useState(initialValues?.race ?? "");
   const [subrace, setSubrace] = useState("");
-  const [cls, setCls] = useState("");
+  const [cls, setCls] = useState(initialValues?.className ?? "");
   const [level, setLevel] = useState("1");
   const [additionalClasses, setAdditionalClasses] = useState<{ name: string; level: string; subclass: string }[]>([]);
   const [classSkills, setClassSkills] = useState<string[]>([]);
@@ -61,8 +61,8 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
   const [spellSelections, setSpellSelections] = useState<InitialSpellSelectionData[]>([]);
   const [spellSelectionValid, setSpellSelectionValid] = useState(true);
   const [subclass, setSubclass] = useState("");
-  const [background, setBackground] = useState("");
-  const [alignment, setAlignment] = useState("");
+  const [background, setBackground] = useState(initialValues?.background ?? "");
+  const [alignment, setAlignment] = useState(initialValues?.alignment ?? "");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitLock = useRef(false);

@@ -28,6 +28,11 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
   const totalLevel = Math.max(1, Math.min(20, Number.parseInt(character.level, 10) || 1));
   const currentXP = Math.max(0, Number.parseInt(s.xp, 10) || 0);
   const nextLevelXP = totalLevel < 20 ? XP_THRESHOLDS[totalLevel] : null;
+  const damageSpells = s.spellLevels.flatMap((level, index) =>
+    level.spells
+      .filter((spell) => (spell.spellKind !== "prepared" && spell.spellKind !== "spellbook" || spell.prepared) && spell.damage.trim() && !spell.damageType.toLowerCase().includes("healing") && spell.damageType.toLowerCase() !== "hit points affected")
+      .map((spell) => ({ spell, level: index })),
+  );
   useEffect(() => {
     const synchronized = synchronizeWeaponActions(character);
     if (synchronized !== character) onChange(synchronized);
@@ -155,6 +160,21 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
           }}
           onSave={(action) => set({ attacks: upsertAction(s.attacks, toAttack(action)) })}
           onDelete={(id) => set({ attacks: s.attacks.filter((a) => a.id !== id) })} />
+        <h3 className="mt-6 mb-2 font-display text-xl font-semibold">Damage spells</h3>
+        <ManagedActions spell actions={damageSpells.map(({ spell, level }) => fromSpell(spell, level))}
+          renderStatistics={(action) => <ActionStatistics spell character={character} onChange={onChange} id={action.id} name={action.name} />}
+          getDamageAbilityModifier={(action) => {
+            if (!action.damageAbilityModifier) return "";
+            const link = character.statistics?.links?.[action.id];
+            const fallback = ABILITIES.find((ability) => ability.label.toLowerCase() === action.castingAttribute.toLowerCase() || ability.key === action.castingAttribute.toLowerCase())?.key;
+            const ability = link?.ability ?? fallback;
+            return ability ? character.sheet.abilities[ability]?.mod ?? "" : "";
+          }}
+          onSave={(action) => {
+            const sourceLevel = damageSpells.find(({ spell }) => spell.id === action.id)?.level ?? Math.max(0, Number.parseInt(action.level, 10) || 0);
+            set({ spellLevels: saveSpell(s.spellLevels, sourceLevel, action) });
+          }}
+          onDelete={(id) => set({ spellLevels: s.spellLevels.map((level) => ({ ...level, spells: level.spells.filter((spell) => spell.id !== id) })) })} />
       </Section>
 
       <Section title="Backpack">

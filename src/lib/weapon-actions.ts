@@ -23,6 +23,7 @@ function isProficient(character: Character, weaponName: string, category: string
   const text = character.sheet.otherProficiencies.toLowerCase();
   const name = weaponName.toLowerCase();
   if (text.includes(name)) return true;
+  if (text.includes("simple and martial weapons")) return true;
   if (category.includes("simple") && text.includes("simple weapons")) return true;
   if (category.includes("martial") && text.includes("martial weapons")) return true;
   return text.includes("all weapons");

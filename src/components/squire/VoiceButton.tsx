@@ -79,7 +79,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
 
     const pendingAttack = pendingAttackRef.current;
     if (pendingAttack) {
-      const answer = transcript.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
+      const answer = transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
       if (/^(yes|yeah|confirm|correct|si|confirmo|correcto)$/.test(answer)) {
         const attack = character.sheet.attacks.find((entry) => entry.id === pendingAttack.attackId);
         pendingAttackRef.current = null;

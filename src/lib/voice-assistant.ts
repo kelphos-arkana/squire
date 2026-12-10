@@ -70,9 +70,9 @@ export type AttackCommand = { attackId: string; attackName: string };
 
 export function parseAttackCommand(character: Character, transcript: string): AttackCommand | null {
   const query = normalize(transcript);
-  const match = query.match(/^(?:please\\s+)?(?:attack with|make an attack with|use|ataco con|atacar con|ataca con)\\s+(.+?)\\s*$/);
+  const match = query.match(/^(?:please\s+)?(?:attack with|make an attack with|use|ataco con|atacar con|ataca con)\s+(.+?)\s*$/);
   if (!match) return null;
-  const requested = match[1].replace(/^(?:my|the|a|an|mi|la|el)\\s+/, "").trim();
+  const requested = match[1].replace(/^(?:my|the|a|an|mi|la|el)\s+/, "").trim();
   if (!requested) return null;
   const attacks = character.sheet.attacks.filter((attack) => attack.name.trim());
   const found = [...attacks].sort((a, b) => normalize(b.name).length - normalize(a.name).length)

@@ -124,7 +124,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
 
     const pendingSpell = pendingSpellRef.current;
     if (pendingSpell) {
-      const answer = transcript.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
+      const answer = transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
       if (/^(yes|yeah|confirm|correct|si|confirmo|correcto)$/.test(answer)) {
         const entry = character.sheet.spellLevels.flatMap((level, index) => level.spells.map((spell) => ({ spell, level: index }))).find(({ spell }) => spell.id === pendingSpell.spellId);
         pendingSpellRef.current = null;
@@ -140,7 +140,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
             const natural = result.dice[0]?.values[0];
             const naturalText = natural === 20 ? " Natural 20." : natural === 1 ? " Natural 1." : "";
             lastSpellRef.current = spell.id;
-            const message = `Spell attack with ${spell.name}: ${result.total}.${naturalText} If you hit, say Roll for damage.`;
+            const saveNote = mode === "both" ? ` The target must also make a ${spell.saveAbility || "saving"} saving throw against DC ${spell.saveDC || "not set"}.` : "";\n            const message = `Spell attack with ${spell.name}: ${result.total}.${naturalText}${saveNote} If you hit, say Roll for damage.`;
             setNotice(message);
             speak(message);
             return;

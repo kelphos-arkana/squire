@@ -27,8 +27,8 @@ const classSkillChoices = (entry: CatalogEntry | undefined) => {
 };
 type CustomCategory = "race" | "subrace" | "class" | "subclass" | "background";
 
-function ChoiceField({ label, options, value, onChange, allowEmpty, disabled, hint }: {
-  label: string; options: string[]; value: string; onChange: (v: string) => void; allowEmpty?: boolean; disabled?: boolean; hint?: string | undefined;
+function ChoiceField({ label, options, value, onChange, allowEmpty, allowCustom = true, disabled, hint }: {
+  label: string; options: string[]; value: string; onChange: (v: string) => void; allowEmpty?: boolean; allowCustom?: boolean; disabled?: boolean; hint?: string | undefined;
 }) {
   const isCustom = value.startsWith(CUSTOM);
   const id = useId();
@@ -38,7 +38,7 @@ function ChoiceField({ label, options, value, onChange, allowEmpty, disabled, hi
       <select id={id} className="squire-input" value={isCustom ? CUSTOM : value} disabled={disabled} onChange={(e) => onChange(e.target.value === CUSTOM ? `${CUSTOM}` : e.target.value)}>
         {allowEmpty && <option value="">—</option>}
         {options.map((o) => <option key={o} value={o}>{o}</option>)}
-        <option value={CUSTOM}>Custom…</option>
+        {allowCustom && <option value={CUSTOM}>Custom…</option>}
       </select>
       {isCustom && <p className="text-sm text-muted-foreground">Custom {label.toLowerCase()} selected. Use the “Define custom {label.toLowerCase()}” button below to edit it.</p>}
       {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
@@ -317,13 +317,13 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
                 return (
                   <div key={choice.id} className="flex flex-col gap-2 border-t border-border pt-3">
                     {choice.options ? (
-                      <ChoiceField label={choice.prompt} options={choice.options.map((option) => option.label)} value={selected[0] ?? ""} onChange={(value) => updateSelection([value])} allowEmpty />
+                      <ChoiceField label={choice.prompt} options={choice.options.map((option) => option.label)} value={selected[0] ?? ""} onChange={(value) => updateSelection([value])} allowEmpty allowCustom={false} />
                     ) : <p className="font-semibold">{choice.prompt}</p>}
                     {pickFrom && Array.from({ length: pickCount }, (_, index) => {
                       const offset = choice.options ? 1 : 0;
                       const currentValue = selected[index + offset] ?? "";
                       const options = pickFrom;
-                      return <ChoiceField key={index} label={pickCount > 1 ? "Weapon " + (index + 1) : "Choose weapon"} options={options} value={currentValue} onChange={(value) => { const next = [...selected]; next[index + offset] = value; updateSelection(next); }} allowEmpty />;
+                      return <ChoiceField key={index} label={pickCount > 1 ? "Weapon " + (index + 1) : "Choose weapon"} options={options} value={currentValue} onChange={(value) => { const next = [...selected]; next[index + offset] = value; updateSelection(next); }} allowEmpty allowCustom={false} />;
                     })}
                     {selectedOption?.items.length ? <p className="text-sm text-muted-foreground">Included: {selectedOption.items.map((item) => (item.quantity && item.quantity > 1 ? item.quantity + " × " : "") + item.name).join(", ")}</p> : null}
                   </div>

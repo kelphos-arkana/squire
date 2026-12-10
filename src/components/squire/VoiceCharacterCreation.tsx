@@ -55,7 +55,7 @@ const spokenNumbers: Record<string, number> = {
   diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20,
 };
 const parseSpokenScore = (text: string) => {
-  const digit = text.match(/\\d+/)?.[0];
+  const digit = text.match(/\d+/)?.[0];
   if (digit) return Number(digit);
   const word = text.split(" ").find((part) => spokenNumbers[part] !== undefined);
   return word ? spokenNumbers[word] : NaN;

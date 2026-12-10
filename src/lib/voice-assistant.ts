@@ -33,7 +33,7 @@ export function answerCharacterQuestion(character: Character, transcript: string
   if (/\b(hit points|health|hp|puntos de golpe|vida|salud)\b/.test(query)) {
     return { text: `${character.name} has ${sheet.hpCurrent || "no current hit points recorded"} hit points out of ${sheet.hpMax || "an unset maximum"}${Number(sheet.hpTemp) > 0 ? `, plus ${sheet.hpTemp} temporary hit points` : ""}.` };
   }
-  if (/\b(armor class|armour class|ac|clase de armadura)\b/.test(query)) {
+  if (/\b(armor|armour|armadura|defense|defence|ca)\b/.test(query) || /\b(armor class|armour class|ac|clase de armadura)\b/.test(query)) {
     return { text: `${character.name}'s armor class is ${sheet.ac || "not set"}.` };
   }
   if (/\b(level|nivel)\b/.test(query) && !/\b(spell|conjuro|hechizo)\b/.test(query)) {

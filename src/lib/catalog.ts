@@ -25,12 +25,17 @@ export type Source = "official" | "homebrew";
 export const SOURCE_LABEL: Record<Source, string> = { official: "Official – SRD 5.1", homebrew: "Manual – Homebrew" };
 
 /** Structured fields are optional so homebrew can be anything; they also feed future (optional) calculations. */
+export interface StartingEquipmentItem { name: string; quantity?: number }
+export interface StartingEquipmentOption { label: string; items: StartingEquipmentItem[]; pickFrom?: string[]; pickCount?: number }
+export interface StartingEquipmentChoice { id: string; prompt: string; options?: StartingEquipmentOption[]; pickFrom?: string[]; pickCount?: number }
+export interface StartingEquipment { fixed: StartingEquipmentItem[]; choices: StartingEquipmentChoice[] }
+
 export interface CatalogEntry {
   id: string; source: Source; category: CategoryId; name: string;
   description?: string; parent?: string; details?: [string, string][];
   size?: string; speed?: string; hitDie?: string; saves?: AbilityKey[]; skills?: string[]; skillChoices?: string;
   abilityBonuses?: Partial<Record<AbilityKey, number>>; abilityBonusChoices?: { count: number; amount: number; exclude?: AbilityKey[] }; spellcasting?: AbilityKey | undefined;
-  languages?: string; tools?: string; armorWeapons?: string; items?: string[];
+  languages?: string; tools?: string; armorWeapons?: string; items?: string[]; startingEquipment?: StartingEquipment;
   traits?: { name: string; description: string; level?: string }[];
   damage?: string | undefined; damageType?: string | undefined;
   spell?: { level: string; rollMode: "attack" | "save" | "both" | "neither"; saveAbility: string; damage: string; damageType: string; classes?: string[]; damageAbilityModifier?: boolean };
@@ -171,7 +176,7 @@ export function dedupeTraitChanges(c: Character, changes: Change[]): Change[] {
 
 // ---- Initial character setup (creation screen) --------------------------------------------------
 export interface InitialSetup {
-  name: string; race: string; subrace: string; className: string; classLevel: string; subclass: string; background: string; alignment?: string; classSkills?: string[]; additionalClasses?: { name: string; level: string; subclass?: string; entry?: CatalogEntry; subclassEntry?: CatalogEntry }[]; hitPoints?: { method: "average" | "rolling"; constitutionModifier: number; levels: { className: string; level: number; hitDie: string; rolls: number[]; hp: number }[]; total: number };
+  name: string; race: string; subrace: string; className: string; classLevel: string; subclass: string; background: string; alignment?: string; classSkills?: string[]; startingEquipmentSelections?: Record<string, string[]>; additionalClasses?: { name: string; level: string; subclass?: string; entry?: CatalogEntry; subclassEntry?: CatalogEntry }[]; hitPoints?: { method: "average" | "rolling"; constitutionModifier: number; levels: { className: string; level: number; hitDie: string; rolls: number[]; hp: number }[]; total: number };
   raceEntry?: CatalogEntry | undefined; subraceEntry?: CatalogEntry | undefined; classEntry?: CatalogEntry | undefined;
   abilityScores?: Partial<Record<AbilityKey, number>>; abilityChoices?: AbilityKey[]; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray";
   subclassEntry?: CatalogEntry | undefined; backgroundEntry?: CatalogEntry | undefined;
@@ -231,6 +236,35 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
   }
   // Class skill choices belong to the starting class; multiclassing into another class does not grant its initial skill choices under 2014 rules.
   for (const key of setup.classSkills ?? []) { if (SKILLS.some((skill) => skill.key === key)) c = applyChanges(c, [skillChange(key)]); }
+
+  // Starting equipment belongs to the character's first class only.
+  if (primaryClassEntry?.startingEquipment) {
+    const selectedItems = [...primaryClassEntry.startingEquipment.fixed];
+    for (const choice of primaryClassEntry.startingEquipment.choices) {
+      const selected = setup.startingEquipmentSelections?.[choice.id] ?? [];
+      if (choice.options) {
+        const option = choice.options.find((candidate) => candidate.label === selected[0]);
+        if (option) { selectedItems.push(...option.items); if (option.pickFrom) for (const name of selected.slice(1, 1 + (option.pickCount ?? 1))) selectedItems.push({ name }); }
+      } else if (choice.pickFrom) {
+        for (const name of selected.slice(0, choice.pickCount ?? 1)) selectedItems.push({ name });
+      }
+    }
+    const groupedItems = new Map<string, StartingEquipmentItem>();
+    for (const item of selectedItems) {
+      const key = item.name.toLowerCase();
+      const previous = groupedItems.get(key);
+      groupedItems.set(key, { name: item.name, quantity: (previous?.quantity ?? 0) + (item.quantity ?? 1) });
+    }
+    for (const selected of groupedItems.values()) {
+      const itemEntry = catalogEntries.find((entry) => entry.name.toLowerCase() === selected.name.toLowerCase())
+        ?? catalogEntries.find((entry) => entry.name.toLowerCase().startsWith(selected.name.toLowerCase() + " ("));
+      const origin: Origin = itemEntry ? { source: itemEntry.source, entryId: itemEntry.id } : { source: primaryClassEntry.source, entryId: primaryClassEntry.id };
+      const notes = itemEntry
+        ? [itemEntry.damage && (itemEntry.damage + " " + (itemEntry.damageType ?? "")).trim(), ...(itemEntry.details ?? []).filter(([, value]) => value).map(([label, value]) => label + ": " + value), itemEntry.description].filter(Boolean).join("; ")
+        : "";
+      c = sheet(c, { items: [...c.sheet.items, { id: uid(), name: selected.name, quantity: String(Math.max(1, selected.quantity ?? 1)), notes, origin }] });
+    }
+  }
 
   // Additional class entries are applied independently; their levels and hit dice remain attached to each class.
   for (const extraClass of setup.additionalClasses ?? []) {

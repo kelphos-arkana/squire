@@ -27,8 +27,8 @@ const classSkillChoices = (entry: CatalogEntry | undefined) => {
 };
 type CustomCategory = "race" | "subrace" | "class" | "subclass" | "background";
 
-function ChoiceField({ label, options, value, onChange, allowEmpty, disabled, hint }: {
-  label: string; options: string[]; value: string; onChange: (v: string) => void; allowEmpty?: boolean; disabled?: boolean; hint?: string | undefined;
+function ChoiceField({ label, options, value, onChange, allowEmpty, allowCustom = true, disabled, hint }: {
+  label: string; options: string[]; value: string; onChange: (v: string) => void; allowEmpty?: boolean; allowCustom?: boolean; disabled?: boolean; hint?: string | undefined;
 }) {
   const isCustom = value.startsWith(CUSTOM);
   const id = useId();
@@ -38,7 +38,7 @@ function ChoiceField({ label, options, value, onChange, allowEmpty, disabled, hi
       <select id={id} className="squire-input" value={isCustom ? CUSTOM : value} disabled={disabled} onChange={(e) => onChange(e.target.value === CUSTOM ? `${CUSTOM}` : e.target.value)}>
         {allowEmpty && <option value="">—</option>}
         {options.map((o) => <option key={o} value={o}>{o}</option>)}
-        <option value={CUSTOM}>Custom…</option>
+        {allowCustom && <option value={CUSTOM}>Custom…</option>}
       </select>
       {isCustom && <p className="text-sm text-muted-foreground">Custom {label.toLowerCase()} selected. Use the “Define custom {label.toLowerCase()}” button below to edit it.</p>}
       {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
@@ -55,6 +55,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
   const [level, setLevel] = useState("1");
   const [additionalClasses, setAdditionalClasses] = useState<{ name: string; level: string; subclass: string }[]>([]);
   const [classSkills, setClassSkills] = useState<string[]>([]);
+  const [startingEquipmentSelections, setStartingEquipmentSelections] = useState<Record<string, string[]>>({});
   const [hitPoints, setHitPoints] = useState<HitPointResult | undefined>();
   const [hitPointsConfirmed, setHitPointsConfirmed] = useState(false);
   const [spellSelections, setSpellSelections] = useState<InitialSpellSelectionData[]>([]);
@@ -81,6 +82,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
   const subclasses = useMemo(() => (isCustom(cls) ? [] : of("subclass", cls)), [cls]);
   const primaryClassEntry = customEntries.class ?? SRD.find((e) => e.category === "class" && e.name === cls);
   const primarySkillChoice = classSkillChoices(primaryClassEntry);
+  const startingEquipment = primaryClassEntry?.startingEquipment;
   const primarySkillCount = primarySkillChoice.count;
   const isClassCustom = cls.startsWith(CUSTOM);
   const subclassLevel = isClassCustom || customEntries.class ? 1 : SUBCLASS_LEVELS[cls] ?? 3;
@@ -95,6 +97,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
     if (!abilityConfirmed) { setError("Please confirm your ability scores before creating the character."); return; }
     if (!cls.trim()) { setError("Please choose a class."); return; }
     if (classSkills.length !== primarySkillCount) { setError("Choose exactly " + primarySkillCount + " class skill proficiencies."); return; }
+    if (startingEquipment?.choices.some((choice) => { const selected = startingEquipmentSelections[choice.id] ?? []; if (choice.options) { const option = choice.options.find((candidate) => candidate.label === selected[0]); return !option || (!!option.pickFrom && selected.slice(1).filter(Boolean).length !== (option.pickCount ?? 1)); } return !!choice.pickFrom && selected.filter(Boolean).length !== (choice.pickCount ?? 1); })) { setError("Please complete every starting equipment choice."); return; }
     if (additionalClasses.some((entry) => !entry.name.trim()) || Number(level) + additionalClasses.reduce((sum, entry) => sum + Number(entry.level), 0) > 20) { setError("Complete each additional class and keep the total character level at 20 or below."); return; }
     if (!hitPointsConfirmed || !hitPoints) { setError("Please confirm your hit points before creating the character."); return; }
     if (!spellSelectionValid) { setError("Please complete your spell selections before creating the character."); return; }
@@ -114,6 +117,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
           classLevel: level,
           additionalClasses: additionalClasses.map((entry) => ({ ...entry, entry: SRD.find((e) => e.category === "class" && e.name === entry.name), subclassEntry: SRD.find((e) => e.category === "subclass" && e.name === entry.subclass) })),
           classSkills,
+          startingEquipmentSelections,
           hitPoints,
           subclass: canChooseSubclass ? subclass : "",
           background,
@@ -240,7 +244,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
           )}
 
           <div className="flex flex-col gap-2">
-            <ChoiceField label="Class" options={classes} value={cls} onChange={(v) => { setCls(v); setSubclass(""); setClassSkills([]); setHitPoints(undefined); setHitPointsConfirmed(false); setSpellSelections([]); setSpellSelectionValid(false); }} allowEmpty />
+            <ChoiceField label="Class" options={classes} value={cls} onChange={(v) => { setCls(v); setSubclass(""); setClassSkills([]); setStartingEquipmentSelections({}); setHitPoints(undefined); setHitPointsConfirmed(false); setSpellSelections([]); setSpellSelectionValid(false); }} allowEmpty />
             {editorButton("class", "class")}
           </div>
           <div className="flex min-w-0 flex-col gap-1">
@@ -292,6 +296,41 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit }: { open: boole
             <p className="text-sm font-semibold">Total character level: {Number(level) + additionalClasses.reduce((sum, item) => sum + Number(item.level || 0), 0)}</p>
           </div>
 
+          {startingEquipment && (
+            <fieldset className="flex flex-col gap-3 border border-border p-3">
+              <legend className="px-1 font-semibold">Starting equipment</legend>
+              <p className="text-sm text-muted-foreground">Choose the equipment granted by your starting class. Items will be added to your Backpack when the character is created. Additional multiclass levels do not grant another class's starting equipment.</p>
+              {startingEquipment.fixed.length > 0 && (
+                <div>
+                  <p className="text-sm font-semibold">Always included</p>
+                  <ul className="list-disc pl-5 text-sm">
+                    {startingEquipment.fixed.map((item, index) => <li key={index}>{item.quantity && item.quantity > 1 ? item.quantity + " × " : ""}{item.name}</li>)}
+                  </ul>
+                </div>
+              )}
+              {startingEquipment.choices.map((choice) => {
+                const selected = startingEquipmentSelections[choice.id] ?? [];
+                const selectedOption = choice.options?.find((option) => option.label === selected[0]);
+                const updateSelection = (next: string[]) => setStartingEquipmentSelections((current) => ({ ...current, [choice.id]: next }));
+                const pickFrom = selectedOption?.pickFrom ?? choice.pickFrom;
+                const pickCount = selectedOption?.pickCount ?? choice.pickCount ?? 1;
+                return (
+                  <div key={choice.id} className="flex flex-col gap-2 border-t border-border pt-3">
+                    {choice.options ? (
+                      <ChoiceField label={choice.prompt} options={choice.options.map((option) => option.label)} value={selected[0] ?? ""} onChange={(value) => updateSelection([value])} allowEmpty allowCustom={false} />
+                    ) : <p className="font-semibold">{choice.prompt}</p>}
+                    {pickFrom && Array.from({ length: pickCount }, (_, index) => {
+                      const offset = choice.options ? 1 : 0;
+                      const currentValue = selected[index + offset] ?? "";
+                      const options = pickFrom;
+                      return <ChoiceField key={index} label={pickCount > 1 ? "Weapon " + (index + 1) : "Choose weapon"} options={options} value={currentValue} onChange={(value) => { const next = [...selected]; next[index + offset] = value; updateSelection(next); }} allowEmpty allowCustom={false} />;
+                    })}
+                    {selectedOption?.items.length ? <p className="text-sm text-muted-foreground">Included: {selectedOption.items.map((item) => (item.quantity && item.quantity > 1 ? item.quantity + " × " : "") + item.name).join(", ")}</p> : null}
+                  </div>
+                );
+              })}
+            </fieldset>
+          )}
           {cls !== "" && primarySkillCount > 0 && (
             <div className="flex flex-col gap-2 border border-border p-3">
               <strong>Class skill proficiencies</strong>

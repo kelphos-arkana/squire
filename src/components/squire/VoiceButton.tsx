@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Ear, Languages, Loader2, Mic, Square } from "lucide-react";
 import { uid, type Character } from "@/lib/character";
-import { answerCharacterQuestion, parseInventoryCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, parseHitPointCommand, parseInventoryCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 const LABELS: Record<VoiceState, string> = {
@@ -42,6 +42,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const stateRef = useRef<VoiceState>("idle");
   const pendingRef = useRef<InventoryCommand | null>(null);
+  const pendingHpRef = useRef<HitPointCommand | null>(null);
 
   const updateState = (next: VoiceState) => {
     stateRef.current = next;
@@ -73,6 +74,45 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     setError("");
     setHeardTranscript(transcript);
     setNotice(`You said: “${transcript}”`);
+
+    const pendingHp = pendingHpRef.current;
+    if (pendingHp) {
+      const answer = transcript.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
+      if (/^(yes|yeah|confirm|correct|si|confirmo|correcto)$/.test(answer)) {
+        const current = Number(character.sheet.hpCurrent);
+        const maximum = Number(character.sheet.hpMax);
+        const temporary = Number(character.sheet.hpTemp || "0");
+        if (!Number.isSafeInteger(current) || current < 0 || !Number.isSafeInteger(maximum) || maximum < 1 || current > maximum || !Number.isSafeInteger(temporary) || temporary < 0) {
+          pendingHpRef.current = null;
+          speak("Your hit point values are incomplete or invalid. Nothing was changed.");
+          return;
+        }
+        let nextCurrent = current;
+        let nextTemporary = temporary;
+        if (pendingHp.operation === "damage") {
+          const absorbed = Math.min(nextTemporary, pendingHp.amount);
+          nextTemporary -= absorbed;
+          nextCurrent = Math.max(0, nextCurrent - (pendingHp.amount - absorbed));
+        } else {
+          nextCurrent = Math.min(maximum, nextCurrent + pendingHp.amount);
+        }
+        onChange({ ...character, sheet: { ...character.sheet, hpCurrent: String(nextCurrent), hpTemp: String(nextTemporary) } });
+        const updated = pendingHp.operation === "damage"
+          ? `Applied ${pendingHp.amount} damage. You now have ${nextCurrent} hit points and ${nextTemporary} temporary hit points.`
+          : `Restored ${nextCurrent - current} hit points. You now have ${nextCurrent} of ${maximum} hit points.`;
+        pendingHpRef.current = null;
+        setNotice(updated);
+        speak(updated);
+        return;
+      }
+      if (/^(no|nope|cancel|cancelar)$/.test(answer)) {
+        pendingHpRef.current = null;
+        speak("Cancelled. Your hit points were not changed.");
+        return;
+      }
+      speak("Please say yes to confirm or no to cancel.");
+      return;
+    }
 
     const pending = pendingRef.current;
     if (pending) {
@@ -116,6 +156,17 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         return;
       }
       speak("Please say yes to confirm or no to cancel.");
+      return;
+    }
+
+    const hpCommand = parseHitPointCommand(transcript);
+    if (hpCommand) {
+      pendingHpRef.current = hpCommand;
+      const confirmation = hpCommand.operation === "damage"
+        ? `Please confirm: apply ${hpCommand.amount} damage to your character? Say yes to confirm or no to cancel.`
+        : `Please confirm: restore ${hpCommand.amount} hit points? Say yes to confirm or no to cancel.`;
+      setNotice(confirmation);
+      speak(confirmation);
       return;
     }
 

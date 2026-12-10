@@ -124,6 +124,7 @@ function AttackResult({ result, rolls, chosenIndex, mode }: { result: DiceResult
   const sides = getSides(result.dice[0]?.notation || "d20");
 
   return (
+    <>
     <div className="flex w-full flex-col items-center gap-3 py-2">
       <div className="flex flex-wrap items-center justify-center gap-3">
         {rolls.map((roll, index) => (
@@ -143,6 +144,7 @@ function AttackResult({ result, rolls, chosenIndex, mode }: { result: DiceResult
     <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
       {mode === "advantage" ? "Attack with advantage" : mode === "disadvantage" ? "Attack with disadvantage" : "Attack"} result: {result.total}.
     </p>
+    </>
   );
 }
 
@@ -150,6 +152,7 @@ function DamageResult({ result, damageType }: { result: DiceResult; damageType: 
   const diceSides = [...new Set(result.dice.map((die) => getSides(die.notation)))];
 
   return (
+    <>
     <div className="flex w-full flex-col items-center gap-2 py-2 text-center">
       <div className="flex flex-wrap items-center justify-center gap-2">
         {diceSides.map((sides) => (
@@ -165,6 +168,7 @@ function DamageResult({ result, damageType }: { result: DiceResult; damageType: 
     <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
       {damageType.toLowerCase().includes("healing") ? "Healing" : "Damage"} result: {result.total} {damageType}.
     </p>
+    </>
   );
 }
 

@@ -65,7 +65,7 @@ const STARTING_EQUIPMENT: Record<string, NonNullable<CatalogEntry["startingEquip
   Bard: { fixed: [{ name: "Leather armor" }, { name: "Dagger" }], choices: [
     { id: "bard-weapon", prompt: "Choose a rapier, a longsword, or a simple weapon.", options: [{ label: "Rapier", items: [{ name: "Rapier" }] }, { label: "Longsword", items: [{ name: "Longsword" }] }, { label: "Any simple weapon", items: [], pickFrom: SIMPLE_WEAPONS, pickCount: 1 }] },
     { id: "bard-pack", prompt: "Choose a diplomat's pack or an entertainer's pack.", options: packChoices(["Diplomat's pack", "Entertainer's pack"]) },
-    { id: "bard-instrument", prompt: "Choose a lute or another musical instrument.", options: choices(["Lute", "Bagpipes", "Drum", "Flute", "Lyre", "Horn", "Viol"]) },
+    { id: "bard-instrument", prompt: "Choose a lute or another musical instrument.", options: choices(["Lute", "Bagpipes", "Drum", "Dulcimer", "Flute", "Lyre", "Horn", "Pan flute", "Shawm", "Viol"]) },
   ] },
   Cleric: { fixed: [{ name: "Shield" }, { name: "Holy symbol (amulet)" }], choices: [
     { id: "cleric-pack", prompt: "Choose a priest's pack or an explorer's pack.", options: packChoices(["Priest's pack", "Explorer's pack"]) },

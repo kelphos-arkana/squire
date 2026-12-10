@@ -55,6 +55,7 @@ const SIMPLE_MELEE = ["Club", "Dagger", "Greatclub", "Handaxe", "Javelin", "Ligh
 const SIMPLE_WEAPONS = [...SIMPLE_MELEE, "Light crossbow", "Dart", "Shortbow", "Sling"];
 const MARTIAL_MELEE = ["Battleaxe", "Flail", "Glaive", "Greataxe", "Greatsword", "Halberd", "Lance", "Longsword", "Maul", "Morningstar", "Pike", "Rapier", "Scimitar", "Shortsword", "Trident", "War pick", "Warhammer", "Whip"];
 const MARTIAL_WEAPONS = [...MARTIAL_MELEE, "Blowgun", "Hand crossbow", "Heavy crossbow", "Longbow", "Net"];
+const MARTIAL_WEAPONS = [...MARTIAL_MELEE, "Blowgun", "Hand crossbow", "Heavy crossbow", "Longbow", "Net"];
 const choices = (names: string[]) => names.map((name) => ({ label: name, items: [{ name }] }));
 const packChoices = (names: string[]) => choices(names);
 const STARTING_EQUIPMENT: Record<string, NonNullable<CatalogEntry["startingEquipment"]>> = {
@@ -67,7 +68,8 @@ const STARTING_EQUIPMENT: Record<string, NonNullable<CatalogEntry["startingEquip
     { id: "bard-pack", prompt: "Choose a diplomat's pack or an entertainer's pack.", options: packChoices(["Diplomat's pack", "Entertainer's pack"]) },
     { id: "bard-instrument", prompt: "Choose a lute or another musical instrument.", options: choices(["Lute", "Bagpipes", "Drum", "Flute", "Lyre", "Horn", "Viol"]) },
   ] },
-  Cleric: { fixed: [{ name: "Priest's pack" }, { name: "Shield" }, { name: "Holy symbol (amulet)" }], choices: [
+  Cleric: { fixed: [{ name: "Shield" }, { name: "Holy symbol (amulet)" }], choices: [
+    { id: "cleric-pack", prompt: "Choose a priest's pack or an explorer's pack.", options: packChoices(["Priest's pack", "Explorer's pack"]) },
     { id: "cleric-weapon-a", prompt: "Choose a mace or a warhammer (warhammer requires proficiency).", options: choices(["Mace", "Warhammer"]) },
     { id: "cleric-armor", prompt: "Choose scale mail, leather armor, or chain mail (chain mail requires proficiency).", options: choices(["Scale mail armor", "Leather armor", "Chain mail armor"]) },
     { id: "cleric-weapon-b", prompt: "Choose a light crossbow with 20 bolts or any simple weapon.", options: [{ label: "Light crossbow and 20 bolts", items: [{ name: "Light crossbow" }, { name: "Crossbow bolts", quantity: 20 }] }, ...choices(SIMPLE_WEAPONS)] },
@@ -97,8 +99,8 @@ const STARTING_EQUIPMENT: Record<string, NonNullable<CatalogEntry["startingEquip
   ] },
   Paladin: { fixed: [{ name: "Chain mail armor" }, { name: "Holy symbol (amulet)" }], choices: [
     { id: "paladin-weapon-a", prompt: "Choose one martial weapon and a shield, or two martial weapons.", options: [
-      { label: "Martial weapon and shield", items: [{ name: "Longsword" }, { name: "Shield" }] },
-      { label: "Two martial weapons", items: [{ name: "Longsword" }, { name: "Battleaxe" }] },
+      { label: "Martial weapon and shield", items: [{ name: "Shield" }], pickFrom: MARTIAL_WEAPONS, pickCount: 1 },
+      { label: "Two martial weapons", items: [], pickFrom: MARTIAL_WEAPONS, pickCount: 2 },
     ] },
     { id: "paladin-weapon-b", prompt: "Choose five javelins or any simple melee weapon.", options: [{ label: "Five javelins", items: [{ name: "Javelin", quantity: 5 }] }, { label: "Any simple melee weapon", items: [], pickFrom: SIMPLE_MELEE, pickCount: 1 }] },
     { id: "paladin-pack", prompt: "Choose a priest's pack or an explorer's pack.", options: packChoices(["Priest's pack", "Explorer's pack"]) },
@@ -119,7 +121,8 @@ const STARTING_EQUIPMENT: Record<string, NonNullable<CatalogEntry["startingEquip
     ] },
     { id: "rogue-pack", prompt: "Choose a burglar's pack, dungeoneer's pack, or explorer's pack.", options: packChoices(["Burglar's pack", "Dungeoneer's pack", "Explorer's pack"]) },
   ] },
-  Sorcerer: { fixed: [{ name: "Dungeoneer's pack" }, { name: "Dagger", quantity: 2 }], choices: [
+  Sorcerer: { fixed: [{ name: "Dagger", quantity: 2 }], choices: [
+    { id: "sorcerer-pack", prompt: "Choose a dungeoneer's pack or an explorer's pack.", options: packChoices(["Dungeoneer's pack", "Explorer's pack"]) },
     { id: "sorcerer-weapon", prompt: "Choose a light crossbow with 20 bolts or any simple weapon.", options: [{ label: "Light crossbow and 20 bolts", items: [{ name: "Light crossbow" }, { name: "Crossbow bolts", quantity: 20 }] }, ...choices(SIMPLE_WEAPONS)] },
     { id: "sorcerer-focus", prompt: "Choose a component pouch or an arcane focus.", options: [{ label: "Component pouch", items: [{ name: "Component pouch" }] }, { label: "Arcane focus", items: [{ name: "Arcane focus (crystal)" }] }] },
   ] },
@@ -129,7 +132,7 @@ const STARTING_EQUIPMENT: Record<string, NonNullable<CatalogEntry["startingEquip
     { id: "warlock-simple-weapon", prompt: "Choose one simple weapon.", options: [{ label: "Any simple weapon", items: [], pickFrom: SIMPLE_WEAPONS, pickCount: 1 }] },
     { id: "warlock-pack", prompt: "Choose a scholar's pack or a dungeoneer's pack.", options: packChoices(["Scholar's pack", "Dungeoneer's pack"]) },
   ] },
-  Wizard: { fixed: [{ name: "Scholar's pack" }, { name: "Spellbook" }], choices: [
+  Wizard: { fixed: [{ name: "Spellbook" }], choices: [
     { id: "wizard-weapon", prompt: "Choose a quarterstaff or a dagger.", options: choices(["Quarterstaff", "Dagger"]) },
     { id: "wizard-focus", prompt: "Choose a component pouch or an arcane focus.", options: [{ label: "Component pouch", items: [{ name: "Component pouch" }] }, { label: "Arcane focus", items: [{ name: "Arcane focus (crystal)" }] }] },
     { id: "wizard-pack", prompt: "Choose a scholar's pack or an explorer's pack.", options: packChoices(["Scholar's pack", "Explorer's pack"]) },

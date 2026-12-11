@@ -46,13 +46,13 @@ function ChoiceField({ label, options, value, onChange, allowEmpty, allowCustom 
   );
 }
 
-export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void; initialValues?: { name?: string; className?: string; race?: string; background?: string; alignment?: string; abilityScores?: Partial<Record<AbilityKey, number>>; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray"; abilityRollTotals?: number[] } }) {
+export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void; initialValues?: { name?: string; className?: string; race?: string; subrace?: string; level?: number; subclass?: string; background?: string; alignment?: string; abilityScores?: Partial<Record<AbilityKey, number>>; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray"; abilityRollTotals?: number[] } }) {
   const [name, setName] = useState(initialValues?.name ?? "");
   const [image, setImage] = useState("");
   const [race, setRace] = useState(initialValues?.race ?? "");
-  const [subrace, setSubrace] = useState("");
+  const [subrace, setSubrace] = useState(initialValues?.subrace ?? "");
   const [cls, setCls] = useState(initialValues?.className ?? "");
-  const [level, setLevel] = useState("1");
+  const [level, setLevel] = useState(String(initialValues?.level ?? 1));
   const [additionalClasses, setAdditionalClasses] = useState<{ name: string; level: string; subclass: string }[]>([]);
   const [classSkills, setClassSkills] = useState<string[]>([]);
   const [startingEquipmentSelections, setStartingEquipmentSelections] = useState<Record<string, string[]>>({});
@@ -60,7 +60,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
   const [hitPointsConfirmed, setHitPointsConfirmed] = useState(false);
   const [spellSelections, setSpellSelections] = useState<InitialSpellSelectionData[]>([]);
   const [spellSelectionValid, setSpellSelectionValid] = useState(true);
-  const [subclass, setSubclass] = useState("");
+  const [subclass, setSubclass] = useState(initialValues?.subclass ?? "");
   const [background, setBackground] = useState(initialValues?.background ?? "");
   const [alignment, setAlignment] = useState(initialValues?.alignment ?? "");
   const [error, setError] = useState("");

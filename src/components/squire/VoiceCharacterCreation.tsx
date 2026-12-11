@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Languages, Mic, Square } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ABILITIES, SKILLS, type AbilityKey } from "@/lib/character";
 import { allEntries, homebrewStore, type CatalogEntry } from "@/lib/catalog";
-import { SRD, SUBCLASS_LEVELS } from "@/lib/srd";
+import { SUBCLASS_LEVELS } from "@/lib/srd";
 import { getSpellcastingProgress } from "@/lib/spell-progression";
 import { abilityModifier } from "@/lib/statistics";
 import type { HitPointResult } from "./HitPointSetup";
@@ -72,12 +72,16 @@ function stepsFor(d: VoiceCreationDraft): VoiceStep[] {
   for (let i=0;i<(bonusChoices(d)?.count ?? 0);i++) steps.push("bonus:" + i);
   for (let i=0;i<skillCount;i++) steps.push("skill:" + i);
   equipmentChoices(d).forEach((choice) => {
-    steps.push("equipment:" + choice.id);
-    const selected = d.startingEquipmentSelections[choice.id] ?? [];
-    const option = choice.options?.find((candidate) => candidate.label === selected[0]);
-    const pickFrom = option?.pickFrom ?? choice.pickFrom;
-    const count = option?.pickCount ?? choice.pickCount ?? 1;
-    if (pickFrom) for (let i=0;i<count;i++) steps.push("equipment-pick:" + choice.id + ":" + i);
+    if (choice.options) {
+      steps.push("equipment:" + choice.id);
+      const selected = d.startingEquipmentSelections[choice.id] ?? [];
+      const option = choice.options.find((candidate) => candidate.label === selected[0]);
+      const pickFrom = option?.pickFrom;
+      const count = option?.pickCount ?? 1;
+      if (pickFrom) for (let i=0;i<count;i++) steps.push("equipment-pick:" + choice.id + ":" + i);
+    } else if (choice.pickFrom) {
+      for (let i=0;i<(choice.pickCount ?? 1);i++) steps.push("equipment-pick:" + choice.id + ":" + i);
+    }
   });
   steps.push("hpMethod");
   const p = progressFor(d);

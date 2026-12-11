@@ -376,6 +376,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
             initialBase={initialValues?.abilityScores}
             initialMethod={initialValues?.abilityMethod}
             initialRollTotals={initialValues?.abilityRollTotals}
+            initialChoices={initialValues?.abilityChoices}
             onChange={(base, choices, method, confirmed) => {
               setAbilityScores(base); setAbilityChoices(choices); setAbilityMethod(method);
               setAbilityConfirmed(!!confirmed);

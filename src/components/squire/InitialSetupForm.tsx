@@ -46,7 +46,7 @@ function ChoiceField({ label, options, value, onChange, allowEmpty, allowCustom 
   );
 }
 
-export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void; initialValues?: { name?: string; className?: string; race?: string; subrace?: string; level?: number; subclass?: string; classSkills?: string[]; equipmentSelections?: Record<string, string[]>; abilityChoices?: AbilityKey[]; background?: string; alignment?: string; abilityScores?: Partial<Record<AbilityKey, number>>; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray"; abilityRollTotals?: number[] } }) {
+export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void; initialValues?: { name?: string; className?: string; race?: string; subrace?: string; level?: number; subclass?: string; classSkills?: string[]; equipmentSelections?: Record<string, string[]>; abilityChoices?: AbilityKey[]; hitPoints?: HitPointResult; background?: string; alignment?: string; abilityScores?: Partial<Record<AbilityKey, number>>; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray"; abilityRollTotals?: number[] } }) {
   const [name, setName] = useState(initialValues?.name ?? "");
   const [image, setImage] = useState("");
   const [race, setRace] = useState(initialValues?.race ?? "");
@@ -56,8 +56,8 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
   const [additionalClasses, setAdditionalClasses] = useState<{ name: string; level: string; subclass: string }[]>([]);
   const [classSkills, setClassSkills] = useState<string[]>(initialValues?.classSkills ?? []);
   const [startingEquipmentSelections, setStartingEquipmentSelections] = useState<Record<string, string[]>>(initialValues?.equipmentSelections ?? {});
-  const [hitPoints, setHitPoints] = useState<HitPointResult | undefined>();
-  const [hitPointsConfirmed, setHitPointsConfirmed] = useState(false);
+  const [hitPoints, setHitPoints] = useState<HitPointResult | undefined>(initialValues?.hitPoints);
+  const [hitPointsConfirmed, setHitPointsConfirmed] = useState(Boolean(initialValues?.hitPoints));
   const [spellSelections, setSpellSelections] = useState<InitialSpellSelectionData[]>([]);
   const [spellSelectionValid, setSpellSelectionValid] = useState(true);
   const [subclass, setSubclass] = useState(initialValues?.subclass ?? "");
@@ -396,7 +396,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
             const fixedCon = (raceAbilityEntry?.abilityBonuses?.con ?? 0) + (subraceAbilityEntry?.abilityBonuses?.con ?? 0);
             const choiceCon = abilityChoices.includes("con") ? (raceAbilityEntry?.abilityBonusChoices?.amount ?? subraceAbilityEntry?.abilityBonusChoices?.amount ?? 0) : 0;
             const constitutionScore = (abilityScores.con ?? 10) + fixedCon + choiceCon;
-            return <HitPointSetup key={allClasses.map((entry) => entry.className + entry.level + entry.hitDie).join("|") + `:${constitutionScore}`} classes={allClasses} constitutionScore={constitutionScore}
+            return <HitPointSetup key={allClasses.map((entry) => entry.className + entry.level + entry.hitDie).join("|") + `:${constitutionScore}`} classes={allClasses} constitutionScore={constitutionScore} initialValue={hitPoints}
               onChange={(value, confirmed) => { setHitPoints(value); setHitPointsConfirmed(confirmed); }} />;
           })()}
 

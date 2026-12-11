@@ -4,12 +4,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { SRD, SUBCLASS_LEVELS } from "@/lib/srd";
 import { SKILLS } from "@/lib/character";
 import type { CatalogEntry } from "@/lib/catalog";
+import type { HitPointResult } from "./HitPointSetup";
 
 type AbilityKey = "str" | "dex" | "con" | "int" | "wis" | "cha";
 type AbilityMethod = "manual" | "rolling" | "pointBuy" | "standardArray";
-type Step = "name" | "class" | "race" | "subrace" | "background" | "alignment" | "level" | "subclass" | "skills" | "equipment" | "racialChoices" | "abilityMethod" | AbilityKey;
+type Step = "name" | "class" | "race" | "subrace" | "background" | "alignment" | "level" | "subclass" | "skills" | "equipment" | "racialChoices" | "hitPointMethod" | "abilityMethod" | AbilityKey;
 export type VoiceCreationDraft = {
-  name: string; className: string; race: string; subrace: string; background: string; alignment: string; level: number; subclass: string; classSkills: string[]; equipmentSelections: Record<string, string[]>; equipmentIndex: number; abilityChoices: AbilityKey[];
+  name: string; className: string; race: string; subrace: string; background: string; alignment: string; level: number; subclass: string; classSkills: string[]; equipmentSelections: Record<string, string[]>; equipmentIndex: number; abilityChoices: AbilityKey[]; hitPoints?: HitPointResult;
   abilityMethod: AbilityMethod; abilityScores: Record<AbilityKey, number>; abilityRollTotals: number[];
 };
 type Props = { open: boolean; onOpenChange: (open: boolean) => void; onComplete: (draft: VoiceCreationDraft) => void };
@@ -24,7 +25,7 @@ const METHODS: { key: AbilityMethod; label: string }[] = [
   { key: "pointBuy", label: "Point buy" }, { key: "rolling", label: "Roll 4d6, drop the lowest" },
 ];
 const LABELS: Record<Step, string> = {
-  name: "Name", class: "Class", race: "Race", subrace: "Subrace", background: "Background", alignment: "Alignment", level: "Class level", subclass: "Subclass", skills: "Class skill proficiencies", equipment: "Starting equipment", racialChoices: "Racial ability bonuses",
+  name: "Name", class: "Class", race: "Race", subrace: "Subrace", background: "Background", alignment: "Alignment", level: "Class level", subclass: "Subclass", skills: "Class skill proficiencies", equipment: "Starting equipment", racialChoices: "Racial ability bonuses", hitPointMethod: "Hit point method",
   abilityMethod: "Ability score method", str: "Strength", dex: "Dexterity", con: "Constitution",
   int: "Intelligence", wis: "Wisdom", cha: "Charisma",
 };
@@ -34,7 +35,7 @@ const INFORMATION: Record<Step, string> = {
   race: "Your race describes your character's ancestry and grants traits such as movement, senses, and other features.",
   subrace: "Your subrace is a more specific lineage within your race and can grant additional traits and ability bonuses.",
   background: "Your background describes what your character did before becoming an adventurer. It can grant skills and other proficiencies.",
-  alignment: "Alignment describes your character moral outlook and attitude toward order and chaos.", level: "Your class level determines which features and spells your character has. The total character level cannot exceed 20.", subclass: "Your subclass specializes your class and grants additional features.", skills: "Your class grants proficiency in a number of skills. Choose each one from the available list. These proficiencies improve your skill checks.", equipment: "Choose the equipment your class provides. Fixed equipment is added automatically; you only need to make the listed choices.", racialChoices: "Your ancestry grants additional bonuses to selected ability scores. Choose the required number of different abilities.",
+  alignment: "Alignment describes your character moral outlook and attitude toward order and chaos.", level: "Your class level determines which features and spells your character has. The total character level cannot exceed 20.", subclass: "Your subclass specializes your class and grants additional features.", skills: "Your class grants proficiency in a number of skills. Choose each one from the available list. These proficiencies improve your skill checks.", equipment: "Choose the equipment your class provides. Fixed equipment is added automatically; you only need to make the listed choices.", racialChoices: "Your ancestry grants additional bonuses to selected ability scores. Choose the required number of different abilities.", hitPointMethod: "Your first character level receives the maximum value of its hit die. Later levels use either the average or a roll, plus your Constitution modifier.",
   abilityMethod: "Choose how to generate your six ability scores. Manual lets you say each score. Standard array assigns 15, 14, 13, 12, 10 and 8 once each. Point buy uses 27 points. Rolling generates six rolls using four six-sided dice and discards the lowest die.",
   str: "Strength measures physical power. Say a score between 3 and 20, or one of the available values for your chosen method.",
   dex: "Dexterity measures agility, reflexes and balance. Say a score between 3 and 20, or one of the available values for your chosen method.",
@@ -113,7 +114,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     window.speechSynthesis.speak(utterance);
   };
   const updateDraft = (next: VoiceCreationDraft) => { draftRef.current = next; setDraft(next); };
-  const dynamicSteps = (value = draftRef.current): Step[] => ["name", "class", "race", ...(choicesFor("subrace", value).length ? ["subrace" as Step] : []), "background", "alignment", "level", ...(value.level >= (SUBCLASS_LEVELS[value.className] ?? 3) && choicesFor("subclass", value).length ? ["subclass" as Step] : []), ...(skillChoiceCount(value) > 0 ? ["skills" as Step] : []), ...(equipmentChoicesFor(value).length ? ["equipment" as Step] : []), "abilityMethod", "str", "dex", "con", "int", "wis", "cha", ...(racialChoiceInfo(value)?.count ? ["racialChoices" as Step] : [])];
+  const dynamicSteps = (value = draftRef.current): Step[] => ["name", "class", "race", ...(choicesFor("subrace", value).length ? ["subrace" as Step] : []), "background", "alignment", "level", ...(value.level >= (SUBCLASS_LEVELS[value.className] ?? 3) && choicesFor("subclass", value).length ? ["subclass" as Step] : []), ...(skillChoiceCount(value) > 0 ? ["skills" as Step] : []), ...(equipmentChoicesFor(value).length ? ["equipment" as Step] : []), "abilityMethod", "str", "dex", "con", "int", "wis", "cha", ...(racialChoiceInfo(value)?.count ? ["racialChoices" as Step] : []), "hitPointMethod"];
   const nextStep = (current: Step) => { const list = dynamicSteps(); return list[Math.min(list.length - 1, list.indexOf(current) + 1)]; };
   const previousStep = (current: Step) => { const list = dynamicSteps(); return list[Math.max(0, list.indexOf(current) - 1)]; };
   const prompt = (next: Step) => {
@@ -122,6 +123,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     if (next === "abilityMethod") speak("Ability score method? Say Manual assignment, Standard array, Point buy, or Roll 4d6 drop the lowest.");
     else if (next === "equipment") { const state = currentEquipmentState(draftRef.current); speak(state ? state.prompt + " Say Options to hear the choices." : "Starting equipment complete."); }
     else if (next === "level") speak("Class level? Say a number from 1 to 20.");
+    else if (next === "hitPointMethod") speak("Hit point method? Say Average or Roll hit dice.");
     else if (ABILITIES.some((ability) => ability.key === next)) {
       const method = draftRef.current.abilityMethod;
       const extra = method === "standardArray" ? " Available scores: 15, 14, 13, 12, 10, 8."
@@ -167,6 +169,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       else if (current === "level") speak("Choose a class level from 1 to 20.");
       else if (current === "skills") speak("Available skills are: " + choicesFor(current, draftRef.current).join(", "));
       else if (current === "racialChoices") speak("Available abilities are: " + choicesFor(current, draftRef.current).join(", "));
+      else if (current === "hitPointMethod") speak("Choose Average or Roll hit dice.");
       else if (current === "equipment") { const state = currentEquipmentState(draftRef.current); speak(state ? "Available choices are: " + state.options.join(", ") : "Starting equipment complete."); }
       else speak("Available options are: " + choicesFor(current, draftRef.current).join(", ") + ".");
       return;
@@ -191,6 +194,28 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       updateDraft(next); prompt("str"); return;
     }
     if (current === "skills") { const raw = SRD.find((entry) => entry.category === "class" && entry.name === draftRef.current.className)?.skillChoices ?? ""; const count = Number(raw.match(/choose\\s+(?:any\\s+)?(\\d+)/i)?.[1] ?? 0); const selected = choicesFor("skills", draftRef.current).find((choice) => normalize(choice) === text || normalize(choice).includes(text)); if (/^(done|finished|listo|terminado)$/.test(text)) { if (draftRef.current.classSkills.length !== count) { speak("Choose " + count + " skills. You have selected " + draftRef.current.classSkills.length + "."); return; } prompt(nextStep(current)); return; } if (!selected) { speak("Say one skill from the options, or say Options."); return; } const key = SKILLS.find((skill) => skill.label === selected)?.key; if (!key) return; if (draftRef.current.classSkills.includes(key)) { speak(selected + " is already selected."); return; } const nextSkills = [...draftRef.current.classSkills, key]; if (nextSkills.length > count) { speak("You can choose only " + count + " skills."); return; } const next = { ...draftRef.current, classSkills: nextSkills }; updateDraft(next); if (nextSkills.length === count) { speak("Class skills selected."); prompt(nextStep(current)); } else speak(selected + " selected. Choose " + (count - nextSkills.length) + " more."); return; }
+    if (current === "hitPointMethod") {
+      const rolling = text.includes("roll") || text.includes("tirar") || text.includes("tirada");
+      const average = text.includes("average") || text.includes("promedio") || text.includes("media");
+      if (!rolling && !average) { speak("Say Average or Roll hit dice."); return; }
+      const classEntry = SRD.find((entry) => entry.category === "class" && entry.name === draftRef.current.className);
+      const die = Number(classEntry?.hitDie?.replace(/[^0-9]/g, "") || 8);
+      const race = SRD.find((entry) => entry.category === "race" && entry.name === draftRef.current.race);
+      const subrace = SRD.find((entry) => entry.category === "subrace" && entry.name === draftRef.current.subrace);
+      const choiceBonus = racialChoiceInfo(draftRef.current);
+      const conScore = draftRef.current.abilityScores.con + (race?.abilityBonuses?.con ?? 0) + (subrace?.abilityBonuses?.con ?? 0) + (draftRef.current.abilityChoices.includes("con") ? (choiceBonus?.amount ?? 0) : 0);
+      const conMod = Math.floor((conScore - 10) / 2);
+      const levels = Array.from({ length: draftRef.current.level }, (_, index) => {
+        const dieValue = index === 0 ? die : rolling ? Math.floor(Math.random() * die) + 1 : Math.ceil(die / 2) + 1;
+        return { className: draftRef.current.className, level: index + 1, hitDie: "d" + die, rolls: [dieValue], hp: Math.max(1, dieValue + conMod) };
+      });
+      const hitPoints: HitPointResult = { method: rolling ? "rolling" : "average", constitutionModifier: conMod, levels, total: levels.reduce((sum, entry) => sum + entry.hp, 0) };
+      const next = { ...draftRef.current, hitPoints };
+      updateDraft(next);
+      speak("Hit points calculated. Total hit points: " + hitPoints.total + ".");
+      finish(next);
+      return;
+    }
     if (current === "racialChoices") {
       const bonus = racialChoiceInfo(draftRef.current);
       const count = bonus?.count ?? 0;

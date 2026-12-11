@@ -3,12 +3,13 @@ import { Languages, Mic, Square } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SRD, SUBCLASS_LEVELS } from "@/lib/srd";
 import { SKILLS } from "@/lib/character";
+import type { CatalogEntry } from "@/lib/catalog";
 
 type AbilityKey = "str" | "dex" | "con" | "int" | "wis" | "cha";
 type AbilityMethod = "manual" | "rolling" | "pointBuy" | "standardArray";
-type Step = "name" | "class" | "race" | "subrace" | "background" | "alignment" | "level" | "subclass" | "skills" | "abilityMethod" | AbilityKey;
+type Step = "name" | "class" | "race" | "subrace" | "background" | "alignment" | "level" | "subclass" | "skills" | "equipment" | "abilityMethod" | AbilityKey;
 export type VoiceCreationDraft = {
-  name: string; className: string; race: string; subrace: string; background: string; alignment: string; level: number; subclass: string; classSkills: string[];
+  name: string; className: string; race: string; subrace: string; background: string; alignment: string; level: number; subclass: string; classSkills: string[]; equipmentSelections: Record<string, string[]>; equipmentIndex: number;
   abilityMethod: AbilityMethod; abilityScores: Record<AbilityKey, number>; abilityRollTotals: number[];
 };
 type Props = { open: boolean; onOpenChange: (open: boolean) => void; onComplete: (draft: VoiceCreationDraft) => void };
@@ -23,7 +24,7 @@ const METHODS: { key: AbilityMethod; label: string }[] = [
   { key: "pointBuy", label: "Point buy" }, { key: "rolling", label: "Roll 4d6, drop the lowest" },
 ];
 const LABELS: Record<Step, string> = {
-  name: "Name", class: "Class", race: "Race", subrace: "Subrace", background: "Background", alignment: "Alignment", level: "Class level", subclass: "Subclass", skills: "Class skill proficiencies",
+  name: "Name", class: "Class", race: "Race", subrace: "Subrace", background: "Background", alignment: "Alignment", level: "Class level", subclass: "Subclass", skills: "Class skill proficiencies", equipment: "Starting equipment",
   abilityMethod: "Ability score method", str: "Strength", dex: "Dexterity", con: "Constitution",
   int: "Intelligence", wis: "Wisdom", cha: "Charisma",
 };
@@ -33,7 +34,7 @@ const INFORMATION: Record<Step, string> = {
   race: "Your race describes your character's ancestry and grants traits such as movement, senses, and other features.",
   subrace: "Your subrace is a more specific lineage within your race and can grant additional traits and ability bonuses.",
   background: "Your background describes what your character did before becoming an adventurer. It can grant skills and other proficiencies.",
-  alignment: "Alignment describes your character moral outlook and attitude toward order and chaos.", level: "Your class level determines which features and spells your character has. The total character level cannot exceed 20.", subclass: "Your subclass specializes your class and grants additional features.", skills: "Your class grants proficiency in a number of skills. Choose each one from the available list. These proficiencies improve your skill checks.",
+  alignment: "Alignment describes your character moral outlook and attitude toward order and chaos.", level: "Your class level determines which features and spells your character has. The total character level cannot exceed 20.", subclass: "Your subclass specializes your class and grants additional features.", skills: "Your class grants proficiency in a number of skills. Choose each one from the available list. These proficiencies improve your skill checks.", equipment: "Choose the equipment your class provides. Fixed equipment is added automatically; you only need to make the listed choices.",
   abilityMethod: "Choose how to generate your six ability scores. Manual lets you say each score. Standard array assigns 15, 14, 13, 12, 10 and 8 once each. Point buy uses 27 points. Rolling generates six rolls using four six-sided dice and discards the lowest die.",
   str: "Strength measures physical power. Say a score between 3 and 20, or one of the available values for your chosen method.",
   dex: "Dexterity measures agility, reflexes and balance. Say a score between 3 and 20, or one of the available values for your chosen method.",
@@ -50,6 +51,9 @@ const choicesFor = (step: Step, draft?: VoiceCreationDraft) => step === "class" 
   : step === "skills" ? (() => { const raw = SRD.find((entry) => entry.category === "class" && entry.name === draft?.className)?.skillChoices ?? ""; const listed = raw.includes(":") ? raw.slice(raw.indexOf(":") + 1).trim().split(",").map((name) => name.trim()) : []; return (listed.length ? listed.map((name) => SKILLS.find((skill) => skill.label.toLowerCase() === name.toLowerCase())?.label).filter((name): name is string => !!name) : SKILLS.map((skill) => skill.label)); })()
   : step === "alignment" ? ALIGNMENTS : step === "abilityMethod" ? METHODS.map((method) => method.label) : [];
 const skillChoiceCount = (draft: VoiceCreationDraft) => Number((SRD.find((entry) => entry.category === "class" && entry.name === draft.className)?.skillChoices ?? "").match(/choose\s+(?:any\s+)?(\d+)/i)?.[1] ?? 0);
+type StartingChoice = NonNullable<CatalogEntry["startingEquipment"]>["choices"][number];
+const equipmentChoicesFor = (draft: VoiceCreationDraft) => SRD.find((entry) => entry.category === "class" && entry.name === draft.className)?.startingEquipment?.choices ?? [];
+const currentEquipmentState = (draft: VoiceCreationDraft) => { const choice = equipmentChoicesFor(draft)[draft.equipmentIndex]; if (!choice) return null; const selected = draft.equipmentSelections[choice.id] ?? []; const option = choice.options?.find((item) => item.label === selected[0]); const pickFrom = option?.pickFrom ?? choice.pickFrom; const pickCount = option?.pickCount ?? choice.pickCount ?? 1; if (choice.options && !selected[0]) return { choice, selected, options: choice.options.map((item) => item.label), prompt: choice.prompt, offset: 0, needed: 1 }; if (pickFrom && selected.slice(choice.options ? 1 : 0).length < pickCount) return { choice, selected, options: pickFrom, prompt: "Choose " + (pickCount > 1 ? pickCount + " items" : "one item") + " for " + choice.prompt, offset: choice.options ? 1 : 0, needed: pickCount }; return { choice, selected, options: [], prompt: choice.prompt, offset: 0, needed: 0 }; };
 const costs: Record<number, number> = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
 const spokenNumbers: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -77,7 +81,7 @@ type SpeechWindow = Window & { SpeechRecognition?: new () => Recognition; webkit
 export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props) {
   const [step, setStep] = useState<Step>("name");
   const [draft, setDraft] = useState<VoiceCreationDraft>({
-    name: "", className: "", race: "", subrace: "", background: "", alignment: "", level: 1, subclass: "", classSkills: [], abilityMethod: "standardArray",
+    name: "", className: "", race: "", subrace: "", background: "", alignment: "", level: 1, subclass: "", classSkills: [], equipmentSelections: {}, equipmentIndex: 0, abilityMethod: "standardArray",
     abilityScores: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 }, abilityRollTotals: [],
   });
   const [notice, setNotice] = useState("Creating character. Name?");
@@ -108,13 +112,14 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     window.speechSynthesis.speak(utterance);
   };
   const updateDraft = (next: VoiceCreationDraft) => { draftRef.current = next; setDraft(next); };
-  const dynamicSteps = (value = draftRef.current): Step[] => ["name", "class", "race", ...(choicesFor("subrace", value).length ? ["subrace" as Step] : []), "background", "alignment", "level", ...(value.level >= (SUBCLASS_LEVELS[value.className] ?? 3) && choicesFor("subclass", value).length ? ["subclass" as Step] : []), ...(skillChoiceCount(value) > 0 ? ["skills" as Step] : []), "abilityMethod", "str", "dex", "con", "int", "wis", "cha"];
+  const dynamicSteps = (value = draftRef.current): Step[] => ["name", "class", "race", ...(choicesFor("subrace", value).length ? ["subrace" as Step] : []), "background", "alignment", "level", ...(value.level >= (SUBCLASS_LEVELS[value.className] ?? 3) && choicesFor("subclass", value).length ? ["subclass" as Step] : []), ...(skillChoiceCount(value) > 0 ? ["skills" as Step] : []), ...(equipmentChoicesFor(value).length ? ["equipment" as Step] : []), "abilityMethod", "str", "dex", "con", "int", "wis", "cha"];
   const nextStep = (current: Step) => { const list = dynamicSteps(); return list[Math.min(list.length - 1, list.indexOf(current) + 1)]; };
   const previousStep = (current: Step) => { const list = dynamicSteps(); return list[Math.max(0, list.indexOf(current) - 1)]; };
   const prompt = (next: Step) => {
     stepRef.current = next;
     setStep(next);
     if (next === "abilityMethod") speak("Ability score method? Say Manual assignment, Standard array, Point buy, or Roll 4d6 drop the lowest.");
+    else if (next === "equipment") { const state = currentEquipmentState(draftRef.current); speak(state ? state.prompt + " Say Options to hear the choices." : "Starting equipment complete."); }
     else if (next === "level") speak("Class level? Say a number from 1 to 20.");
     else if (ABILITIES.some((ability) => ability.key === next)) {
       const method = draftRef.current.abilityMethod;
@@ -160,6 +165,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       else if (ABILITIES.some((ability) => ability.key === current)) prompt(current);
       else if (current === "level") speak("Choose a class level from 1 to 20.");
       else if (current === "skills") speak("Available skills are: " + choicesFor(current, draftRef.current).join(", "));
+      else if (current === "equipment") { const state = currentEquipmentState(draftRef.current); speak(state ? "Available choices are: " + state.options.join(", ") : "Starting equipment complete."); }
       else speak("Available options are: " + choicesFor(current, draftRef.current).join(", ") + ".");
       return;
     }

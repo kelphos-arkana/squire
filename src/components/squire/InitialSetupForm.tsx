@@ -395,7 +395,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
             const fixedCon = (raceAbilityEntry?.abilityBonuses?.con ?? 0) + (subraceAbilityEntry?.abilityBonuses?.con ?? 0);
             const choiceCon = abilityChoices.includes("con") ? (raceAbilityEntry?.abilityBonusChoices?.amount ?? subraceAbilityEntry?.abilityBonusChoices?.amount ?? 0) : 0;
             const constitutionScore = (abilityScores.con ?? 10) + fixedCon + choiceCon;
-            return <HitPointSetup key={allClasses.map((entry) => entry.className + entry.level + entry.hitDie).join("|") + `:${constitutionScore}`} classes={allClasses} constitutionScore={constitutionScore}
+            return <HitPointSetup key={allClasses.map((entry) => entry.className + entry.level + entry.hitDie).join("|") + `:${constitutionScore}`} classes={allClasses} constitutionScore={constitutionScore} initialResult={initialValues?.hitPoints}
               onChange={(value, confirmed) => { setHitPoints(value); setHitPointsConfirmed(confirmed); }} />;
           })()}
 

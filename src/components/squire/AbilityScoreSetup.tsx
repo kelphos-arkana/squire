@@ -19,6 +19,7 @@ export function AbilityScoreSetup({ fixedBonuses, choiceBonus, onChange, initial
   initialBase?: Partial<Record<AbilityKey, number>>;
   initialMethod?: Method;
   initialRollTotals?: number[];
+  initialChoices?: AbilityKey[];
 }) {
   const [method, setMethod] = useState<Method>(initialMethod ?? "standardArray");
   const [manual, setManual] = useState<Scores>(() => ({ ...emptyScores(10), ...initialBase }));

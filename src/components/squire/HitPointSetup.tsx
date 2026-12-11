@@ -8,14 +8,15 @@ const sides = (die: string) => Math.max(2, Number.parseInt(die.replace(/[^0-9]/g
 const roll = (die: string) => Math.floor(Math.random() * sides(die)) + 1;
 const average = (die: string) => Math.ceil(sides(die) / 2) + 1;
 
-export function HitPointSetup({ classes, constitutionScore, onChange }: {
+export function HitPointSetup({ classes, constitutionScore, onChange, initialValue }: {
   classes: ClassHitDice[];
   constitutionScore: number;
   onChange: (value: HitPointResult | undefined, confirmed: boolean) => void;
+  initialValue?: HitPointResult;
 }) {
-  const [method, setMethod] = useState<"average" | "rolling">("average");
-  const [rolls, setRolls] = useState<Record<string, number[]>>({});
-  const [confirmed, setConfirmed] = useState(false);
+  const [method, setMethod] = useState<"average" | "rolling">(initialValue?.method ?? "average");
+  const [rolls, setRolls] = useState<Record<string, number[]>>(() => Object.fromEntries((initialValue?.levels ?? []).slice(1).map((entry) => [entry.className + ":" + entry.level, entry.rolls])));
+  const [confirmed, setConfirmed] = useState(Boolean(initialValue));
   const conMod = Math.floor((constitutionScore - 10) / 2);
 
   const levels = useMemo(() => {

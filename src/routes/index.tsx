@@ -86,7 +86,7 @@ function Index() {
         <VoiceCharacterCreation open onOpenChange={setVoiceCreationOpen} onComplete={(draft) => { setVoiceDraft(draft); setVoiceCreationOpen(false); setSetupFor(true); }} />
       )}
       {setupFor && (
-        <InitialSetupForm key={voiceDraft ? "voice-prefilled" : "manual"} open onOpenChange={(o) => { if (!o) { setSetupFor(false); setVoiceDraft(undefined); } }} initialValues={voiceDraft} onSubmit={(c) => { characterStore.upsert(c); setSetupFor(false); setVoiceDraft(undefined); }} />
+        <InitialSetupForm key={voiceDraft ? "voice-prefilled" : "manual"} open autoSubmit={!!voiceDraft} onOpenChange={(o) => { if (!o) { setSetupFor(false); setVoiceDraft(undefined); } }} initialValues={voiceDraft} onSubmit={(c) => { characterStore.upsert(c); setSetupFor(false); setVoiceDraft(undefined); }} />
       )}
       <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
         <AlertDialogContent className="rounded-none border-2 border-foreground">

@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ABILITIES, SKILLS, newCharacter, type AbilityKey, type Character } from "@/lib/character";
 import { applyInitialSetup, type CatalogEntry } from "@/lib/catalog";
@@ -46,7 +46,7 @@ function ChoiceField({ label, options, value, onChange, allowEmpty, allowCustom 
   );
 }
 
-export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void; initialValues?: { name?: string; className?: string; race?: string; subrace?: string; background?: string; alignment?: string; level?: string; subclass?: string; abilityScores?: Partial<Record<AbilityKey, number>>; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray"; abilityRollTotals?: number[]; abilityChoices?: AbilityKey[]; classSkills?: string[]; startingEquipmentSelections?: Record<string, string[]>; hitPoints?: HitPointResult; spellSelections?: InitialSpellSelectionData[] } }) {
+export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues, autoSubmit = false }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void; autoSubmit?: boolean; initialValues?: { name?: string; className?: string; race?: string; subrace?: string; background?: string; alignment?: string; level?: string; subclass?: string; abilityScores?: Partial<Record<AbilityKey, number>>; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray"; abilityRollTotals?: number[]; abilityChoices?: AbilityKey[]; classSkills?: string[]; startingEquipmentSelections?: Record<string, string[]>; hitPoints?: HitPointResult; spellSelections?: InitialSpellSelectionData[] } }) {
   const [name, setName] = useState(initialValues?.name ?? "");
   const [image, setImage] = useState("");
   const [race, setRace] = useState(initialValues?.race ?? "");
@@ -59,7 +59,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
   const [hitPoints, setHitPoints] = useState<HitPointResult | undefined>(initialValues?.hitPoints);
   const [hitPointsConfirmed, setHitPointsConfirmed] = useState(!!initialValues?.hitPoints);
   const [spellSelections, setSpellSelections] = useState<InitialSpellSelectionData[]>(initialValues?.spellSelections ?? []);
-  const [spellSelectionValid, setSpellSelectionValid] = useState(true);
+  const [spellSelectionValid, setSpellSelectionValid] = useState(!(initialValues?.spellSelections?.length));
   const [subclass, setSubclass] = useState(initialValues?.subclass ?? "");
   const [background, setBackground] = useState(initialValues?.background ?? "");
   const [alignment, setAlignment] = useState(initialValues?.alignment ?? "");
@@ -141,6 +141,13 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
       }
     });
   };
+
+  const autoSubmitStarted = useRef(false);
+  useEffect(() => {
+    if (!autoSubmit || autoSubmitStarted.current || !abilityConfirmed || !hitPointsConfirmed || !spellSelectionValid) return;
+    autoSubmitStarted.current = true;
+    submit({ preventDefault: () => undefined } as FormEvent);
+  }, [autoSubmit, abilityConfirmed, hitPointsConfirmed, spellSelectionValid, submit]);
 
   const openCustom = (cat: CustomCategory) => {
     // Entering the editor marks the category as custom so the value reflects the editor's result.

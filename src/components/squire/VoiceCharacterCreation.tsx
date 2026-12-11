@@ -3,7 +3,7 @@ import { Languages, Mic, Square } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ABILITIES, SKILLS, type AbilityKey } from "@/lib/character";
 import { allEntries, homebrewStore, type CatalogEntry } from "@/lib/catalog";
-import { SUBCLASS_LEVELS } from "@/lib/srd";
+import { SRD, SUBCLASS_LEVELS } from "@/lib/srd";
 import { getSpellcastingProgress } from "@/lib/spell-progression";
 import { abilityModifier } from "@/lib/statistics";
 import type { HitPointResult } from "./HitPointSetup";
@@ -59,8 +59,8 @@ const spellOptions = (className: string, level: number) => entries().filter((ent
 const spellSelection = (d: VoiceCreationDraft): InitialSpellSelectionData => d.spellSelections.find((selection) => selection.className === d.className) ?? { className: d.className, mode: progressFor(d).mode, spellIds: [], cantripIds: [], preparedIds: [] };
 
 function stepsFor(d: VoiceCreationDraft): VoiceStep[] {
-  const subraces = entries().filter((entry) => entry.category === "subrace" && entry.parent === d.race);
-  const subclasses = entries().filter((entry) => entry.category === "subclass" && entry.parent === d.className);
+  const subraces = SRD.filter((entry) => entry.category === "subrace" && entry.parent === d.race);
+  const subclasses = SRD.filter((entry) => entry.category === "subclass" && entry.parent === d.className);
   const threshold = SUBCLASS_LEVELS[d.className] ?? 3;
   const skillCount = skillChoices(getEntry("class", d.className)).count;
   const steps: string[] = ["name","class","race"];
@@ -170,7 +170,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
   const finish=(d:VoiceCreationDraft)=>{const message="Character details are ready. Opening the final review form.";setNotice(message);if("speechSynthesis"in window&&typeof SpeechSynthesisUtterance!=="undefined"){window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(message);utterance.lang=language;utterance.onend=()=>{onComplete(d);close();};window.speechSynthesis.speak(utterance);}else{onComplete(d);close();}};
   const prompt=(current:string,d=draftRef.current)=>{
     stepRef.current=current;setStep(current);setOptionOffset(0);
-    if(current==="review"){speak("Review. "+d.name+", "+d.className+" level "+d.level+", "+d.race+", "+d.background+". Say confirm to continue or Go back to change an answer.");return;}
+    if(current==="review"){const scores=abilityKeys.map((key)=>abilityLabel(key)+" "+finalScores(d)[key]).join(", ");const skills=d.classSkills.map((key)=>SKILLS.find((skill)=>skill.key===key)?.label??key).join(", ");const spells=d.spellSelections.flatMap((selection)=>[...selection.spellIds,...selection.cantripIds,...selection.preparedIds]).map((id)=>entries().find((entry)=>entry.id===id)?.name).filter(Boolean).join(", ");speak("Final review. "+d.name+". Level "+d.level+" "+d.className+". "+d.race+" "+d.subrace+". Background "+d.background+". Alignment "+d.alignment+". "+scores+". Hit points "+(d.hitPoints?.total??"not set")+". Class skills "+(skills||"none")+". Starting equipment choices complete. Spells "+(spells||"none")+". Say confirm to create the character, or Go back to change an answer.");return;}
     if(current.startsWith("ability:")){const opts=options(current,d);const extra=d.abilityMethod==="standardArray"?" Available scores: "+opts.join(", "):d.abilityMethod==="pointBuy"?" Choose a score from 8 to 15. You have 27 points total.":d.abilityMethod==="rolling"?" Remaining rolls: "+opts.join(", "):" Say a score from 3 to 20.";speak(labelFor(current)+"?"+extra);return;}
     if(current.startsWith("spell:")){speak(labelFor(current)+" "+(Number(current.split(":")[2])+1)+". Say the spell name. Say Options to hear choices.");return;}
     if(current.startsWith("spell-count:")){speak("How many spells do you want to choose? Maximum "+(options(current,d).length-1)+".");return;}

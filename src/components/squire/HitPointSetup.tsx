@@ -12,10 +12,11 @@ export function HitPointSetup({ classes, constitutionScore, onChange, initialRes
   classes: ClassHitDice[];
   constitutionScore: number;
   onChange: (value: HitPointResult | undefined, confirmed: boolean) => void;
+  initialResult?: HitPointResult;
 }) {
-  const [method, setMethod] = useState<"average" | "rolling">("average");
-  const [rolls, setRolls] = useState<Record<string, number[]>>({});
-  const [confirmed, setConfirmed] = useState(false);
+  const [method, setMethod] = useState<"average" | "rolling">(initialResult?.method ?? "average");
+  const [rolls, setRolls] = useState<Record<string, number[]>>(() => Object.fromEntries((initialResult?.levels ?? []).filter((entry, index) => index > 0).map((entry) => [entry.className + ":" + entry.level, entry.rolls])));
+  const [confirmed, setConfirmed] = useState(!!initialResult);
   const conMod = Math.floor((constitutionScore - 10) / 2);
 
   const levels = useMemo(() => {

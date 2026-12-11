@@ -205,7 +205,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     if (current === "racialChoices") {
       const bonus = racialChoiceInfo(draftRef.current);
       const count = bonus?.count ?? 0;
-      const labels: Record<string, AbilityKey> = { strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha" };
+      const labels: Record<string, AbilityKey> = { strength: "str", fuerza: "str", dexterity: "dex", destreza: "dex", constitution: "con", constitucion: "con", intelligence: "int", inteligencia: "int", wisdom: "wis", sabiduria: "wis", charisma: "cha", carisma: "cha" };
       const key = labels[text];
       if (!key || (bonus?.exclude ?? []).includes(key)) { speak("Choose a different ability from the available options."); return; }
       if (draftRef.current.abilityChoices.includes(key)) { speak("That ability is already selected."); return; }
@@ -234,7 +234,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       prompt(nextStep("equipment"));
       return;
     }
-    if (current === "level") { const level = parseSpokenScore(text); if (!Number.isInteger(level) || level < 1 || level > 20) { speak("Choose a class level from 1 to 20."); return; } const next = { ...draftRef.current, level, subclass: "" }; updateDraft(next); const subclassLevel = SUBCLASS_LEVELS[next.className] ?? 3; prompt(level >= subclassLevel && choicesFor("subclass", next).length ? "subclass" : "abilityMethod"); return; }
+    if (current === "level") { const level = parseSpokenScore(text); if (!Number.isInteger(level) || level < 1 || level > 20) { speak("Choose a class level from 1 to 20."); return; } const next = { ...draftRef.current, level, subclass: "" }; updateDraft(next); const subclassLevel = SUBCLASS_LEVELS[next.className] ?? 3; prompt(nextStep("level")); return; }
     if (current === "class" || current === "race" || current === "subrace" || current === "background" || current === "alignment" || current === "subclass") {
       const choices = choicesFor(current, draftRef.current);
       const selected = choices.find((choice) => normalize(choice) === text)
@@ -273,8 +273,8 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       const next = { ...draftRef.current, abilityScores: nextScores, abilityAssigned: draftRef.current.abilityAssigned.includes(current) ? draftRef.current.abilityAssigned : [...draftRef.current.abilityAssigned, current] };
       updateDraft(next);
       if (current === "cha") {
-        if (racialChoiceInfo(next)?.count) prompt("racialChoices");
-        else { speak("Charisma saved. Your ability scores are ready."); finish(next); }
+        speak("Ability scores saved.");
+        prompt(nextStep(current));
       } else {
         prompt(nextStep(current));
       }

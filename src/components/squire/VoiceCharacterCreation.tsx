@@ -131,10 +131,10 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
   const draftRef = useRef(draft);
   const update = (next:VoiceCreationDraft) => { draftRef.current=next; setDraft(next); };
   const options = (current:string,d:VoiceCreationDraft):string[] => {
-    if(current==="class"||current==="race"||current==="background") return entries().filter((entry)=>entry.category===current).map((entry)=>entry.name).sort();
-    if(current==="subrace") return entries().filter((entry)=>entry.category==="subrace"&&entry.parent===d.race).map((entry)=>entry.name).sort();
+    if(current==="class"||current==="race"||current==="background") return SRD.filter((entry)=>entry.category===current).map((entry)=>entry.name).sort();
+    if(current==="subrace") return SRD.filter((entry)=>entry.category==="subrace"&&entry.parent===d.race).map((entry)=>entry.name).sort();
     if(current==="alignment") return ALIGNMENTS;
-    if(current==="subclass") return entries().filter((entry)=>entry.category==="subclass"&&entry.parent===d.className).map((entry)=>entry.name).sort();
+    if(current==="subclass") return SRD.filter((entry)=>entry.category==="subclass"&&entry.parent===d.className).map((entry)=>entry.name).sort();
     if(current==="level") return Array.from({length:20},(_,i)=>String(i+1));
     if(current==="abilityMethod") return METHODS.map((method)=>method.label);
     if(current==="hpMethod") return ["Use average","Roll hit dice"];
@@ -156,10 +156,12 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     if(current==="spell-count:main") return Array.from({length:Math.min(20,progressFor(d).preparedLimit)+1},(_,i)=>String(i));
     if(current==="spell-count:prepared") return Array.from({length:Math.min(20,progressFor(d).preparedLimit)+1},(_,i)=>String(i));
     if(current.startsWith("spell:")) {
-      const kind=current.split(":")[1]; const selected=spellSelection(d);
+      const parts=current.split(":"); const kind=parts[1]; const index=Number(parts[2]); const selected=spellSelection(d);
       const chosen=kind==="cantrip"?selected.cantripIds:kind==="prepared"?selected.preparedIds:selected.spellIds;
       const p=progressFor(d); const levels=kind==="cantrip"?[0]:Array.from({length:p.maxSpellLevel},(_,i)=>i+1);
-      return levels.flatMap((level)=>spellOptions(d.className,level)).filter((entry)=>!chosen.includes(entry.id)).map((entry)=>entry.name);
+      let candidates=levels.flatMap((level)=>spellOptions(d.className,level));
+      if(kind==="prepared" && selected.mode==="spellbook") candidates=candidates.filter((entry)=>selected.spellIds.includes(entry.id));
+      return candidates.filter((entry)=>!chosen.includes(entry.id)||chosen[index]===entry.id).map((entry)=>entry.name);
     }
     return [];
   };
@@ -254,9 +256,9 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       const entry=selected?spellOptions(d.className,kind==="cantrip"?0:progressFor(d).maxSpellLevel).find((item)=>item.name===selected)??entries().find((item)=>item.category==="spell"&&item.name===selected):undefined;
       if(!entry){speak("I couldn't match that spell. Say Options or try again.");return;}
       const previous=spellSelection(d);const key=kind==="cantrip"?"cantripIds":kind==="prepared"?"preparedIds":"spellIds";
-      const ids=[...previous[key].filter((id)=>id!=="__pending__"),entry.id];
-      const remaining=Math.max(0,previous[key].length-ids.length);
-      const updated={...previous,[key]:[...ids,...Array(remaining).fill("__pending__")]};const next={...d,spellSelections:[...d.spellSelections.filter((item)=>item.className!==d.className),updated]};update(next);
+      const ids=[...previous[key]];
+      ids[index]=entry.id;
+      const updated={...previous,[key]:ids};const next={...d,spellSelections:[...d.spellSelections.filter((item)=>item.className!==d.className),updated]};update(next);
       const listSteps=stepsFor(next);const nextId=listSteps[listSteps.indexOf(current)+1];prompt(nextId??"review",next);return;
     }
   };

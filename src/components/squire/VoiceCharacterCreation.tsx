@@ -276,7 +276,13 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       const method = draftRef.current.abilityMethod;
       const scores = draftRef.current.abilityScores;
       if (method === "manual" && (score < 3 || score > 20)) { speak("Manual scores must be between 3 and 20. Try again."); return; }
-      if (method === "standardArray" && (![15, 14, 13, 12, 10, 8].includes(score) || draftRef.current.abilityAssigned.some((key) => key !== current && scores[key] === score))) { speak("Use each standard array score once: 15, 14, 13, 12, 10, and 8."); return; }
+      if (method === "standardArray") {
+        const available = remainingAbilityOptions(draftRef.current, current);
+        if (!available.includes(score)) {
+          speak("That score is already assigned or unavailable. Remaining scores are: " + available.join(", "));
+          return;
+        }
+      }
       if (method === "pointBuy") {
         if (score < 8 || score > 15) { speak("Point buy scores must be between 8 and 15."); return; }
         const nextScores = { ...scores, [current]: score };

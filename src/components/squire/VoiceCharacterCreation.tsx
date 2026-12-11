@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Languages, Mic, Square } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { SRD } from "@/lib/srd";
+import { SRD, SUBCLASS_LEVELS } from "@/lib/srd";
 
 type AbilityKey = "str" | "dex" | "con" | "int" | "wis" | "cha";
 type AbilityMethod = "manual" | "rolling" | "pointBuy" | "standardArray";
-type Step = "name" | "class" | "race" | "background" | "alignment" | "abilityMethod" | AbilityKey;
+type Step = "name" | "class" | "race" | "subrace" | "background" | "alignment" | "level" | "subclass" | "abilityMethod" | AbilityKey;
 export type VoiceCreationDraft = {
-  name: string; className: string; race: string; background: string; alignment: string;
+  name: string; className: string; race: string; subrace: string; background: string; alignment: string; level: number; subclass: string;
   abilityMethod: AbilityMethod; abilityScores: Record<AbilityKey, number>; abilityRollTotals: number[];
 };
 type Props = { open: boolean; onOpenChange: (open: boolean) => void; onComplete: (draft: VoiceCreationDraft) => void };
@@ -21,9 +21,9 @@ const METHODS: { key: AbilityMethod; label: string }[] = [
   { key: "manual", label: "Manual assignment" }, { key: "standardArray", label: "Standard array" },
   { key: "pointBuy", label: "Point buy" }, { key: "rolling", label: "Roll 4d6, drop the lowest" },
 ];
-const STEP_ORDER: Step[] = ["name", "class", "race", "background", "alignment", "abilityMethod", "str", "dex", "con", "int", "wis", "cha"];
+const STEP_ORDER: Step[] = ["name", "class", "race", "subrace", "background", "alignment", "level", "subclass", "abilityMethod", "str", "dex", "con", "int", "wis", "cha"];
 const LABELS: Record<Step, string> = {
-  name: "Name", class: "Class", race: "Race", background: "Background", alignment: "Alignment",
+  name: "Name", class: "Class", race: "Race", subrace: "Subrace", background: "Background", alignment: "Alignment", level: "Class level", subclass: "Subclass",
   abilityMethod: "Ability score method", str: "Strength", dex: "Dexterity", con: "Constitution",
   int: "Intelligence", wis: "Wisdom", cha: "Charisma",
 };
@@ -32,7 +32,7 @@ const INFORMATION: Record<Step, string> = {
   class: "Your class defines your character's main abilities, combat role, and special features.",
   race: "Your race describes your character's ancestry and grants traits such as movement, senses, and other features.",
   background: "Your background describes what your character did before becoming an adventurer. It can grant skills and other proficiencies.",
-  alignment: "Alignment is a brief description of your character's moral outlook and attitude toward order and chaos.",
+  alignment: "Alignment describes your character moral outlook and attitude toward order and chaos.", level: "Your class level determines which features and spells your character has. The total character level cannot exceed 20.", subclass: "Your subclass specializes your class and grants additional features.",
   abilityMethod: "Choose how to generate your six ability scores. Manual lets you say each score. Standard array assigns 15, 14, 13, 12, 10 and 8 once each. Point buy uses 27 points. Rolling generates six rolls using four six-sided dice and discards the lowest die.",
   str: "Strength measures physical power. Say a score between 3 and 20, or one of the available values for your chosen method.",
   dex: "Dexterity measures agility, reflexes and balance. Say a score between 3 and 20, or one of the available values for your chosen method.",
@@ -42,8 +42,10 @@ const INFORMATION: Record<Step, string> = {
   cha: "Charisma measures confidence, presence and force of personality. Say a score between 3 and 20, or one of the available values for your chosen method.",
 };
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
-const choicesFor = (step: Step) => step === "class" || step === "race" || step === "background"
+const choicesFor = (step: Step, draft?: VoiceCreationDraft) => step === "class" || step === "race" || step === "background"
   ? SRD.filter((entry) => entry.category === step).map((entry) => entry.name).sort((a, b) => a.localeCompare(b))
+  : step === "subrace" ? SRD.filter((entry) => entry.category === "subrace" && entry.parent === draft?.race).map((entry) => entry.name).sort()
+  : step === "subclass" ? SRD.filter((entry) => entry.category === "subclass" && entry.parent === draft?.className).map((entry) => entry.name).sort()
   : step === "alignment" ? ALIGNMENTS : step === "abilityMethod" ? METHODS.map((method) => method.label) : [];
 const costs: Record<number, number> = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
 const spokenNumbers: Record<string, number> = {
@@ -72,7 +74,7 @@ type SpeechWindow = Window & { SpeechRecognition?: new () => Recognition; webkit
 export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props) {
   const [step, setStep] = useState<Step>("name");
   const [draft, setDraft] = useState<VoiceCreationDraft>({
-    name: "", className: "", race: "", background: "", alignment: "", abilityMethod: "standardArray",
+    name: "", className: "", race: "", subrace: "", background: "", alignment: "", level: 1, subclass: "", abilityMethod: "standardArray",
     abilityScores: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 }, abilityRollTotals: [],
   });
   const [notice, setNotice] = useState("Creating character. Name?");
@@ -83,7 +85,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
   const recognitionRef = useRef<Recognition | null>(null);
   const stepRef = useRef<Step>("name");
   const draftRef = useRef(draft);
-  const options = useMemo(() => choicesFor(step), [step]);
+  const options = useMemo(() => choicesFor(step, draft), [step, draft]);
 
   useEffect(() => {
     if (!open || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
@@ -103,10 +105,14 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     window.speechSynthesis.speak(utterance);
   };
   const updateDraft = (next: VoiceCreationDraft) => { draftRef.current = next; setDraft(next); };
+  const dynamicSteps = (value = draftRef.current): Step[] => ["name", "class", "race", ...(choicesFor("subrace", value).length ? ["subrace" as Step] : []), "background", "alignment", "level", ...(value.level >= (SUBCLASS_LEVELS[value.className] ?? 3) && choicesFor("subclass", value).length ? ["subclass" as Step] : []), "abilityMethod", "str", "dex", "con", "int", "wis", "cha"];
+  const nextStep = (current: Step) => { const list = dynamicSteps(); return list[Math.min(list.length - 1, list.indexOf(current) + 1)]; };
+  const previousStep = (current: Step) => { const list = dynamicSteps(); return list[Math.max(0, list.indexOf(current) - 1)]; };
   const prompt = (next: Step) => {
     stepRef.current = next;
     setStep(next);
     if (next === "abilityMethod") speak("Ability score method? Say Manual assignment, Standard array, Point buy, or Roll 4d6 drop the lowest.");
+    else if (next === "level") speak("Class level? Say a number from 1 to 20.");
     else if (ABILITIES.some((ability) => ability.key === next)) {
       const method = draftRef.current.abilityMethod;
       const extra = method === "standardArray" ? " Available scores: 15, 14, 13, 12, 10, 8."
@@ -140,8 +146,8 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     if (/^(cancel|cancel creation|stop|cancelar|cancela)$/.test(text)) { speak("Creation cancelled."); close(); return; }
     if (/^(repeat|again|repite|repetir)$/.test(text)) { prompt(stepRef.current); return; }
     if (/^(go back|back|previous|atras|regresar|anterior)$/.test(text)) {
-      const index = STEP_ORDER.indexOf(stepRef.current);
-      if (index > 0) prompt(STEP_ORDER[index - 1]); else speak("This is the first step. Name?");
+      const previous = previousStep(stepRef.current);
+      if (previous !== stepRef.current) prompt(previous); else speak("This is the first step. Name?");
       return;
     }
     if (/^(information|info|informacion)$/.test(text)) { speak(INFORMATION[stepRef.current]); return; }
@@ -149,7 +155,8 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       const current = stepRef.current;
       if (current === "name") speak("Say the name you want for your character.");
       else if (ABILITIES.some((ability) => ability.key === current)) prompt(current);
-      else speak("Available options are: " + choicesFor(current).join(", ") + ".");
+      else if (current === "level") speak("Choose a class level from 1 to 20.");
+      else speak("Available options are: " + choicesFor(current, draftRef.current).join(", ") + ".");
       return;
     }
     if (/^(help|ayuda)$/.test(text)) { speak("You can say your choice, Information, Options, Repeat, Go back, or Cancel creation."); return; }
@@ -169,15 +176,16 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       const next = { ...draftRef.current, abilityMethod: method.key, abilityScores: scores, abilityRollTotals: rolls };
       updateDraft(next); prompt("str"); return;
     }
-    if (current === "class" || current === "race" || current === "background" || current === "alignment") {
-      const choices = choicesFor(current);
+    if (current === "level") { const level = parseSpokenScore(text); if (!Number.isInteger(level) || level < 1 || level > 20) { speak("Choose a class level from 1 to 20."); return; } const next = { ...draftRef.current, level, subclass: "" }; updateDraft(next); const subclassLevel = SUBCLASS_LEVELS[next.className] ?? 3; prompt(level >= subclassLevel && choicesFor("subclass", next).length ? "subclass" : "abilityMethod"); return; }
+    if (current === "class" || current === "race" || current === "subrace" || current === "background" || current === "alignment" || current === "subclass") {
+      const choices = choicesFor(current, draftRef.current);
       const selected = choices.find((choice) => normalize(choice) === text)
         ?? choices.find((choice) => text.includes(normalize(choice)) || normalize(choice).includes(text));
       if (!selected) { speak("I couldn't match that to an available " + LABELS[current].toLowerCase() + ". Say Options to hear the list, or try again."); return; }
       const key = current === "class" ? "className" : current;
-      const next = { ...draftRef.current, [key]: selected };
+      const next = { ...draftRef.current, [key]: selected, ...(current === "class" ? { subclass: "" } : {}) };
       updateDraft(next);
-      prompt(STEP_ORDER[STEP_ORDER.indexOf(current) + 1]);
+      prompt(nextStep(current));
       return;
     }
 
@@ -210,8 +218,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
         speak("Charisma saved. Your ability scores are ready.");
         finish(next);
       } else {
-        const index = STEP_ORDER.indexOf(current);
-        prompt(STEP_ORDER[index + 1]);
+        prompt(nextStep(current));
       }
       return;
     }

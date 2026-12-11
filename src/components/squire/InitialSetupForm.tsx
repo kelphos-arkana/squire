@@ -69,7 +69,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
   const [abilityScores, setAbilityScores] = useState<Partial<Record<AbilityKey, number>>>(initialValues?.abilityScores ?? {});
   const [abilityChoices, setAbilityChoices] = useState<AbilityKey[]>(initialValues?.abilityChoices ?? []);
   const [abilityMethod, setAbilityMethod] = useState<"manual" | "rolling" | "pointBuy" | "standardArray">(initialValues?.abilityMethod ?? "standardArray");
-  const [abilityConfirmed, setAbilityConfirmed] = useState(false);
+  const [abilityConfirmed, setAbilityConfirmed] = useState(!!initialValues?.abilityScores);
   const [customForm, setCustomForm] = useState<CustomCategory | null>(null);
   // Full custom entries produced by the dedicated editors (character-specific; never added to the global catalog).
   const [customEntries, setCustomEntries] = useState<Partial<Record<CustomCategory, CatalogEntry>>>({});
@@ -399,7 +399,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
               onChange={(value, confirmed) => { setHitPoints(value); setHitPointsConfirmed(confirmed); }} />;
           })()}
 
-          {abilityConfirmed && cls && <InitialSpellSelection key={spellSelectionKey} classes={spellClassChoices} abilityScores={finalAbilityScores} onChange={handleSpellSelectionChange} />}
+          {abilityConfirmed && cls && <InitialSpellSelection key={spellSelectionKey} classes={spellClassChoices} abilityScores={finalAbilityScores} initialSelections={initialValues?.spellSelections} onChange={handleSpellSelectionChange} />}
 
           <div className="flex flex-wrap gap-3 pt-2">
             <button type="submit" className="squire-btn squire-btn-primary" disabled={!abilityConfirmed || !hitPointsConfirmed || !spellSelectionValid || isSubmitting}>{isSubmitting ? "Creating character…" : "Create character"}</button>

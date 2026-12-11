@@ -49,6 +49,7 @@ const choicesFor = (step: Step, draft?: VoiceCreationDraft) => step === "class" 
   : step === "subclass" ? SRD.filter((entry) => entry.category === "subclass" && entry.parent === draft?.className).map((entry) => entry.name).sort()
   : step === "skills" ? (() => { const raw = SRD.find((entry) => entry.category === "class" && entry.name === draft?.className)?.skillChoices ?? ""; const listed = raw.includes(":") ? raw.slice(raw.indexOf(":") + 1).trim().split(",").map((name) => name.trim()) : []; return (listed.length ? listed.map((name) => SKILLS.find((skill) => skill.label.toLowerCase() === name.toLowerCase())?.label).filter((name): name is string => !!name) : SKILLS.map((skill) => skill.label)); })()
   : step === "alignment" ? ALIGNMENTS : step === "abilityMethod" ? METHODS.map((method) => method.label) : [];
+const skillChoiceCount = (draft: VoiceCreationDraft) => Number((SRD.find((entry) => entry.category === "class" && entry.name === draft.className)?.skillChoices ?? "").match(/choose\s+(?:any\s+)?(\d+)/i)?.[1] ?? 0);
 const costs: Record<number, number> = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
 const spokenNumbers: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -107,7 +108,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     window.speechSynthesis.speak(utterance);
   };
   const updateDraft = (next: VoiceCreationDraft) => { draftRef.current = next; setDraft(next); };
-  const dynamicSteps = (value = draftRef.current): Step[] => ["name", "class", "race", ...(choicesFor("subrace", value).length ? ["subrace" as Step] : []), "background", "alignment", "level", ...(value.level >= (SUBCLASS_LEVELS[value.className] ?? 3) && choicesFor("subclass", value).length ? ["subclass" as Step] : []), ...(choicesFor("skills", value).length ? ["skills" as Step] : []), "abilityMethod", "str", "dex", "con", "int", "wis", "cha"];
+  const dynamicSteps = (value = draftRef.current): Step[] => ["name", "class", "race", ...(choicesFor("subrace", value).length ? ["subrace" as Step] : []), "background", "alignment", "level", ...(value.level >= (SUBCLASS_LEVELS[value.className] ?? 3) && choicesFor("subclass", value).length ? ["subclass" as Step] : []), ...(skillChoiceCount(value) > 0 ? ["skills" as Step] : []), "abilityMethod", "str", "dex", "con", "int", "wis", "cha"];
   const nextStep = (current: Step) => { const list = dynamicSteps(); return list[Math.min(list.length - 1, list.indexOf(current) + 1)]; };
   const previousStep = (current: Step) => { const list = dynamicSteps(); return list[Math.max(0, list.indexOf(current) - 1)]; };
   const prompt = (next: Step) => {

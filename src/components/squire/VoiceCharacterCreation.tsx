@@ -31,6 +31,7 @@ const INFORMATION: Record<Step, string> = {
   name: "Your character's name. Say the name you want to use.",
   class: "Your class defines your character's main abilities, combat role, and special features.",
   race: "Your race describes your character's ancestry and grants traits such as movement, senses, and other features.",
+  subrace: "Your subrace is a more specific lineage within your race and can grant additional traits and ability bonuses.",
   background: "Your background describes what your character did before becoming an adventurer. It can grant skills and other proficiencies.",
   alignment: "Alignment describes your character moral outlook and attitude toward order and chaos.", level: "Your class level determines which features and spells your character has. The total character level cannot exceed 20.", subclass: "Your subclass specializes your class and grants additional features.",
   abilityMethod: "Choose how to generate your six ability scores. Manual lets you say each score. Standard array assigns 15, 14, 13, 12, 10 and 8 once each. Point buy uses 27 points. Rolling generates six rolls using four six-sided dice and discards the lowest die.",

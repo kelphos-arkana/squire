@@ -147,7 +147,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     onOpenChange(false);
   };
   const finish = (next: VoiceCreationDraft) => {
-    const message = "Ability scores entered. Continue with racial bonuses, hit points, skills, equipment, and spells.";
+    const message = "Character creation choices entered. Continue to the final review and confirm your character.";
     setNotice(message);
     if ("speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined") {
       window.speechSynthesis.cancel();
@@ -202,6 +202,28 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       updateDraft(next); prompt("str"); return;
     }
     if (current === "skills") { const raw = SRD.find((entry) => entry.category === "class" && entry.name === draftRef.current.className)?.skillChoices ?? ""; const count = Number(raw.match(/choose\\s+(?:any\\s+)?(\\d+)/i)?.[1] ?? 0); const selected = choicesFor("skills", draftRef.current).find((choice) => normalize(choice) === text || normalize(choice).includes(text)); if (/^(done|finished|listo|terminado)$/.test(text)) { if (draftRef.current.classSkills.length !== count) { speak("Choose " + count + " skills. You have selected " + draftRef.current.classSkills.length + "."); return; } prompt(nextStep(current)); return; } if (!selected) { speak("Say one skill from the options, or say Options."); return; } const key = SKILLS.find((skill) => skill.label === selected)?.key; if (!key) return; if (draftRef.current.classSkills.includes(key)) { speak(selected + " is already selected."); return; } const nextSkills = [...draftRef.current.classSkills, key]; if (nextSkills.length > count) { speak("You can choose only " + count + " skills."); return; } const next = { ...draftRef.current, classSkills: nextSkills }; updateDraft(next); if (nextSkills.length === count) { speak("Class skills selected."); prompt(nextStep(current)); } else speak(selected + " selected. Choose " + (count - nextSkills.length) + " more."); return; }
+    if (current === "hitPointMethod") {
+      const rolling = text.includes("roll") || text.includes("tirar") || text.includes("tirada");
+      const average = text.includes("average") || text.includes("promedio") || text.includes("media");
+      if (!rolling && !average) { speak("Say Average or Roll hit dice."); return; }
+      const classEntry = SRD.find((entry) => entry.category === "class" && entry.name === draftRef.current.className);
+      const die = Number(classEntry?.hitDie?.replace(/[^0-9]/g, "") || 8);
+      const race = SRD.find((entry) => entry.category === "race" && entry.name === draftRef.current.race);
+      const subrace = SRD.find((entry) => entry.category === "subrace" && entry.name === draftRef.current.subrace);
+      const choiceBonus = racialChoiceInfo(draftRef.current);
+      const conScore = draftRef.current.abilityScores.con + (race?.abilityBonuses?.con ?? 0) + (subrace?.abilityBonuses?.con ?? 0) + (draftRef.current.abilityChoices.includes("con") ? (choiceBonus?.amount ?? 0) : 0);
+      const conMod = Math.floor((conScore - 10) / 2);
+      const levels = Array.from({ length: draftRef.current.level }, (_, index) => {
+        const dieValue = index === 0 ? die : rolling ? Math.floor(Math.random() * die) + 1 : Math.ceil(die / 2) + 1;
+        return { className: draftRef.current.className, level: index + 1, hitDie: "d" + die, rolls: [dieValue], hp: Math.max(1, dieValue + conMod) };
+      });
+      const hitPoints: HitPointResult = { method: rolling ? "rolling" : "average", constitutionModifier: conMod, levels, total: levels.reduce((sum, entry) => sum + entry.hp, 0) };
+      const next = { ...draftRef.current, hitPoints };
+      updateDraft(next);
+      if (spellProgressFor(next).mode !== "none") { speak("Hit points calculated. Total: " + hitPoints.total + ". Now choose your spells."); prompt("spellSelection"); }
+      else { speak("Hit points calculated. Total: " + hitPoints.total + ". Your character setup is ready."); finish(next); }
+      return;
+    }
     if (current === "spellSelection") {
       const progress = spellProgressFor(draftRef.current);
       const stage = draftRef.current.spellStage;

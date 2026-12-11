@@ -14,7 +14,7 @@ type AbilityKey = "str" | "dex" | "con" | "int" | "wis" | "cha";
 type AbilityMethod = "manual" | "rolling" | "pointBuy" | "standardArray";
 type Step = "name" | "class" | "race" | "subrace" | "background" | "alignment" | "level" | "subclass" | "skills" | "equipment" | "racialChoices" | "hitPointMethod" | "spellSelection" | "abilityMethod" | AbilityKey;
 export type VoiceCreationDraft = {
-  name: string; className: string; race: string; subrace: string; background: string; alignment: string; level: number; subclass: string; classSkills: string[]; equipmentSelections: Record<string, string[]>; equipmentIndex: number; abilityChoices: AbilityKey[]; hitPoints?: HitPointResult; spellSelections: InitialSpellSelectionData[]; spellStage: "cantrips" | "main" | "prepared";
+  name: string; className: string; race: string; subrace: string; background: string; alignment: string; level: number; subclass: string; classSkills: string[]; equipmentSelections: Record<string, string[]>; equipmentIndex: number; abilityChoices: AbilityKey[]; hitPoints?: HitPointResult; spellSelections: InitialSpellSelectionData[]; spellStage: "cantrips" | "main" | "prepared"; abilityAssigned: AbilityKey[];
   abilityMethod: AbilityMethod; abilityScores: Record<AbilityKey, number>; abilityRollTotals: number[];
 };
 type Props = { open: boolean; onOpenChange: (open: boolean) => void; onComplete: (draft: VoiceCreationDraft) => void };
@@ -89,7 +89,7 @@ type SpeechWindow = Window & { SpeechRecognition?: new () => Recognition; webkit
 export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props) {
   const [step, setStep] = useState<Step>("name");
   const [draft, setDraft] = useState<VoiceCreationDraft>({
-    name: "", className: "", race: "", subrace: "", background: "", alignment: "", level: 1, subclass: "", classSkills: [], equipmentSelections: {}, equipmentIndex: 0, abilityChoices: [], spellSelections: [], spellStage: "cantrips", abilityMethod: "standardArray",
+    name: "", className: "", race: "", subrace: "", background: "", alignment: "", level: 1, subclass: "", classSkills: [], equipmentSelections: {}, equipmentIndex: 0, abilityChoices: [], spellSelections: [], spellStage: "cantrips", abilityAssigned: [], abilityMethod: "standardArray",
     abilityScores: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 }, abilityRollTotals: [],
   });
   const [notice, setNotice] = useState("Creating character. Name?");
@@ -329,7 +329,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       const method = draftRef.current.abilityMethod;
       const scores = draftRef.current.abilityScores;
       if (method === "manual" && (score < 3 || score > 20)) { speak("Manual scores must be between 3 and 20. Try again."); return; }
-      if (method === "standardArray" && (![15, 14, 13, 12, 10, 8].includes(score) || ABILITIES.some((ability) => ability.key !== current && scores[ability.key] === score))) { speak("Use each standard array score once: 15, 14, 13, 12, 10, and 8."); return; }
+      if (method === "standardArray" && (![15, 14, 13, 12, 10, 8].includes(score) || draftRef.current.abilityAssigned.some((key) => key !== current && scores[key] === score))) { speak("Use each standard array score once: 15, 14, 13, 12, 10, and 8."); return; }
       if (method === "pointBuy") {
         if (score < 8 || score > 15) { speak("Point buy scores must be between 8 and 15."); return; }
         const nextScores = { ...scores, [current]: score };
@@ -338,15 +338,15 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       }
       if (method === "rolling") {
         const remaining = [...draftRef.current.abilityRollTotals];
-        for (const ability of ABILITIES) if (ability.key !== current) {
-          const index = remaining.indexOf(scores[ability.key]);
+        for (const key of draftRef.current.abilityAssigned) if (key !== current) {
+          const index = remaining.indexOf(scores[key]);
           if (index >= 0) remaining.splice(index, 1);
         }
         const index = remaining.indexOf(score);
         if (index < 0) { speak("That number is not one of your remaining rolls. Your remaining rolls are: " + remaining.join(", ")); return; }
       }
       const nextScores = { ...scores, [current]: score };
-      const next = { ...draftRef.current, abilityScores: nextScores };
+      const next = { ...draftRef.current, abilityScores: nextScores, abilityAssigned: draftRef.current.abilityAssigned.includes(current) ? draftRef.current.abilityAssigned : [...draftRef.current.abilityAssigned, current] };
       updateDraft(next);
       if (current === "cha") {
         if (racialChoiceInfo(next)?.count) prompt("racialChoices");

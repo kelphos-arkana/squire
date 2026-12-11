@@ -166,8 +166,8 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       else if (ABILITIES.some((ability) => ability.key === current)) prompt(current);
       else if (current === "level") speak("Choose a class level from 1 to 20.");
       else if (current === "skills") speak("Available skills are: " + choicesFor(current, draftRef.current).join(", "));
-      else if (current === "racialChoices") { const bonus = racialChoiceInfo(draftRef.current); const count = bonus?.count ?? 0; const labels: Record<string, AbilityKey> = { strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha" }; const key = labels[text]; if (!key || (bonus?.exclude ?? []).includes(key)) { speak("Choose a different ability from the available options."); return; } if (draftRef.current.abilityChoices.includes(key)) { speak("That ability is already selected."); return; } const nextChoices = [...draftRef.current.abilityChoices, key]; const next = { ...draftRef.current, abilityChoices: nextChoices }; updateDraft(next); if (nextChoices.length === count) finish(next); else speak("Selected. Choose " + (count - nextChoices.length) + " more abilities."); return; }
-    if (current === "equipment") { const state = currentEquipmentState(draftRef.current); speak(state ? "Available choices are: " + state.options.join(", ") : "Starting equipment complete."); }
+      else if (current === "racialChoices") speak("Available abilities are: " + choicesFor(current, draftRef.current).join(", "));
+      else if (current === "equipment") { const state = currentEquipmentState(draftRef.current); speak(state ? "Available choices are: " + state.options.join(", ") : "Starting equipment complete."); }
       else speak("Available options are: " + choicesFor(current, draftRef.current).join(", ") + ".");
       return;
     }
@@ -191,6 +191,20 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       updateDraft(next); prompt("str"); return;
     }
     if (current === "skills") { const raw = SRD.find((entry) => entry.category === "class" && entry.name === draftRef.current.className)?.skillChoices ?? ""; const count = Number(raw.match(/choose\\s+(?:any\\s+)?(\\d+)/i)?.[1] ?? 0); const selected = choicesFor("skills", draftRef.current).find((choice) => normalize(choice) === text || normalize(choice).includes(text)); if (/^(done|finished|listo|terminado)$/.test(text)) { if (draftRef.current.classSkills.length !== count) { speak("Choose " + count + " skills. You have selected " + draftRef.current.classSkills.length + "."); return; } prompt(nextStep(current)); return; } if (!selected) { speak("Say one skill from the options, or say Options."); return; } const key = SKILLS.find((skill) => skill.label === selected)?.key; if (!key) return; if (draftRef.current.classSkills.includes(key)) { speak(selected + " is already selected."); return; } const nextSkills = [...draftRef.current.classSkills, key]; if (nextSkills.length > count) { speak("You can choose only " + count + " skills."); return; } const next = { ...draftRef.current, classSkills: nextSkills }; updateDraft(next); if (nextSkills.length === count) { speak("Class skills selected."); prompt(nextStep(current)); } else speak(selected + " selected. Choose " + (count - nextSkills.length) + " more."); return; }
+    if (current === "racialChoices") {
+      const bonus = racialChoiceInfo(draftRef.current);
+      const count = bonus?.count ?? 0;
+      const labels: Record<string, AbilityKey> = { strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha" };
+      const key = labels[text];
+      if (!key || (bonus?.exclude ?? []).includes(key)) { speak("Choose a different ability from the available options."); return; }
+      if (draftRef.current.abilityChoices.includes(key)) { speak("That ability is already selected."); return; }
+      const nextChoices = [...draftRef.current.abilityChoices, key];
+      const next = { ...draftRef.current, abilityChoices: nextChoices };
+      updateDraft(next);
+      if (nextChoices.length === count) { speak("Racial bonuses selected."); prompt(nextStep(current)); }
+      else speak("Selected. Choose " + (count - nextChoices.length) + " more abilities.");
+      return;
+    }
     if (current === "equipment") {
       const state = currentEquipmentState(draftRef.current);
       if (!state) { prompt(nextStep(current)); return; }

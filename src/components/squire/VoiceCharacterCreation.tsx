@@ -153,8 +153,8 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       const selected=d.startingEquipmentSelections[id]??[]; const option=choice.options?.find((item)=>item.label===selected[0]);
       return option?.pickFrom??choice.pickFrom??[];
     }
-    if(current==="spell-count:main") return Array.from({length:Math.min(20,progressFor(d).preparedLimit)+1},(_,i)=>String(i));
-    if(current==="spell-count:prepared") return Array.from({length:Math.min(20,progressFor(d).preparedLimit)+1},(_,i)=>String(i));
+    if(current==="spell-count:main") { const p=progressFor(d); const available=spellOptions(d.className,1).length; return Array.from({length:Math.min(20,p.preparedLimit,available)+1},(_,i)=>String(i)); }
+    if(current==="spell-count:prepared") { const p=progressFor(d); const available=spellSelection(d).spellIds.length; return Array.from({length:Math.min(20,p.preparedLimit,available)+1},(_,i)=>String(i)); }
     if(current.startsWith("spell:")) {
       const parts=current.split(":"); const kind=parts[1]; const index=Number(parts[2]); const selected=spellSelection(d);
       const chosen=kind==="cantrip"?selected.cantripIds:kind==="prepared"?selected.preparedIds:selected.spellIds;
@@ -198,7 +198,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       if(!method){speak("Choose Manual assignment, Standard array, Point buy, or Roll 4d6 drop the lowest.");return;}
       const rolls=method.key==="rolling"?rollScores():[];
       const scores=method.key==="standardArray"||method.key==="rolling"?{str:0,dex:0,con:0,int:0,wis:0,cha:0}:method.key==="pointBuy"?{str:8,dex:8,con:8,int:8,wis:8,cha:8}:{str:10,dex:10,con:10,int:10,wis:10,cha:10};
-      const next={...d,abilityMethod:method.key,abilityScores:scores,abilityRollTotals:rolls};update(next);nextStep(current,next);return;
+      const next={...d,abilityMethod:method.key,abilityScores:scores,abilityRollTotals:rolls,hitPoints:undefined,spellSelections:[]};update(next);nextStep(current,next);return;
     }
     if(current.startsWith("ability:")){
       const key=current.split(":")[1] as AbilityKey;const score=parseNumber(text);
@@ -207,9 +207,9 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       if(d.abilityMethod==="standardArray"&&(![15,14,13,12,10,8].includes(score)||abilityKeys.some((other)=>other!==key&&d.abilityScores[other]===score))){speak("Use each standard array score once: 15, 14, 13, 12, 10, and 8.");return;}
       if(d.abilityMethod==="pointBuy"){if(score<8||score>15){speak("Point buy scores must be between 8 and 15.");return;}const spent=abilityKeys.reduce((sum,other)=>sum+(costs[other===key?score:d.abilityScores[other]]??99),0);if(spent>27){speak("That exceeds the 27 point budget. Choose a lower score.");return;}}
       if(d.abilityMethod==="rolling"){const remaining=[...d.abilityRollTotals];abilityKeys.forEach((other)=>{if(other!==key&&d.abilityScores[other]>0){const i=remaining.indexOf(d.abilityScores[other]);if(i>=0)remaining.splice(i,1);}});if(!remaining.includes(score)){speak("That is not one of your remaining rolls. Remaining: "+remaining.join(", "));return;}}
-      const next={...d,abilityScores:{...d.abilityScores,[key]:score}};update(next);nextStep(current,next);return;
+      const next={...d,abilityScores:{...d.abilityScores,[key]:score},hitPoints:undefined,spellSelections:[]};update(next);nextStep(current,next);return;
     }
-    if(current==="level"){const level=parseNumber(text);if(!Number.isInteger(level)||level<1||level>20){speak("Choose a level from 1 to 20.");return;}const next={...d,level:String(level),subclass:""};update(next);nextStep(current,next);return;}
+    if(current==="level"){const level=parseNumber(text);if(!Number.isInteger(level)||level<1||level>20){speak("Choose a level from 1 to 20.");return;}const next={...d,level:String(level),subclass:"",hitPoints:undefined,spellSelections:[]};update(next);nextStep(current,next);return;}
     if(current==="hpMethod"){
       const rolling=text.includes("roll")||text.includes("tirar")||text.includes("tirada");const avg=text.includes("average")||text.includes("promedio")||text.includes("media");
       if(!rolling&&!avg){speak("Say Use average or Roll hit dice.");return;}
@@ -222,12 +222,14 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     if(current==="class"||current==="race"||current==="subrace"||current==="background"||current==="alignment"||current==="subclass"){
       const list=options(current,d);const selected=list.find((choice)=>normalize(choice)===text)??list.find((choice)=>normalize(choice).includes(text)||text.includes(normalize(choice)));
       if(!selected){speak("I couldn't match that choice. Say Options or try again.");return;}
-      const key=current==="class"?"className":current;const next={...d,[key]:selected} as VoiceCreationDraft;update(next);nextStep(current,next);return;
+      const key=current==="class"?"className":current;
+      const next={...d,[key]:selected,...(current==="class"?{subclass:"",classSkills:[],startingEquipmentSelections:{},hitPoints:undefined,spellSelections:[]} : current==="race"?{subrace:"",abilityChoices:[],hitPoints:undefined,spellSelections:[]} : current==="subrace"?{abilityChoices:[],hitPoints:undefined,spellSelections:[]} : {})} as VoiceCreationDraft;
+      update(next);nextStep(current,next);return;
     }
     if(current.startsWith("bonus:")){
       const selected=options(current,d).find((choice)=>normalize(choice)===text||normalize(choice).includes(text));
       if(!selected){speak("Choose one of the available abilities.");return;}
-      const key=ABILITIES.find((ability)=>normalize(ability.label)===normalize(selected))!.key;const next={...d,abilityChoices:[...d.abilityChoices,key]};update(next);nextStep(current,next);return;
+      const key=ABILITIES.find((ability)=>normalize(ability.label)===normalize(selected))!.key;const next={...d,abilityChoices:[...d.abilityChoices,key],hitPoints:undefined,spellSelections:[]};update(next);nextStep(current,next);return;
     }
     if(current.startsWith("skill:")){
       const selected=options(current,d).find((choice)=>normalize(choice)===text||normalize(choice).includes(text)||text.includes(normalize(choice)));const key=selected?skillKey(normalize(selected)):undefined;
@@ -242,7 +244,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       const next={...d,startingEquipmentSelections:{...d.startingEquipmentSelections,[id]:selection}};update(next);nextStep(current,next);return;
     }
     if(current.startsWith("spell-count:")){
-      const count=parseNumber(text);const max=progressFor(d).preparedLimit;
+      const count=parseNumber(text);const max=options(current,d).length-1;
       if(!Number.isInteger(count)||count<0||count>max){speak("Choose a number from zero to "+max+".");return;}
       const kind=current.split(":")[1];const previous=spellSelection(d);
       const nextSelection={...previous,[kind==="prepared"?"preparedIds":"spellIds"]:Array(count).fill("__pending__")};
@@ -282,7 +284,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
           <p className="text-lg">{notice}</p>
           {heard&&<p className="text-sm text-muted-foreground">Heard: “{heard}”</p>}
           {error&&<p role="alert" className="text-sm font-semibold text-destructive">{error}</p>}
-          <button type="button" onClick={startListening} className="squire-btn squire-btn-primary min-h-16 justify-center text-2xl">{listening?<Square aria-hidden className="size-6"/>:<Mic aria-hidden className="size-6"/>}{listening?"Listening":"A la orden"}</button>
+          <button type="button" onClick={()=>listening?recognitionRef.current?.stop():startListening()} className="squire-btn squire-btn-primary min-h-16 justify-center text-2xl">{listening?<Square aria-hidden className="size-6"/>:<Mic aria-hidden className="size-6"/>}{listening?"Listening":"A la orden"}</button>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="squire-btn" onClick={()=>speak(info(step))}>Information</button>
             <button type="button" className="squire-btn" onClick={()=>{const list=options(step,draft);speak(list.length?"Options: "+list.slice(0,8).join(", "):"Say your choice.");}}>Options</button>

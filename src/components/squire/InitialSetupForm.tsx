@@ -46,7 +46,7 @@ function ChoiceField({ label, options, value, onChange, allowEmpty, allowCustom 
   );
 }
 
-export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void; initialValues?: { name?: string; className?: string; race?: string; subrace?: string; level?: number; subclass?: string; classSkills?: string[]; equipmentSelections?: Record<string, string[]>; background?: string; alignment?: string; abilityScores?: Partial<Record<AbilityKey, number>>; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray"; abilityRollTotals?: number[] } }) {
+export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void; initialValues?: { name?: string; className?: string; race?: string; subrace?: string; level?: number; subclass?: string; classSkills?: string[]; equipmentSelections?: Record<string, string[]>; abilityChoices?: AbilityKey[]; background?: string; alignment?: string; abilityScores?: Partial<Record<AbilityKey, number>>; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray"; abilityRollTotals?: number[] } }) {
   const [name, setName] = useState(initialValues?.name ?? "");
   const [image, setImage] = useState("");
   const [race, setRace] = useState(initialValues?.race ?? "");
@@ -67,9 +67,9 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitLock = useRef(false);
   const [abilityScores, setAbilityScores] = useState<Partial<Record<AbilityKey, number>>>(initialValues?.abilityScores ?? {});
-  const [abilityChoices, setAbilityChoices] = useState<AbilityKey[]>([]);
+  const [abilityChoices, setAbilityChoices] = useState<AbilityKey[]>(initialValues?.abilityChoices ?? []);
   const [abilityMethod, setAbilityMethod] = useState<"manual" | "rolling" | "pointBuy" | "standardArray">(initialValues?.abilityMethod ?? "standardArray");
-  const [abilityConfirmed, setAbilityConfirmed] = useState(false);
+  const [abilityConfirmed, setAbilityConfirmed] = useState(Boolean(initialValues?.abilityScores && ABILITIES.every((ability) => Number(initialValues.abilityScores?.[ability.key]) > 0)));
   const [customForm, setCustomForm] = useState<CustomCategory | null>(null);
   // Full custom entries produced by the dedicated editors (character-specific; never added to the global catalog).
   const [customEntries, setCustomEntries] = useState<Partial<Record<CustomCategory, CatalogEntry>>>({});
@@ -376,6 +376,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
             initialBase={initialValues?.abilityScores}
             initialMethod={initialValues?.abilityMethod}
             initialRollTotals={initialValues?.abilityRollTotals}
+            initialChoices={initialValues?.abilityChoices}
             onChange={(base, choices, method, confirmed) => {
               setAbilityScores(base); setAbilityChoices(choices); setAbilityMethod(method);
               setAbilityConfirmed(!!confirmed);

@@ -46,28 +46,28 @@ function ChoiceField({ label, options, value, onChange, allowEmpty, allowCustom 
   );
 }
 
-export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void; initialValues?: { name?: string; className?: string; race?: string; background?: string; alignment?: string; abilityScores?: Partial<Record<AbilityKey, number>>; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray"; abilityRollTotals?: number[] } }) {
+export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void; initialValues?: { name?: string; className?: string; race?: string; subrace?: string; background?: string; alignment?: string; level?: string; subclass?: string; abilityScores?: Partial<Record<AbilityKey, number>>; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray"; abilityRollTotals?: number[]; abilityChoices?: AbilityKey[]; classSkills?: string[]; startingEquipmentSelections?: Record<string, string[]>; hitPoints?: HitPointResult; spellSelections?: InitialSpellSelectionData[] } }) {
   const [name, setName] = useState(initialValues?.name ?? "");
   const [image, setImage] = useState("");
   const [race, setRace] = useState(initialValues?.race ?? "");
-  const [subrace, setSubrace] = useState("");
+  const [subrace, setSubrace] = useState(initialValues?.subrace ?? "");
   const [cls, setCls] = useState(initialValues?.className ?? "");
-  const [level, setLevel] = useState("1");
+  const [level, setLevel] = useState(initialValues?.level ?? "1");
   const [additionalClasses, setAdditionalClasses] = useState<{ name: string; level: string; subclass: string }[]>([]);
-  const [classSkills, setClassSkills] = useState<string[]>([]);
-  const [startingEquipmentSelections, setStartingEquipmentSelections] = useState<Record<string, string[]>>({});
-  const [hitPoints, setHitPoints] = useState<HitPointResult | undefined>();
-  const [hitPointsConfirmed, setHitPointsConfirmed] = useState(false);
-  const [spellSelections, setSpellSelections] = useState<InitialSpellSelectionData[]>([]);
+  const [classSkills, setClassSkills] = useState<string[]>(initialValues?.classSkills ?? []);
+  const [startingEquipmentSelections, setStartingEquipmentSelections] = useState<Record<string, string[]>>(initialValues?.startingEquipmentSelections ?? {});
+  const [hitPoints, setHitPoints] = useState<HitPointResult | undefined>(initialValues?.hitPoints);
+  const [hitPointsConfirmed, setHitPointsConfirmed] = useState(!!initialValues?.hitPoints);
+  const [spellSelections, setSpellSelections] = useState<InitialSpellSelectionData[]>(initialValues?.spellSelections ?? []);
   const [spellSelectionValid, setSpellSelectionValid] = useState(true);
-  const [subclass, setSubclass] = useState("");
+  const [subclass, setSubclass] = useState(initialValues?.subclass ?? "");
   const [background, setBackground] = useState(initialValues?.background ?? "");
   const [alignment, setAlignment] = useState(initialValues?.alignment ?? "");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitLock = useRef(false);
   const [abilityScores, setAbilityScores] = useState<Partial<Record<AbilityKey, number>>>(initialValues?.abilityScores ?? {});
-  const [abilityChoices, setAbilityChoices] = useState<AbilityKey[]>([]);
+  const [abilityChoices, setAbilityChoices] = useState<AbilityKey[]>(initialValues?.abilityChoices ?? []);
   const [abilityMethod, setAbilityMethod] = useState<"manual" | "rolling" | "pointBuy" | "standardArray">(initialValues?.abilityMethod ?? "standardArray");
   const [abilityConfirmed, setAbilityConfirmed] = useState(false);
   const [customForm, setCustomForm] = useState<CustomCategory | null>(null);

@@ -63,6 +63,25 @@ const skillChoiceCount = (draft: VoiceCreationDraft) => Number((SRD.find((entry)
 const equipmentChoicesFor = (draft: VoiceCreationDraft) => SRD.find((entry) => entry.category === "class" && entry.name === draft.className)?.startingEquipment?.choices ?? [];
 const currentEquipmentState = (draft: VoiceCreationDraft) => { const choice = equipmentChoicesFor(draft)[draft.equipmentIndex]; if (!choice) return null; const selected = draft.equipmentSelections[choice.id] ?? []; const option = choice.options?.find((item) => item.label === selected[0]); const pickFrom = option?.pickFrom ?? choice.pickFrom; const pickCount = option?.pickCount ?? choice.pickCount ?? 1; if (choice.options && !selected[0]) return { choice, selected, options: choice.options.map((item) => item.label), prompt: choice.prompt, offset: 0, needed: 1 }; if (pickFrom && selected.slice(choice.options ? 1 : 0).length < pickCount) return { choice, selected, options: pickFrom, prompt: "Choose " + (pickCount > 1 ? pickCount + " items" : "one item") + " for " + choice.prompt, offset: choice.options ? 1 : 0, needed: pickCount }; return { choice, selected, options: [], prompt: choice.prompt, offset: 0, needed: 0 }; };
 const costs: Record<number, number> = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
+const remainingAbilityOptions = (draft: VoiceCreationDraft, current: AbilityKey) => {
+  const assignedElsewhere = draft.abilityAssigned.filter((key) => key !== current);
+  if (draft.abilityMethod === "standardArray") {
+    return [15, 14, 13, 12, 10, 8].filter((score) => !assignedElsewhere.some((key) => draft.abilityScores[key] === score));
+  }
+  if (draft.abilityMethod === "rolling") {
+    const remaining = [...draft.abilityRollTotals];
+    for (const key of assignedElsewhere) {
+      const index = remaining.indexOf(draft.abilityScores[key]);
+      if (index >= 0) remaining.splice(index, 1);
+    }
+    return remaining;
+  }
+  if (draft.abilityMethod === "pointBuy") {
+    const spentElsewhere = assignedElsewhere.reduce((sum, key) => sum + (costs[draft.abilityScores[key]] ?? 99), 0);
+    return Object.keys(costs).map(Number).filter((score) => spentElsewhere + costs[score] <= 27);
+  }
+  return Array.from({ length: 18 }, (_, index) => index + 3);
+};
 const spokenNumbers: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
   eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
@@ -132,10 +151,13 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     else if (next === "hitPointMethod") speak("Hit point method? Say Average or Roll hit dice.");
     else if (next === "spellSelection") { const progress = spellProgressFor(draftRef.current); const stage = draftRef.current.spellStage; const count = stage === "cantrips" ? progress.cantrips : stage === "main" ? progress.mode === "known" ? progress.spellsKnown : progress.mode === "spellbook" ? 6 + Math.max(0, draftRef.current.level - 1) * 2 : progress.preparedLimit : progress.preparedLimit; speak((stage === "cantrips" ? "Choose " + count + " cantrips." : stage === "main" ? "Choose " + count + " spells." : "Choose up to " + count + " spells to prepare from your spellbook.") + " Say Options to hear the available spells. Say Done when finished if the choice is optional."); }
     else if (ABILITIES.some((ability) => ability.key === next)) {
-      const method = draftRef.current.abilityMethod;
-      const extra = method === "standardArray" ? " Available scores: 15, 14, 13, 12, 10, 8."
-        : method === "pointBuy" ? " Choose a score from 8 to 15. You have 27 points in total."
-        : method === "rolling" ? " Your rolls are: " + draftRef.current.abilityRollTotals.join(", ") + ". Assign one roll to this ability."
+      const currentDraft = draftRef.current;
+      const method = currentDraft.abilityMethod;
+      const available = remainingAbilityOptions(currentDraft, next);
+      const spent = currentDraft.abilityAssigned.filter((key) => key !== next).reduce((sum, key) => sum + (costs[currentDraft.abilityScores[key]] ?? 99), 0);
+      const extra = method === "standardArray" ? " Remaining scores: " + available.join(", ") + "."
+        : method === "pointBuy" ? " Available scores: " + available.join(", ") + ". Points remaining before this score: " + (27 - spent) + "."
+        : method === "rolling" ? " Remaining rolls: " + available.join(", ") + "."
         : " Say a score from 3 to 20.";
       speak(LABELS[next] + "?" + extra);
     } else speak(LABELS[next] + "?");
@@ -317,7 +339,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
           </button>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="squire-btn" onClick={() => speak(INFORMATION[step])}>Information</button>
-            <button type="button" className="squire-btn" onClick={() => speak(step === "name" ? "Say the name you want for your character." : "Available options are: " + options.join(", "))}>Options</button>
+            <button type="button" className="squire-btn" onClick={() => step === "name" ? speak("Say the name you want for your character.") : ABILITIES.some((ability) => ability.key === step) ? prompt(step) : speak("Available options are: " + options.join(", "))}>Options</button>
             <button type="button" className="squire-btn" onClick={() => prompt(step)}>Repeat</button>
           </div>
           <button type="button" className="squire-btn self-start" onClick={close}>Cancel creation</button>

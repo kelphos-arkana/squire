@@ -46,7 +46,7 @@ function ChoiceField({ label, options, value, onChange, allowEmpty, allowCustom 
   );
 }
 
-export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void; initialValues?: { name?: string; className?: string; race?: string; subrace?: string; level?: number; subclass?: string; classSkills?: string[]; equipmentSelections?: Record<string, string[]>; abilityChoices?: AbilityKey[]; hitPoints?: HitPointResult; background?: string; alignment?: string; abilityScores?: Partial<Record<AbilityKey, number>>; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray"; abilityRollTotals?: number[] } }) {
+export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void; initialValues?: { name?: string; className?: string; race?: string; subrace?: string; level?: number; subclass?: string; classSkills?: string[]; equipmentSelections?: Record<string, string[]>; abilityChoices?: AbilityKey[]; hitPoints?: HitPointResult; spellSelections?: InitialSpellSelectionData[]; background?: string; alignment?: string; abilityScores?: Partial<Record<AbilityKey, number>>; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray"; abilityRollTotals?: number[] } }) {
   const [name, setName] = useState(initialValues?.name ?? "");
   const [image, setImage] = useState("");
   const [race, setRace] = useState(initialValues?.race ?? "");
@@ -58,7 +58,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
   const [startingEquipmentSelections, setStartingEquipmentSelections] = useState<Record<string, string[]>>(initialValues?.equipmentSelections ?? {});
   const [hitPoints, setHitPoints] = useState<HitPointResult | undefined>(initialValues?.hitPoints);
   const [hitPointsConfirmed, setHitPointsConfirmed] = useState(Boolean(initialValues?.hitPoints));
-  const [spellSelections, setSpellSelections] = useState<InitialSpellSelectionData[]>([]);
+  const [spellSelections, setSpellSelections] = useState<InitialSpellSelectionData[]>(initialValues?.spellSelections ?? []);
   const [spellSelectionValid, setSpellSelectionValid] = useState(true);
   const [subclass, setSubclass] = useState(initialValues?.subclass ?? "");
   const [background, setBackground] = useState(initialValues?.background ?? "");
@@ -400,7 +400,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
               onChange={(value, confirmed) => { setHitPoints(value); setHitPointsConfirmed(confirmed); }} />;
           })()}
 
-          {abilityConfirmed && cls && <InitialSpellSelection key={spellSelectionKey} classes={spellClassChoices} abilityScores={finalAbilityScores} onChange={handleSpellSelectionChange} />}
+          {abilityConfirmed && cls && <InitialSpellSelection key={spellSelectionKey} classes={spellClassChoices} abilityScores={finalAbilityScores} initialSelections={initialValues?.spellSelections} onChange={handleSpellSelectionChange} />}
 
           <div className="flex flex-wrap gap-3 pt-2">
             <button type="submit" className="squire-btn squire-btn-primary" disabled={!abilityConfirmed || !hitPointsConfirmed || !spellSelectionValid || isSubmitting}>{isSubmitting ? "Creating character…" : "Create character"}</button>

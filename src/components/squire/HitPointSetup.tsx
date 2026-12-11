@@ -8,7 +8,7 @@ const sides = (die: string) => Math.max(2, Number.parseInt(die.replace(/[^0-9]/g
 const roll = (die: string) => Math.floor(Math.random() * sides(die)) + 1;
 const average = (die: string) => Math.ceil(sides(die) / 2) + 1;
 
-export function HitPointSetup({ classes, constitutionScore, onChange }: {
+export function HitPointSetup({ classes, constitutionScore, onChange, initialResult }: {
   classes: ClassHitDice[];
   constitutionScore: number;
   onChange: (value: HitPointResult | undefined, confirmed: boolean) => void;

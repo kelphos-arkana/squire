@@ -251,7 +251,8 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       if(!entry){speak("I couldn't match that spell. Say Options or try again.");return;}
       const previous=spellSelection(d);const key=kind==="cantrip"?"cantripIds":kind==="prepared"?"preparedIds":"spellIds";
       const ids=[...previous[key].filter((id)=>id!=="__pending__"),entry.id];
-      const updated={...previous,[key]:ids};const next={...d,spellSelections:[...d.spellSelections.filter((item)=>item.className!==d.className),updated]};update(next);
+      const remaining=Math.max(0,previous[key].length-ids.length);
+      const updated={...previous,[key]:[...ids,...Array(remaining).fill("__pending__")]};const next={...d,spellSelections:[...d.spellSelections.filter((item)=>item.className!==d.className),updated]};update(next);
       const listSteps=stepsFor(next);const nextId=listSteps[listSteps.indexOf(current)+1];prompt(nextId??"review",next);return;
     }
   };

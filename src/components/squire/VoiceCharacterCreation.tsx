@@ -147,7 +147,8 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     onOpenChange(false);
   };
   const finish = (next: VoiceCreationDraft) => {
-    const message = "Character creation choices entered. Continue to the final review and confirm your character.";
+    const spellCount = next.spellSelections.reduce((sum, selection) => sum + selection.spellIds.length + selection.cantripIds.length, 0);
+    const message = next.name + ". Level " + next.level + " " + next.race + " " + next.className + ". " + (next.subclass ? next.subclass + ". " : "") + "Hit points: " + (next.hitPoints?.total ?? "not set") + ". " + (spellCount ? spellCount + " spell choices entered. " : "") + "Your choices are ready. Review the remaining details, then create your character.";
     setNotice(message);
     if ("speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined") {
       window.speechSynthesis.cancel();

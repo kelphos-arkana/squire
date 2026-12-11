@@ -21,7 +21,6 @@ const METHODS: { key: AbilityMethod; label: string }[] = [
   { key: "manual", label: "Manual assignment" }, { key: "standardArray", label: "Standard array" },
   { key: "pointBuy", label: "Point buy" }, { key: "rolling", label: "Roll 4d6, drop the lowest" },
 ];
-const STEP_ORDER: Step[] = ["name", "class", "race", "subrace", "background", "alignment", "level", "subclass", "abilityMethod", "str", "dex", "con", "int", "wis", "cha"];
 const LABELS: Record<Step, string> = {
   name: "Name", class: "Class", race: "Race", subrace: "Subrace", background: "Background", alignment: "Alignment", level: "Class level", subclass: "Subclass",
   abilityMethod: "Ability score method", str: "Strength", dex: "Dexterity", con: "Constitution",
@@ -50,10 +49,10 @@ const choicesFor = (step: Step, draft?: VoiceCreationDraft) => step === "class" 
   : step === "alignment" ? ALIGNMENTS : step === "abilityMethod" ? METHODS.map((method) => method.label) : [];
 const costs: Record<number, number> = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
 const spokenNumbers: Record<string, number> = {
-  three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
   eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
   seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20,
-  tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10,
+  uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10,
   once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16,
   diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20,
 };
@@ -173,6 +172,8 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       if (!method) { speak("Please choose Manual assignment, Standard array, Point buy, or Roll 4d6 drop the lowest."); return; }
       const rolls = method.key === "rolling" ? rollAbilityScores() : [];
       const scores = method.key === "standardArray" ? { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 }
+        : method.key === "pointBuy" ? { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 }
+        : method.key === "rolling" ? { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 }
         : { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
       const next = { ...draftRef.current, abilityMethod: method.key, abilityScores: scores, abilityRollTotals: rolls };
       updateDraft(next); prompt("str"); return;

@@ -12,13 +12,14 @@ const rollFourDropLowest = () => {
   return { dice, total: dice.reduce((sum, die) => sum + die, 0) - Math.min(...dice) };
 };
 
-export function AbilityScoreSetup({ fixedBonuses, choiceBonus, onChange, initialBase, initialMethod, initialRollTotals }: {
+export function AbilityScoreSetup({ fixedBonuses, choiceBonus, onChange, initialBase, initialMethod, initialRollTotals, initialChoices }: {
   fixedBonuses: Partial<Record<AbilityKey, number>>;
   choiceBonus?: ChoiceBonus;
   onChange: (base: Scores, choices: AbilityKey[], method: Method, confirmed?: boolean) => void;
   initialBase?: Partial<Record<AbilityKey, number>>;
   initialMethod?: Method;
   initialRollTotals?: number[];
+  initialChoices?: AbilityKey[];
 }) {
   const [method, setMethod] = useState<Method>(initialMethod ?? "standardArray");
   const [manual, setManual] = useState<Scores>(() => ({ ...emptyScores(10), ...initialBase }));
@@ -38,7 +39,7 @@ export function AbilityScoreSetup({ fixedBonuses, choiceBonus, onChange, initial
   });
   const [pointBuy, setPointBuy] = useState<Scores>(() => ({ ...emptyScores(8), ...(initialMethod === "pointBuy" ? initialBase : {}) }));
   const [standard, setStandard] = useState<Partial<Record<AbilityKey, number>>>(() => initialMethod === "standardArray" ? { ...initialBase } : {});
-  const [choices, setChoices] = useState<AbilityKey[]>([]);
+  const [choices, setChoices] = useState<AbilityKey[]>(initialChoices ?? []);
   const pointsSpent = Object.values(pointBuy).reduce((sum, score) => sum + (costs[score] ?? 99), 0);
   const base = useMemo(() => {
     if (method === "manual") return manual;

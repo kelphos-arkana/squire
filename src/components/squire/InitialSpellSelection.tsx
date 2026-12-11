@@ -7,14 +7,14 @@ import { synchronizeSpellSlots } from "@/lib/spell-slots";
 
 type ClassChoice = { className: string; level: number; spellcasting?: AbilityKey };
 export type InitialSpellSelectionData = { className: string; mode: "known" | "prepared" | "spellbook"; spellIds: string[]; cantripIds: string[]; preparedIds: string[] };
-type Props = { classes: ClassChoice[]; abilityScores: Record<AbilityKey, number>; onChange: (selections: InitialSpellSelectionData[], valid: boolean) => void };
+type Props = { classes: ClassChoice[]; abilityScores: Record<AbilityKey, number>; initialSelections?: InitialSpellSelectionData[]; onChange: (selections: InitialSpellSelectionData[], valid: boolean) => void };
 
 const number = (value: string | undefined, fallback = 0) => {
   const parsed = Number.parseInt(value ?? "", 10);
   return Number.isFinite(parsed) ? parsed : fallback;
 };
 
-export function InitialSpellSelection({ classes, abilityScores, onChange }: Props) {
+export function InitialSpellSelection({ classes, abilityScores, onChange, initialSelections }: Props) {
   const catalog = useMemo(() => allEntries(homebrewStore.list()).filter((entry) => entry.category === "spell"), []);
   const casterData = useMemo(() => classes.map((cls) => {
     const ability = cls.spellcasting ?? getSpellcastingProgress(cls.className, cls.level, 0).ability;
@@ -23,7 +23,7 @@ export function InitialSpellSelection({ classes, abilityScores, onChange }: Prop
     return { ...cls, ability, progress };
   }).filter((cls) => cls.progress.mode !== "none"), [classes, abilityScores]);
   const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<Record<string, { spellIds: string[]; cantripIds: string[]; preparedIds: string[] }>>({});
+  const [selected, setSelected] = useState<Record<string, { spellIds: string[]; cantripIds: string[]; preparedIds: string[] }>>(() => Object.fromEntries((initialSelections ?? []).map((item) => [item.className, { spellIds: item.spellIds, cantripIds: item.cantripIds, preparedIds: item.preparedIds }])));
   const selections: InitialSpellSelectionData[] = useMemo(() => casterData.map((cls) => ({
     className: cls.className,
     mode: cls.progress.mode === "none" ? "known" : cls.progress.mode,

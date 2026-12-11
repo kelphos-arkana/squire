@@ -46,30 +46,30 @@ function ChoiceField({ label, options, value, onChange, allowEmpty, allowCustom 
   );
 }
 
-export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void; initialValues?: { name?: string; className?: string; race?: string; background?: string; alignment?: string; abilityScores?: Partial<Record<AbilityKey, number>>; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray"; abilityRollTotals?: number[] } }) {
+export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void; initialValues?: { name?: string; className?: string; race?: string; subrace?: string; level?: number; subclass?: string; classSkills?: string[]; equipmentSelections?: Record<string, string[]>; abilityChoices?: AbilityKey[]; hitPoints?: HitPointResult; spellSelections?: InitialSpellSelectionData[]; background?: string; alignment?: string; abilityScores?: Partial<Record<AbilityKey, number>>; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray"; abilityRollTotals?: number[] } }) {
   const [name, setName] = useState(initialValues?.name ?? "");
   const [image, setImage] = useState("");
   const [race, setRace] = useState(initialValues?.race ?? "");
-  const [subrace, setSubrace] = useState("");
+  const [subrace, setSubrace] = useState(initialValues?.subrace ?? "");
   const [cls, setCls] = useState(initialValues?.className ?? "");
-  const [level, setLevel] = useState("1");
+  const [level, setLevel] = useState(String(initialValues?.level ?? 1));
   const [additionalClasses, setAdditionalClasses] = useState<{ name: string; level: string; subclass: string }[]>([]);
-  const [classSkills, setClassSkills] = useState<string[]>([]);
-  const [startingEquipmentSelections, setStartingEquipmentSelections] = useState<Record<string, string[]>>({});
-  const [hitPoints, setHitPoints] = useState<HitPointResult | undefined>();
-  const [hitPointsConfirmed, setHitPointsConfirmed] = useState(false);
-  const [spellSelections, setSpellSelections] = useState<InitialSpellSelectionData[]>([]);
+  const [classSkills, setClassSkills] = useState<string[]>(initialValues?.classSkills ?? []);
+  const [startingEquipmentSelections, setStartingEquipmentSelections] = useState<Record<string, string[]>>(initialValues?.equipmentSelections ?? {});
+  const [hitPoints, setHitPoints] = useState<HitPointResult | undefined>(initialValues?.hitPoints);
+  const [hitPointsConfirmed, setHitPointsConfirmed] = useState(Boolean(initialValues?.hitPoints));
+  const [spellSelections, setSpellSelections] = useState<InitialSpellSelectionData[]>(initialValues?.spellSelections ?? []);
   const [spellSelectionValid, setSpellSelectionValid] = useState(true);
-  const [subclass, setSubclass] = useState("");
+  const [subclass, setSubclass] = useState(initialValues?.subclass ?? "");
   const [background, setBackground] = useState(initialValues?.background ?? "");
   const [alignment, setAlignment] = useState(initialValues?.alignment ?? "");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitLock = useRef(false);
   const [abilityScores, setAbilityScores] = useState<Partial<Record<AbilityKey, number>>>(initialValues?.abilityScores ?? {});
-  const [abilityChoices, setAbilityChoices] = useState<AbilityKey[]>([]);
+  const [abilityChoices, setAbilityChoices] = useState<AbilityKey[]>(initialValues?.abilityChoices ?? []);
   const [abilityMethod, setAbilityMethod] = useState<"manual" | "rolling" | "pointBuy" | "standardArray">(initialValues?.abilityMethod ?? "standardArray");
-  const [abilityConfirmed, setAbilityConfirmed] = useState(false);
+  const [abilityConfirmed, setAbilityConfirmed] = useState(Boolean(initialValues?.abilityScores && ABILITIES.every((ability) => Number(initialValues.abilityScores?.[ability.key]) > 0)));
   const [customForm, setCustomForm] = useState<CustomCategory | null>(null);
   // Full custom entries produced by the dedicated editors (character-specific; never added to the global catalog).
   const [customEntries, setCustomEntries] = useState<Partial<Record<CustomCategory, CatalogEntry>>>({});
@@ -376,6 +376,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
             initialBase={initialValues?.abilityScores}
             initialMethod={initialValues?.abilityMethod}
             initialRollTotals={initialValues?.abilityRollTotals}
+            initialChoices={initialValues?.abilityChoices}
             onChange={(base, choices, method, confirmed) => {
               setAbilityScores(base); setAbilityChoices(choices); setAbilityMethod(method);
               setAbilityConfirmed(!!confirmed);
@@ -395,11 +396,11 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
             const fixedCon = (raceAbilityEntry?.abilityBonuses?.con ?? 0) + (subraceAbilityEntry?.abilityBonuses?.con ?? 0);
             const choiceCon = abilityChoices.includes("con") ? (raceAbilityEntry?.abilityBonusChoices?.amount ?? subraceAbilityEntry?.abilityBonusChoices?.amount ?? 0) : 0;
             const constitutionScore = (abilityScores.con ?? 10) + fixedCon + choiceCon;
-            return <HitPointSetup key={allClasses.map((entry) => entry.className + entry.level + entry.hitDie).join("|") + `:${constitutionScore}`} classes={allClasses} constitutionScore={constitutionScore}
+            return <HitPointSetup key={allClasses.map((entry) => entry.className + entry.level + entry.hitDie).join("|") + `:${constitutionScore}`} classes={allClasses} constitutionScore={constitutionScore} initialValue={hitPoints}
               onChange={(value, confirmed) => { setHitPoints(value); setHitPointsConfirmed(confirmed); }} />;
           })()}
 
-          {abilityConfirmed && cls && <InitialSpellSelection key={spellSelectionKey} classes={spellClassChoices} abilityScores={finalAbilityScores} onChange={handleSpellSelectionChange} />}
+          {abilityConfirmed && cls && <InitialSpellSelection key={spellSelectionKey} classes={spellClassChoices} abilityScores={finalAbilityScores} initialSelections={initialValues?.spellSelections} onChange={handleSpellSelectionChange} />}
 
           <div className="flex flex-wrap gap-3 pt-2">
             <button type="submit" className="squire-btn squire-btn-primary" disabled={!abilityConfirmed || !hitPointsConfirmed || !spellSelectionValid || isSubmitting}>{isSubmitting ? "Creating character…" : "Create character"}</button>

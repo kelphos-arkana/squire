@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -47,6 +47,19 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
   const recognitionRef = useRef<Recognition | null>(null);
   const spanish = language === "es-MX";
   const prompt = (spanish ? spanishPrompts : prompts)[step];
+  useEffect(() => {
+    if (!open || typeof window === "undefined" || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
+    window.speechSynthesis.cancel();
+    const message = step === "review"
+      ? (spanish
+        ? `Revisa el objeto. Nombre: ${draft.name}. Tipo: ${TYPES.find(type => type.value === draft.kind)?.label}. Daño: ${draft.damage || "ninguno"} ${draft.damageType}. Clase de armadura: ${draft.armorClass || "no aplica"}. Efecto: ${draft.effect || "ninguno"}. Pulsa confirmar para añadirlo.`
+        : `Review the item. Name: ${draft.name}. Type: ${TYPES.find(type => type.value === draft.kind)?.label}. Damage: ${draft.damage || "none"} ${draft.damageType}. Armor class: ${draft.armorClass || "not applicable"}. Effect: ${draft.effect || "none"}. Choose confirm to add it.`)
+      : prompt;
+    const utterance = new SpeechSynthesisUtterance(message);
+    utterance.lang = language;
+    window.speechSynthesis.speak(utterance);
+    return () => window.speechSynthesis.cancel();
+  }, [open, step, language, prompt, draft]);
   const close = () => { recognitionRef.current?.stop(); recognitionRef.current = null; setListening(false); onOpenChange(false); };
   const update = (patch: Partial<Draft>) => setDraft(current => ({ ...current, ...patch }));
   const next = (raw = answer) => {

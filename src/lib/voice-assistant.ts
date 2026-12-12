@@ -242,6 +242,24 @@ export function isDamageRollCommand(transcript: string): boolean {
   return /^(?:please )?(?:roll for damage|roll damage|roll the damage|damage roll|tira (?:el )?dano|tirar (?:el )?dano|lanza (?:el )?dano)$/.test(query);
 }
 
+function compactVoiceName(value: string) {
+  return normalize(value).replace(/\s+/g, "");
+}
+
+function editDistance(left: string, right: string): number {
+  const previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= left.length; i++) {
+    let diagonal = previous[0];
+    previous[0] = i;
+    for (let j = 1; j <= right.length; j++) {
+      const above = previous[j];
+      previous[j] = Math.min(previous[j] + 1, previous[j - 1] + 1, diagonal + (left[i - 1] === right[j - 1] ? 0 : 1));
+      diagonal = above;
+    }
+  }
+  return previous[right.length];
+}
+
 export function parseAttackCommand(character: Character, transcript: string): AttackCommand | null {
   const query = normalize(transcript);
   const attacks = character.sheet.attacks.filter((attack) => attack.name.trim());
@@ -261,11 +279,26 @@ export function parseAttackCommand(character: Character, transcript: string): At
   if (!match) return null;
   const requested = match[1].replace(/^(?:my|the|a|an|mi|la|el)\s+/, "").trim();
   if (!requested) return null;
-  const found = [...attacks].sort((a, b) => normalize(b.name).length - normalize(a.name).length)
-    .find((attack) => normalizeCompact(attack.name) === normalizeCompact(requested) || normalizeCompact(requested).includes(normalizeCompact(attack.name)));
-  return found ? { attackId: found.id, attackName: found.name } : null;
-}
 
+  const requestedName = compactVoiceName(requested);
+  const ranked = attacks.map((attack) => {
+    const name = compactVoiceName(attack.name);
+    return { attack, name, distance: editDistance(requestedName, name) };
+  }).sort((a, b) => a.distance - b.distance);
+  const best = ranked[0];
+  const second = ranked[1];
+  if (!best) return null;
+  if (best.distance === 0 || requestedName.includes(best.name) || best.name.includes(requestedName)) {
+    return { attackId: best.attack.id, attackName: best.attack.name };
+  }
+
+  // Allow small speech-recognition substitutions, but only when one attack is clearly the closest.
+  const tolerance = requestedName.length >= 8 ? 2 : 1;
+  if (best.distance <= tolerance && (!second || second.distance > best.distance)) {
+    return { attackId: best.attack.id, attackName: best.attack.name };
+  }
+  return null;
+}
 export function parseHitPointCommand(transcript: string): HitPointCommand | null {
   const query = normalize(transcript);
   const damageMatch = query.match(/^(?:i\s+)?(?:take|receive|suffer|recibo|recibir)\s+(\d+|[a-z]+)\s+(?:(?:hit|health)\s+points?\s+of\s+)?(?:damage|dano)$/);

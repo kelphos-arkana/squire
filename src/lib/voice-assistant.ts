@@ -119,7 +119,7 @@ export function parseEquipmentCommand(character: Character, transcript: string):
   const match = query.match(/^(?:please\s+)?(equip|unequip|wield|draw|equipa|equipar|desequipa|desequipar)\s+(?:the\s+|my\s+|a\s+|an\s+)?(.+?)$/);
   if (!match) return null;
   const operation = /^(unequip|desequipa|desequipar)$/.test(match[1]) ? "unequip" : "equip";
-  const requested = match[2].replace(/\s+(?:weapon|sword|in my hand)$/, "").trim().replace(/\s+/g, "");
+  const requested = match[2].replace(/\s+(?:weapon|in my hand)$/, "").trim().replace(/\s+/g, "");
   const candidates = character.sheet.items.filter(item => item.origin && SRD.some(entry => entry.id === item.origin?.entryId && entry.category === "weapon"));
   const item = candidates.find(candidate => normalize(candidate.name).replace(/\s+/g, "") === requested || requested.includes(normalize(candidate.name).replace(/\s+/g, "")));
   return item ? { operation, itemName: item.name, itemId: item.id } : null;

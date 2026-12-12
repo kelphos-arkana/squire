@@ -13,6 +13,7 @@ export interface Action {
   damage: string;
   damageModifier: string;
   damageType: string;
+  damageParts?: { damage: string; damageType: string }[];
   effects: string;
   rollMode: RollMode;
   saveAbility: string;

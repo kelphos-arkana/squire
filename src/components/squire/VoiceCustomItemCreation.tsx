@@ -21,6 +21,7 @@ const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u0
 const NUMBER_WORDS: Record<string, string> = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", uno: "1", una: "1", dos: "2", tres: "3", cuatro: "4", cinco: "5", seis: "6", siete: "7", ocho: "8", nueve: "9", diez: "10" };
 const DICE_TYPES = [4, 6, 8, 10, 12];
 const DAMAGE_TYPES = ["Slashing", "Piercing", "Bludgeoning", "Fire", "Cold", "Lightning", "Poison", "Acid", "Necrotic", "Radiant", "Psychic", "Thunder", "Force"];
+const DAMAGE_TYPE_ES = ["Cortante", "Perforante", "Contundente", "Fuego", "Frío", "Relámpago", "Veneno", "Ácido", "Necrótico", "Radiante", "Psíquico", "Trueno", "Fuerza"];
 const prompts: Record<Step, string> = {
   name: "What is the item's name?",
   type: "What type of item is it? Weapon, armor, shield, magic item, consumable, or other.",
@@ -69,7 +70,7 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
     if (step === "type") { const labels = spanish ? ["Arma", "Armadura", "Escudo", "Objeto mágico", "Consumible", "Otro"] : TYPES.map(type => type.label); speak((spanish ? "Tipos disponibles: " : "Available types: ") + labels.map((label, index) => (index + 1) + ": " + label).join(". ") + ". Say the number or name."); }
     else if (step === "damageCount") speak("One, two, three, four, five, six, seven, eight, nine, ten.");
     else if (step === "damageDie") speak("d4, d6, d8, d10, d12.");
-    else if (step === "damageType") speak((spanish ? ["Cortante","Perforante","Contundente","Fuego","Frío","Relámpago","Veneno","Ácido","Necrótico","Radiante","Psíquico","Trueno","Fuerza"] : DAMAGE_TYPES).join(", "));
+    else if (step === "damageType") speak((spanish ? DAMAGE_TYPE_ES : DAMAGE_TYPES).join(", "));
     else if (step === "addDamage") speak("Say yes to add another damage type, or no to continue.");
     else if (step === "armorClass") speak(spanish ? "Armadura ligera, media o pesada con su clase de armadura. Escudo con su bonificación, normalmente dos." : "Light, medium, or heavy armor with its armor class. Shield with its bonus, usually two.");
     else speak(prompt);
@@ -91,7 +92,7 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
       update({ kind: found.value }); setAnswer(""); setStep(found.value === "armor" || found.value === "shield" ? "armorClass" : "damageCount"); return;
     }
     if (step === "damageCount") { const n = Number.parseInt(NUMBER_WORDS[value] ?? value, 10); if (!Number.isInteger(n) || n < 1 || n > 10) { speak("Choose a number from one to ten."); return; } update({ pendingDamageCount: n }); setStep("damageDie"); return; }
-    if (step === "damageDie") { const n = Number(value.replace(/[^0-9]/g, "")); if (![4,6,8,10,12].includes(n)) { speak("Choose d4, d6, d8, d10, or d12."); return; } update({ pendingDamageDie: n }); setStep("damageType"); return; }
+    if (step === "damageDie") { const n = Number(value.replace(/[^0-9]/g, "") || NUMBER_WORDS[value] || 0); if (![4,6,8,10,12].includes(n)) { speak("Choose d4, d6, d8, d10, or d12."); return; } update({ pendingDamageDie: n }); setStep("damageType"); return; }
     if (step === "damageType") { const aliases: Record<string,string[]> = { slashing:["slashing","slash","flashing","is flashing","cortante"], piercing:["piercing","pierce","perforante"], bludgeoning:["bludgeoning","contundente"], fire:["fire","fuego"], cold:["cold","frio","hielo"], lightning:["lightning","electric","electrico"], poison:["poison","veneno"], acid:["acid","acido"], necrotic:["necrotic","necrotico"], radiant:["radiant","radiante"], psychic:["psychic","psiquico"], thunder:["thunder","trueno"], force:["force","fuerza"] }; const found = Object.entries(aliases).find(([, names]) => names.includes(value)); if (!found) { speak("Say Options to hear the damage types."); return; } const parts = [...draft.damageParts, { count:draft.pendingDamageCount, die:draft.pendingDamageDie, type:found[0] }]; update({ damageParts:parts, damage:parts.map(p=>String(p.count)+"d"+String(p.die)).join(" + "), damageType:parts.map(p=>p.type).join(" + ") }); setStep("addDamage"); return; }
     if (step === "addDamage") { if (/^(yes|yeah|y|si|sí)$/.test(value)) { update({pendingDamageCount:1,pendingDamageDie:6}); setStep("damageCount"); return; } if (/^(no|nope)$/.test(value)) { setStep("effect"); return; } speak("Please say yes or no."); return; }
     setAnswer(raw); next(raw);
@@ -185,13 +186,13 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
             ) : step === "damageDie" ? (
               <div className="grid grid-cols-5 gap-2">{DICE_TYPES.map(n=><Button key={n} type="button" variant="outline" onClick={()=>{update({pendingDamageDie:n});setStep("damageType");}}>d{n}</Button>)}</div>
             ) : step === "damageType" ? (
-              <div className="grid grid-cols-2 gap-2">{DAMAGE_TYPES.map(type=><Button key={type} type="button" variant="outline" onClick={()=>{const part={count:draft.pendingDamageCount,die:draft.pendingDamageDie,type:type.toLowerCase()};const parts=[...draft.damageParts,part];update({damageParts:parts,damage:parts.map(p=>String(p.count)+"d"+String(p.die)).join(" + "),damageType:parts.map(p=>p.type).join(" + ")});setStep("addDamage");}}>{type}</Button>)}</div>
+              <div className="grid grid-cols-2 gap-2">{DAMAGE_TYPES.map((type,index)=><Button key={type} type="button" variant="outline" onClick={()=>{const part={count:draft.pendingDamageCount,die:draft.pendingDamageDie,type:type.toLowerCase()};const parts=[...draft.damageParts,part];update({damageParts:parts,damage:parts.map(p=>String(p.count)+"d"+String(p.die)).join(" + "),damageType:parts.map(p=>p.type).join(" + ")});setStep("addDamage");}}>{spanish ? DAMAGE_TYPE_ES[index] : type}</Button>)}</div>
             ) : step === "addDamage" ? (
-              <div className="grid grid-cols-2 gap-2"><Button type="button" onClick={()=>{update({pendingDamageCount:1,pendingDamageDie:6});setStep("damageCount");}}>Yes, add another</Button><Button type="button" variant="outline" onClick={()=>setStep("effect")}>No, continue</Button></div>
+              <div className="grid grid-cols-2 gap-2"><Button type="button" onClick={()=>{update({pendingDamageCount:1,pendingDamageDie:6});setStep("damageCount");}}>{spanish ? "Sí, agregar otro" : "Yes, add another"}</Button><Button type="button" variant="outline" onClick={()=>setStep("effect")}>{spanish ? "No, continuar" : "No, continue"}</Button></div>
             ) : (
               <input autoFocus value={answer} onChange={event => setAnswer(event.target.value)} onKeyDown={event => { if (event.key === "Enter") next(); }} placeholder={spanish ? "Escribe o dicta tu respuesta" : "Type or dictate your answer"} className="squire-input w-full" />
             )}
-            {step === "damageCount" && <Button type="button" variant="ghost" onClick={()=>{update({damageParts:[],damage:"",damageType:""});setStep("effect");}}>No damage</Button>}
+            {step === "damageCount" && <Button type="button" variant="ghost" onClick={()=>{update({damageParts:[],damage:"",damageType:""});setStep("effect");}}>{spanish ? "Sin daño" : "No damage"}</Button>}
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" onClick={() => speak(prompt)}>Repeat</Button>
               <Button type="button" variant="outline" onClick={information}>Information</Button>

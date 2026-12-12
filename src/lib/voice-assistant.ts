@@ -101,7 +101,7 @@ export function parseInventoryCommand(character: Character, transcript: string):
   if (!match) return null;
   const isRemoval = /^(?:i\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar)\s+/.test(query);
   const operation = isRemoval ? "remove" : "add";
-  const quantity = /^\d+$/.test(match[1]) ? Number(match[1]) : spokenNumbers[match[1]];
+  const quantity = /^(?:a|an)$/.test(match[1]) ? 1 : /^\d+$/.test(match[1]) ? Number(match[1]) : spokenNumbers[match[1]];
   if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 9999) return null;
   const itemQuery = match[2]
     .replace(/\b(?:to my inventory|to inventory|in my backpack|from my backpack|from inventory|a mi inventario|a la mochila|de mi mochila|del inventario|please)\b/g, "")
@@ -114,12 +114,12 @@ export function parseInventoryCommand(character: Character, transcript: string):
 
 export function parseEquipmentCommand(character: Character, transcript: string): EquipmentCommand | null {
   const query = normalize(transcript);
-  const match = query.match(/^(?:please\\s+)?(equip|unequip|wield|draw|equipa|equipar|desequipa|desequipar)\\s+(?:the\\s+|my\\s+|a\\s+|an\\s+)?(.+?)$/);
+  const match = query.match(/^(?:please\s+)?(equip|unequip|wield|draw|equipa|equipar|desequipa|desequipar)\s+(?:the\s+|my\s+|a\s+|an\s+)?(.+?)$/);
   if (!match) return null;
   const operation = /^(unequip|desequipa|desequipar)$/.test(match[1]) ? "unequip" : "equip";
-  const requested = match[2].replace(/\\s+(?:weapon|sword|in my hand)$/, "").trim();
+  const requested = match[2].replace(/\s+(?:weapon|sword|in my hand)$/, "").trim().replace(/\s+/g, "");
   const candidates = character.sheet.items.filter(item => item.origin && SRD.some(entry => entry.id === item.origin?.entryId && entry.category === "weapon"));
-  const item = candidates.find(candidate => normalize(candidate.name) === requested || requested.includes(normalize(candidate.name)) || normalize(candidate.name).replace(/sword$/, " sword") === requested);
+  const item = candidates.find(candidate => normalize(candidate.name).replace(/\s+/g, "") === requested || requested.includes(normalize(candidate.name).replace(/\s+/g, "")));
   return item ? { operation, itemName: item.name, itemId: item.id } : null;
 }
 

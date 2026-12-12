@@ -151,18 +151,19 @@ export function findUnequippedWeaponForAttack(character: Character, transcript: 
   const requested = match[1].replace(/^(?:my|the|a|an|mi|la|el)\s+/, "").trim();
   const compact = (value: string) => normalize(value).replace(/\s+/g, "");
   const requestedName = compact(requested);
-  const candidates = character.sheet.items.flatMap(item => {
-    if (!item.origin) return [];
-    const entry = SRD.find(candidate => candidate.id === item.origin?.entryId && candidate.category === "weapon");
-    if (!entry) return [];
-    const names = [item.name, entry.name].map(compact);
-    return names.some(name => name === requestedName || name.startsWith(requestedName) || requestedName.startsWith(name))
-      ? [{ item, entry }] : [];
+  const entries = SRD.filter(entry => entry.category === "weapon" &&
+    (compact(entry.name) === requestedName || compact(entry.name).startsWith(requestedName) || requestedName.startsWith(compact(entry.name))));
+  if (entries.length !== 1) return null;
+  const entry = entries[0];
+  const items = character.sheet.items.filter(item => {
+    const linked = item.origin?.entryId === entry.id;
+    const named = compact(item.name) === compact(entry.name);
+    return linked || named;
   });
-  if (candidates.length !== 1) return null;
-  const { item, entry } = candidates[0];
-  const activeAttack = character.sheet.attacks.some(attack => attack.sourceItemId === item.id);
-  return item.equipped === false || !activeAttack ? item.name || entry.name : null;
+  if (items.length > 1) return null;
+  const item = items[0];
+  if (item?.equipped === true && character.sheet.attacks.some(attack => attack.sourceItemId === item.id)) return null;
+  return item?.name || entry.name;
 }
 
 export type SkillCommand = { skillKey: string; skillName: string; bonus: string };

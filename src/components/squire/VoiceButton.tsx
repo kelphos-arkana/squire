@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Ear, Languages, Loader2, Mic, Square } from "lucide-react";
 import { uid, type Character } from "@/lib/character";
 import { rollDice } from "@/lib/actions";
-import { answerCharacterQuestion, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseSectionNavigationCommand, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 const LABELS: Record<VoiceState, string> = {
@@ -358,6 +358,22 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         return;
       }
       speak("Please say yes to confirm or no to cancel.");
+      return;
+    }
+
+
+    const navigationCommand = parseSectionNavigationCommand(transcript);
+    if (navigationCommand) {
+      window.dispatchEvent(new CustomEvent("squire:section-navigation", { detail: navigationCommand }));
+      const message = navigationCommand.action === "openAll"
+        ? "Opening all sections."
+        : navigationCommand.action === "closeAll"
+          ? "Closing all sections."
+          : navigationCommand.action === "open"
+            ? "Opening " + navigationCommand.section + "."
+            : "Closing " + navigationCommand.section + ".";
+      setNotice(message);
+      speak(message);
       return;
     }
 

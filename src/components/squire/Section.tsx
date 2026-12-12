@@ -1,14 +1,40 @@
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 
 /** Collapsible sheet section: the whole heading row (arrows on both sides) toggles it. */
 export function Section({ title, children, level = 2, defaultOpen = false, summary }: { title: string; children: ReactNode; level?: 2 | 3; defaultOpen?: boolean; summary?: ReactNode }) {
   const [open, setOpen] = useState(defaultOpen);
+  const sectionRef = useRef<HTMLElement>(null);
   const id = useId();
+
+  useEffect(() => {
+    const handleNavigation = (event: Event) => {
+      const command = (event as CustomEvent<{ action: "open" | "close" | "openAll" | "closeAll"; section?: string }>).detail;
+      if (command.action === "openAll" || command.action === "closeAll") {
+        setOpen(command.action === "openAll");
+        return;
+      }
+      if (command.section !== title) return;
+      if (command.action === "open") {
+        // Reveal collapsed ancestors so nested destinations are visible.
+        let parent = sectionRef.current?.parentElement?.closest("section");
+        while (parent) {
+          const headingButton = parent.querySelector<HTMLButtonElement>(":scope > h2 > button, :scope > h3 > button");
+          if (headingButton?.getAttribute("aria-expanded") === "false") headingButton.click();
+          parent = parent.parentElement?.closest("section") ?? null;
+        }
+        setOpen(true);
+      } else {
+        setOpen(false);
+      }
+    };
+    window.addEventListener("squire:section-navigation", handleNavigation);
+    return () => window.removeEventListener("squire:section-navigation", handleNavigation);
+  }, [title]);
   const Arrow = open ? ArrowUp : ArrowDown;
   const H = level === 2 ? "h2" : "h3";
   return (
-    <section className={level === 2 ? "border-2 border-foreground" : "border border-foreground"}>
+    <section ref={sectionRef} className={level === 2 ? "border-2 border-foreground" : "border border-foreground"}>
       <H className="m-0">
         <button
           type="button"

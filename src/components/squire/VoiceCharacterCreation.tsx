@@ -116,6 +116,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
   });
   const [notice, setNotice] = useState("Creating character. Name?");
   const [heard, setHeard] = useState("");
+  const [typedName, setTypedName] = useState("");
   const [error, setError] = useState("");
   const [language, setLanguage] = useState<"en-US" | "es-MX">(() => typeof window !== "undefined" && window.localStorage.getItem("squire.voice-language") === "es-MX" ? "es-MX" : "en-US");
   const [listening, setListening] = useState(false);
@@ -319,6 +320,15 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     }
   };
 
+  const submitTypedName = () => {
+    const name = typedName.trim();
+    if (!name) { setError("Please enter a character name."); return; }
+    setError("");
+    const next = { ...draftRef.current, name };
+    updateDraft(next);
+    prompt("class");
+  };
+
   const startListening = () => {
     const Constructor = (window as SpeechWindow).SpeechRecognition ?? (window as SpeechWindow).webkitSpeechRecognition;
     if (!Constructor) { setError("Speech recognition is unavailable. Try the latest Chrome on Android."); return; }
@@ -351,6 +361,13 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
             {listening ? <Square aria-hidden className="size-6" /> : <Mic aria-hidden className="size-6" />}
             {listening ? "Listening" : "A la orden"}
           </button>
+          {step === "name" && (
+            <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+              <label htmlFor="voice-character-name" className="font-semibold">Or type the character name</label>
+              <input id="voice-character-name" type="text" autoComplete="off" value={typedName} onChange={(event) => setTypedName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") submitTypedName(); }} placeholder="Character name" className="min-h-12 w-full rounded-md border border-input bg-background px-3 text-lg text-foreground" />
+              <button type="button" onClick={submitTypedName} className="squire-btn min-h-12 justify-center">Continue with typed name</button>
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             <button type="button" className="squire-btn" onClick={() => speak(INFORMATION[step])}>Information</button>
             <button type="button" className="squire-btn" onClick={() => step === "name" ? speak("Say the name you want for your character.") : ABILITIES.some((ability) => ability.key === step) ? prompt(step) : speak("Available options are: " + numberedOptions(options) + ". Say the option number or its name.")}>Options</button>

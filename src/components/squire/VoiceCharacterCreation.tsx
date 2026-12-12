@@ -59,7 +59,8 @@ const choicesFor = (step: Step, draft?: VoiceCreationDraft) => step === "class" 
 const spellProgressFor = (draft: VoiceCreationDraft) => { const cls = SRD.find((entry) => entry.category === "class" && entry.name === draft.className); const ability = cls?.spellcasting ?? getSpellcastingProgress(draft.className, draft.level, 0).ability; const race = SRD.find((entry) => entry.category === "race" && entry.name === draft.race); const subrace = SRD.find((entry) => entry.category === "subrace" && entry.name === draft.subrace); const bonus = racialChoiceInfo(draft); const score = draft.abilityScores[ability] + (race?.abilityBonuses?.[ability] ?? 0) + (subrace?.abilityBonuses?.[ability] ?? 0) + (draft.abilityChoices.includes(ability) ? (bonus?.amount ?? 0) : 0); return getSpellcastingProgress(draft.className, draft.level, abilityModifier(score)); };
 const spellCatalogFor = (draft: VoiceCreationDraft) => allEntries(homebrewStore.list()).filter((entry) => entry.category === "spell" && (entry.spell?.classes?.some((name) => name.toLowerCase() === draft.className.toLowerCase()) || (entry.source === "homebrew" && (entry.parent ?? "").toLowerCase() === draft.className.toLowerCase())));
 const racialChoiceInfo = (draft: VoiceCreationDraft) => { const race = SRD.find((entry) => entry.category === "race" && entry.name === draft.race); const subrace = SRD.find((entry) => entry.category === "subrace" && entry.name === draft.subrace); return race?.abilityBonusChoices ?? subrace?.abilityBonusChoices; };
-const skillChoiceCount = (draft: VoiceCreationDraft) => Number((SRD.find((entry) => entry.category === "class" && entry.name === draft.className)?.skillChoices ?? "").match(/choose\s+(?:any\s+)?(\d+)/i)?.[1] ?? 0);
+const SKILL_CHOICE_FALLBACK: Record<string, number> = { Barbarian: 2, Bard: 3, Cleric: 2, Druid: 2, Fighter: 2, Monk: 2, Paladin: 2, Ranger: 3, Rogue: 4, Sorcerer: 2, Warlock: 2, Wizard: 2 };
+const skillChoiceCount = (draft: VoiceCreationDraft) => { const raw = SRD.find((entry) => entry.category === "class" && entry.name === draft.className)?.skillChoices ?? ""; const match = raw.match(/(?:choose|select|pick)\s+(?:any\s+)?(\d+)/i) ?? raw.match(/any\s+(\d+)\s+skills?/i); return Number(match?.[1] ?? SKILL_CHOICE_FALLBACK[draft.className] ?? 0); };
 const equipmentChoicesFor = (draft: VoiceCreationDraft) => SRD.find((entry) => entry.category === "class" && entry.name === draft.className)?.startingEquipment?.choices ?? [];
 const currentEquipmentState = (draft: VoiceCreationDraft) => { const choice = equipmentChoicesFor(draft)[draft.equipmentIndex]; if (!choice) return null; const selected = draft.equipmentSelections[choice.id] ?? []; const option = choice.options?.find((item) => item.label === selected[0]); const pickFrom = option?.pickFrom ?? choice.pickFrom; const pickCount = option?.pickCount ?? choice.pickCount ?? 1; if (choice.options && !selected[0]) return { choice, selected, options: choice.options.map((item) => item.label), prompt: choice.prompt, offset: 0, needed: 1 }; if (pickFrom && selected.slice(choice.options ? 1 : 0).length < pickCount) return { choice, selected, options: pickFrom, prompt: "Choose " + (pickCount > 1 ? pickCount + " items" : "one item") + " for " + choice.prompt, offset: choice.options ? 1 : 0, needed: pickCount }; return { choice, selected, options: [], prompt: choice.prompt, offset: 0, needed: 0 }; };
 const costs: Record<number, number> = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
@@ -96,6 +97,8 @@ const parseSpokenScore = (text: string) => {
   const word = text.split(" ").find((part) => spokenNumbers[part] !== undefined);
   return word ? spokenNumbers[word] : NaN;
 };
+const numberedOptions = (items: string[]) => items.map((item, index) => `${index + 1}. ${item}`).join(". ");
+const spokenOptionIndex = (text: string, count: number) => { const digit = text.match(/(?:option|number|choice|numero|opcion)?\s*(\d+)/i)?.[1]; const word = text.split(" ").find((part) => spokenNumbers[part] !== undefined); const value = digit ? Number(digit) : word ? spokenNumbers[word] : NaN; return Number.isInteger(value) && value >= 1 && value <= count ? value - 1 : -1; };
 const rollAbilityScores = () => Array.from({ length: 6 }, () => {
   const dice = Array.from({ length: 4 }, () => Math.floor(Math.random() * 6) + 1);
   return dice.reduce((sum, die) => sum + die, 0) - Math.min(...dice);
@@ -146,7 +149,8 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     stepRef.current = next;
     setStep(next);
     if (next === "abilityMethod") speak("Ability score method? Say Manual assignment, Standard array, Point buy, or Roll 4d6 drop the lowest.");
-    else if (next === "equipment") { const state = currentEquipmentState(draftRef.current); speak(state ? state.prompt + " Say Options to hear the choices." : "Starting equipment complete."); }
+    else if (next === "equipment") { const state = currentEquipmentState(draftRef.current); speak(state ? state.prompt + " Say Options to hear the numbered choices." : "Starting equipment complete."); }
+    else if (next === "skills") { const count = skillChoiceCount(draftRef.current); const selected = draftRef.current.classSkills.map((key) => SKILLS.find((skill) => skill.key === key)?.label).filter((label): label is string => !!label); speak("Choose " + count + " class skills. Already selected: " + (selected.join(", ") || "none") + ". You need " + Math.max(0, count - selected.length) + " more. Say Options to hear the numbered list."); }
     else if (next === "level") speak("Class level? Say a number from 1 to 20.");
     else if (next === "hitPointMethod") speak("Hit point method? Say Average or Roll hit dice.");
     else if (next === "spellSelection") { const progress = spellProgressFor(draftRef.current); const stage = draftRef.current.spellStage; const count = stage === "cantrips" ? progress.cantrips : stage === "main" ? progress.mode === "known" ? progress.spellsKnown : progress.mode === "spellbook" ? 6 + Math.max(0, draftRef.current.level - 1) * 2 : progress.preparedLimit : progress.preparedLimit; speak((stage === "cantrips" ? "Choose " + count + " cantrips." : stage === "main" ? "Choose " + count + " spells." : "Choose up to " + count + " spells to prepare from your spellbook.") + " Say Options to hear the available spells. Say Done when finished if the choice is optional."); }
@@ -197,24 +201,28 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       if (current === "name") speak("Say the name you want for your character.");
       else if (ABILITIES.some((ability) => ability.key === current)) prompt(current);
       else if (current === "level") speak("Choose a class level from 1 to 20.");
-      else if (current === "skills") { const selected = draftRef.current.classSkills.map((key) => SKILLS.find((skill) => skill.key === key)?.label).filter((label): label is string => !!label); const count = skillChoiceCount(draftRef.current); const remaining = Math.max(0, count - selected.length); speak("Available skills: " + choicesFor(current, draftRef.current).filter((skill) => !selected.includes(skill)).join(", ") + ". Already selected: " + (selected.join(", ") || "none") + ". Choose " + remaining + " more."); }
-      else if (current === "racialChoices") speak("Available abilities are: " + choicesFor(current, draftRef.current).join(", "));
+      else if (current === "skills") { const selected = draftRef.current.classSkills.map((key) => SKILLS.find((skill) => skill.key === key)?.label).filter((label): label is string => !!label); const count = skillChoiceCount(draftRef.current); const remainingOptions = choicesFor(current, draftRef.current).filter((skill) => !selected.includes(skill)); const remaining = Math.max(0, count - selected.length); speak("Available skills: " + numberedOptions(remainingOptions) + ". Already selected: " + (selected.join(", ") || "none") + ". Choose " + remaining + " more."); }
+      else if (current === "racialChoices") speak("Available abilities are: " + numberedOptions(choicesFor(current, draftRef.current).filter((label) => !draftRef.current.abilityChoices.some((key) => key === ({ Strength: "str", Dexterity: "dex", Constitution: "con", Intelligence: "int", Wisdom: "wis", Charisma: "cha" } as Record<string, AbilityKey>)[label]))));
       else if (current === "hitPointMethod") speak("Choose Average or Roll hit dice.");
-      else if (current === "spellSelection") { const stage = draftRef.current.spellStage; const selected = draftRef.current.spellSelections[0]; const catalog = spellCatalogFor(draftRef.current); const options = stage === "cantrips" ? catalog.filter((entry) => Number(entry.spell?.level ?? 0) === 0) : stage === "prepared" ? catalog.filter((entry) => selected?.spellIds.includes(entry.id) && Number(entry.spell?.level ?? 0) > 0) : catalog.filter((entry) => Number(entry.spell?.level ?? 0) > 0 && Number(entry.spell?.level ?? 0) <= spellProgressFor(draftRef.current).maxSpellLevel); speak("Available spells: " + options.map((entry) => entry.name).join(", ")); }
-      else if (current === "equipment") { const state = currentEquipmentState(draftRef.current); speak(state ? "Available choices are: " + state.options.join(", ") : "Starting equipment complete."); }
-      else speak("Available options are: " + choicesFor(current, draftRef.current).join(", ") + ".");
+      else if (current === "spellSelection") { const stage = draftRef.current.spellStage; const selected = draftRef.current.spellSelections[0]; const catalog = spellCatalogFor(draftRef.current); const spellOptions = stage === "cantrips" ? catalog.filter((entry) => Number(entry.spell?.level ?? 0) === 0) : stage === "prepared" ? catalog.filter((entry) => selected?.spellIds.includes(entry.id) && Number(entry.spell?.level ?? 0) > 0) : catalog.filter((entry) => Number(entry.spell?.level ?? 0) > 0 && Number(entry.spell?.level ?? 0) <= spellProgressFor(draftRef.current).maxSpellLevel); speak("Available spells: " + numberedOptions(spellOptions.map((entry) => entry.name))); }
+      else if (current === "equipment") { const state = currentEquipmentState(draftRef.current); speak(state ? "Available choices are: " + numberedOptions(state.options) : "Starting equipment complete."); }
+      else speak("Available options are: " + numberedOptions(choicesFor(current, draftRef.current)) + ". Say the option number or its name.");
       return;
     }
     if (/^(help|ayuda)$/.test(text)) { speak("You can say your choice, Information, Options, Repeat, Go back, or Cancel creation."); return; }
 
     const current = stepRef.current;
+    const remainingSkillOptions = choicesFor("skills", draftRef.current).filter((skill) => !draftRef.current.classSkills.some((key) => SKILLS.find((entry) => entry.key === key)?.label === skill));
+    const remainingRacialOptions = choicesFor("racialChoices", draftRef.current).filter((label) => !draftRef.current.abilityChoices.includes(({ Strength: "str", Dexterity: "dex", Constitution: "con", Intelligence: "int", Wisdom: "wis", Charisma: "cha" } as Record<string, AbilityKey>)[label]));
+    const optionCount = current === "skills" ? remainingSkillOptions.length : current === "racialChoices" ? remainingRacialOptions.length : current === "equipment" ? (currentEquipmentState(draftRef.current)?.options.length ?? 0) : choicesFor(current, draftRef.current).length;
+    const optionIndex = spokenOptionIndex(text, optionCount);
     if (current === "name") {
       if (!raw.trim()) { speak("I didn't hear a name. Name?"); return; }
       const next = { ...draftRef.current, name: raw.trim() };
       updateDraft(next); prompt("class"); return;
     }
     if (current === "abilityMethod") {
-      const method = METHODS.find((item) => normalize(item.label) === text || normalize(item.key) === text || (item.key === "rolling" && text.includes("roll")) || (item.key === "standardArray" && text.includes("standard")) || (item.key === "pointBuy" && text.includes("point")) || (item.key === "manual" && text.includes("manual")));
+      const method = (optionIndex >= 0 ? METHODS[optionIndex] : undefined) ?? METHODS.find((item) => normalize(item.label) === text || normalize(item.key) === text || (item.key === "rolling" && text.includes("roll")) || (item.key === "standardArray" && text.includes("standard")) || (item.key === "pointBuy" && text.includes("point")) || (item.key === "manual" && text.includes("manual")));
       if (!method) { speak("Please choose Manual assignment, Standard array, Point buy, or Roll 4d6 drop the lowest."); return; }
       const rolls = method.key === "rolling" ? rollAbilityScores() : [];
       const scores = method.key === "standardArray" ? { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 }
@@ -224,12 +232,12 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       const next = { ...draftRef.current, abilityMethod: method.key, abilityScores: scores, abilityRollTotals: rolls };
       updateDraft(next); prompt("str"); return;
     }
-    if (current === "skills") { const count = skillChoiceCount(draftRef.current); const skillOptions = choicesFor("skills", draftRef.current); const selectedLabels = draftRef.current.classSkills.map((key) => SKILLS.find((skill) => skill.key === key)?.label).filter((label): label is string => !!label); const selected = skillOptions.find((choice) => normalize(choice) === text || normalize(choice).includes(text)); if (/^(done|finished|listo|terminado)$/.test(text)) { if (draftRef.current.classSkills.length !== count) { speak("Choose " + count + " skills. Already selected: " + (selectedLabels.join(", ") || "none") + ". You still need " + (count - draftRef.current.classSkills.length) + "."); return; } prompt(nextStep(current)); return; } if (!selected) { speak("Say one skill from the options, or say Options."); return; } const key = SKILLS.find((skill) => skill.label === selected)?.key; if (!key) return; if (draftRef.current.classSkills.includes(key)) { speak(selected + " is already selected."); return; } const nextSkills = [...draftRef.current.classSkills, key]; if (nextSkills.length > count) { speak("You can choose only " + count + " skills."); return; } const next = { ...draftRef.current, classSkills: nextSkills }; updateDraft(next); if (nextSkills.length === count) { speak("Class skills selected."); prompt(nextStep(current)); } else { const chosenLabels = nextSkills.map((skillKey) => SKILLS.find((skill) => skill.key === skillKey)?.label).filter((label): label is string => !!label); speak(selected + " selected. Already selected: " + chosenLabels.join(", ") + ". Choose " + (count - nextSkills.length) + " more."); } return; }
+    if (current === "skills") { const count = skillChoiceCount(draftRef.current); const skillOptions = choicesFor("skills", draftRef.current); const selectedLabels = draftRef.current.classSkills.map((key) => SKILLS.find((skill) => skill.key === key)?.label).filter((label): label is string => !!label); const remainingSkillOptions = skillOptions.filter((choice) => !selectedLabels.includes(choice)); const selected = (optionIndex >= 0 ? remainingSkillOptions[optionIndex] : undefined) ?? skillOptions.find((choice) => normalize(choice) === text || normalize(choice).includes(text)); if (/^(done|finished|listo|terminado)$/.test(text)) { if (draftRef.current.classSkills.length !== count) { speak("Choose " + count + " skills. Already selected: " + (selectedLabels.join(", ") || "none") + ". You still need " + (count - draftRef.current.classSkills.length) + "."); return; } prompt(nextStep(current)); return; } if (!selected) { speak("Say one skill from the options, or say Options."); return; } const key = SKILLS.find((skill) => skill.label === selected)?.key; if (!key) return; if (draftRef.current.classSkills.includes(key)) { speak(selected + " is already selected."); return; } const nextSkills = [...draftRef.current.classSkills, key]; if (nextSkills.length > count) { speak("You can choose only " + count + " skills."); return; } const next = { ...draftRef.current, classSkills: nextSkills }; updateDraft(next); if (nextSkills.length === count) { speak("Class skills selected."); prompt(nextStep(current)); } else { const chosenLabels = nextSkills.map((skillKey) => SKILLS.find((skill) => skill.key === skillKey)?.label).filter((label): label is string => !!label); speak(selected + " selected. Already selected: " + chosenLabels.join(", ") + ". Choose " + (count - nextSkills.length) + " more."); } return; }
     if (current === "racialChoices") {
       const bonus = racialChoiceInfo(draftRef.current);
       const count = bonus?.count ?? 0;
       const labels: Record<string, AbilityKey> = { strength: "str", fuerza: "str", dexterity: "dex", destreza: "dex", constitution: "con", constitucion: "con", intelligence: "int", inteligencia: "int", wisdom: "wis", sabiduria: "wis", charisma: "cha", carisma: "cha" };
-      const key = labels[text];
+      const remainingAbilities = choicesFor(current, draftRef.current).filter((label) => !draftRef.current.abilityChoices.includes(({ Strength: "str", Dexterity: "dex", Constitution: "con", Intelligence: "int", Wisdom: "wis", Charisma: "cha" } as Record<string, AbilityKey>)[label])); const selectedLabel = optionIndex >= 0 ? remainingAbilities[optionIndex] : undefined; const key = selectedLabel ? ({ Strength: "str", Dexterity: "dex", Constitution: "con", Intelligence: "int", Wisdom: "wis", Charisma: "cha" } as Record<string, AbilityKey>)[selectedLabel] : labels[text];
       if (!key || (bonus?.exclude ?? []).includes(key)) { speak("Choose a different ability from the available options."); return; }
       if (draftRef.current.abilityChoices.includes(key)) { speak("That ability is already selected."); return; }
       const nextChoices = [...draftRef.current.abilityChoices, key];
@@ -242,7 +250,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     if (current === "equipment") {
       const state = currentEquipmentState(draftRef.current);
       if (!state) { prompt(nextStep(current)); return; }
-      const chosen = state.options.find((option) => normalize(option) === text || normalize(option).includes(text));
+      const chosen = (optionIndex >= 0 ? state.options[optionIndex] : undefined) ?? state.options.find((option) => normalize(option) === text || normalize(option).includes(text));
       if (!chosen) { speak("I couldn't match that equipment choice. Say Options to hear the available choices."); return; }
       const nextSelection = [...state.selected];
       nextSelection[state.offset + nextSelection.slice(state.offset).length] = chosen;
@@ -260,7 +268,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     if (current === "level") { const level = parseSpokenScore(text); if (!Number.isInteger(level) || level < 1 || level > 20) { speak("Choose a class level from 1 to 20."); return; } const next = { ...draftRef.current, level, subclass: "" }; updateDraft(next); const subclassLevel = SUBCLASS_LEVELS[next.className] ?? 3; prompt(nextStep("level")); return; }
     if (current === "class" || current === "race" || current === "subrace" || current === "background" || current === "alignment" || current === "subclass") {
       const choices = choicesFor(current, draftRef.current);
-      const selected = choices.find((choice) => normalize(choice) === text)
+      const selected = (optionIndex >= 0 ? choices[optionIndex] : undefined) ?? choices.find((choice) => normalize(choice) === text)
         ?? choices.find((choice) => text.includes(normalize(choice)) || normalize(choice).includes(text));
       if (!selected) { speak("I couldn't match that to an available " + LABELS[current].toLowerCase() + ". Say Options to hear the list, or try again."); return; }
       const key = current === "class" ? "className" : current;
@@ -345,7 +353,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
           </button>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="squire-btn" onClick={() => speak(INFORMATION[step])}>Information</button>
-            <button type="button" className="squire-btn" onClick={() => step === "name" ? speak("Say the name you want for your character.") : ABILITIES.some((ability) => ability.key === step) ? prompt(step) : speak("Available options are: " + options.join(", "))}>Options</button>
+            <button type="button" className="squire-btn" onClick={() => step === "name" ? speak("Say the name you want for your character.") : ABILITIES.some((ability) => ability.key === step) ? prompt(step) : speak("Available options are: " + numberedOptions(options) + ". Say the option number or its name.")}>Options</button>
             <button type="button" className="squire-btn" onClick={() => prompt(step)}>Repeat</button>
           </div>
           <button type="button" className="squire-btn self-start" onClick={close}>Cancel creation</button>

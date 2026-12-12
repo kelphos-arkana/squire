@@ -19,7 +19,7 @@ export function ActionDialog({
   const [attackRolls, setAttackRolls] = useState<DiceResult[]>([]);
   const [chosenAttack, setChosenAttack] = useState(0);
   const [attackMode, setAttackMode] = useState<"normal" | "advantage" | "disadvantage">("normal");
-  const [damage, setDamage] = useState<DiceResult | null>(null);
+  const [damageResults, setDamageResults] = useState<{ result: DiceResult; damageType: string }[]>([]);
   const [error, setError] = useState("");
   const attackRequired = needsAttack(action);
   const hasDamage = !!action.damage.trim();
@@ -39,7 +39,7 @@ export function ActionDialog({
       setChosenAttack(chosen);
       setAttackMode(mode);
       setAttack(rolls[chosen] ?? null);
-      setDamage(null);
+      setDamageResults([]);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to roll these dice.");
     }
@@ -48,7 +48,12 @@ export function ActionDialog({
   const executeDamage = () => {
     setError("");
     try {
-      setDamage(rollDice(action.damage, [action.damageModifier, damageAbilityModifier]));
+      if (action.damageParts?.length) {
+        const results = action.damageParts.map((part, index) => ({ result: rollDice(part.damage, index === 0 ? [action.damageModifier, damageAbilityModifier] : []), damageType: part.damageType }));
+        setDamageResults(results);
+      } else {
+        setDamageResults([{ result: rollDice(action.damage, [action.damageModifier, damageAbilityModifier]), damageType: action.damageType }]);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to roll these dice.");
     }
@@ -96,7 +101,7 @@ export function ActionDialog({
 
         {hasDamage && (!attackRequired || attack) && (
           <section className="flex flex-col items-center gap-3 border-t border-border pt-4">
-            {damage && <DamageResult result={damage} damageType={action.damageType} />}
+            {damageResults.map((part, index) => <DamageResult key={index} result={part.result} damageType={part.damageType} />)}
             <Button
               className="squire-btn squire-btn-primary h-auto min-h-14 w-full whitespace-normal text-lg"
               aria-label={`Roll ${damageTypeLabel(action.damageType)} for ${action.name || (spell ? "spell" : "attack")}`}

@@ -136,6 +136,7 @@ export function synchronizeWeaponActions(character: Character): Character {
       bonus: "",
       damage,
       damageType: entry.damageType ?? "",
+      damageParts: entry.damageParts,
       effects: [properties ? `Weapon properties: ${properties}.` : "", entry.effects ?? entry.description ?? ""].filter(Boolean).join(" "),
       saveRequired: false,
       saveAbility: "",

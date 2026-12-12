@@ -528,7 +528,15 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     recognition.interimResults = false;
     recognition.onresult = (event) => {
       const transcript = event.results[0]?.[0]?.transcript?.trim() ?? "";
-      handleTranscript(transcript);
+      try {
+        handleTranscript(transcript);
+      } catch {
+        const message = "I couldn't process that command. Please try again, or use the numbered attack option.";
+        setError(message);
+        setNotice(message);
+        updateState("idle");
+        try { recognition.stop(); } catch { /* Recognition may already have ended. */ }
+      }
     };
     recognition.onerror = (event) => {
       const messages: Record<string, string> = {

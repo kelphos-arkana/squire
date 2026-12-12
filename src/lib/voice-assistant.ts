@@ -229,11 +229,23 @@ export function isDamageRollCommand(transcript: string): boolean {
 
 export function parseAttackCommand(character: Character, transcript: string): AttackCommand | null {
   const query = normalize(transcript);
-  const match = query.match(/^(?:please\s+)?(?:attack with|make an attack with|use|ataco con|atacar con|ataca con)\s+(.+?)\s*$/);
-  if (!match) return null;
-  const requested = match[1].replace(/^(?:my|the|a|an|mi|la|el)\s+/, "").trim();
-  if (!requested) return null;
   const attacks = character.sheet.attacks.filter((attack) => attack.name.trim());
+  if (!attacks.length) return null;
+
+  // Numbered attacks provide an alternative for players who cannot easily pronounce weapon names.
+  const numberedMatch = query.match(/^(?:please\\s+)?(?:attack with|make an attack with|attack|use|ataco con|atacar con|ataca con)\\s+(?:number|numero|no)\\s+([a-z0-9]+)$/)
+    ?? query.match(/^(?:please\\s+)?(?:attack with|make an attack with|attack|use|ataco con|atacar con|ataca con)\\s+([0-9]+)$/);
+  if (numberedMatch) {
+    const spokenIndex = spokenLevel(numberedMatch[1]);
+    if (spokenIndex === null || spokenIndex < 1 || spokenIndex > attacks.length) return null;
+    const found = attacks[spokenIndex - 1];
+    return found ? { attackId: found.id, attackName: found.name } : null;
+  }
+
+  const match = query.match(/^(?:please\\s+)?(?:attack with|make an attack with|use|ataco con|atacar con|ataca con)\\s+(.+?)\\s*$/);
+  if (!match) return null;
+  const requested = match[1].replace(/^(?:my|the|a|an|mi|la|el)\\s+/, "").trim();
+  if (!requested) return null;
   const found = [...attacks].sort((a, b) => normalize(b.name).length - normalize(a.name).length)
     .find((attack) => normalizeCompact(attack.name) === normalizeCompact(requested) || normalizeCompact(requested).includes(normalizeCompact(attack.name)));
   return found ? { attackId: found.id, attackName: found.name } : null;

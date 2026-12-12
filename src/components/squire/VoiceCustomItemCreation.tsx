@@ -47,6 +47,45 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
   const recognitionRef = useRef<Recognition | null>(null);
   const spanish = language === "es-MX";
   const prompt = (spanish ? spanishPrompts : prompts)[step];
+  const speak = (message: string) => {
+    if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(message); utterance.lang = language; window.speechSynthesis.speak(utterance);
+  };
+  const information = () => {
+    const messages: Record<Step, string> = {
+      name: spanish ? "Di el nombre que quieres darle al objeto." : "Say the name you want to give this item.",
+      type: spanish ? "El tipo determina cómo Squire trata el objeto. Las armas generan ataques; las armaduras y escudos modifican la clase de armadura; los demás se guardan en la mochila." : "The type determines how Squire handles the item. Weapons create attacks; armor and shields affect armor class; other items are stored in the backpack.",
+      damage: spanish ? "Indica los dados y el tipo de daño, o di omitir." : "Give the damage dice and damage type, or say skip.",
+      armorClass: spanish ? "Para armadura, indica la clase de armadura y si es ligera, media o pesada. Para escudo, indica su bonificación." : "For armor, give its armor class and whether it is light, medium, or heavy. For a shield, give its bonus.",
+      effect: spanish ? "Describe qué hace el objeto. El efecto se guarda como descripción; todavía no automatiza reglas especiales." : "Describe what the item does. The effect is saved as a description; special rules are not automated yet.",
+      review: spanish ? "Revisa el resumen y confirma para guardar el objeto." : "Review the summary and confirm to save the item.",
+    }; speak(messages[step]);
+  };
+  const showOptions = () => {
+    if (step === "type") { const labels = spanish ? ["Arma", "Armadura", "Escudo", "Objeto mágico", "Consumible", "Otro"] : TYPES.map(type => type.label); speak((spanish ? "Tipos disponibles: " : "Available types: ") + labels.map((label, index) => (index + 1) + ": " + label).join(". ") + ". Say the number or name."); }
+    else if (step === "damage") speak(spanish ? "Ejemplos: uno d seis fuego, uno d ocho cortante, o ninguno." : "Examples: one d six fire, one d eight slashing, or none.");
+    else if (step === "armorClass") speak(spanish ? "Armadura ligera, media o pesada con su clase de armadura. Escudo con su bonificación, normalmente dos." : "Light, medium, or heavy armor with its armor class. Shield with its bonus, usually two.");
+    else speak(prompt);
+  };
+  const handleTranscript = (raw: string) => {
+    const value = normalize(raw);
+    if (/^(information|info|informacion)$/.test(value)) { information(); return; }
+    if (/^(options|option|opciones|opcion)$/.test(value)) { showOptions(); return; }
+    if (/^(repeat|again|repite|repetir)$/.test(value)) { speak(prompt); return; }
+    if (/^(cancel|cancel creation|cancelar|cancela)$/.test(value)) { close(); return; }
+    if (/^(back|go back|atras|regresar)$/.test(value)) { setAnswer(""); setStep(step === "type" ? "name" : step === "damage" || step === "armorClass" ? "type" : "effect"); return; }
+    if (step === "type") {
+      const words = ["one", "two", "three", "four", "five", "six", "uno", "dos", "tres", "cuatro", "cinco", "seis"];
+      const wordIndex = words.indexOf(value); const numeric = Number.parseInt(value, 10);
+      const index = Number.isInteger(numeric) && numeric >= 1 && numeric <= 6 ? numeric - 1 : wordIndex >= 0 ? wordIndex % 6 : -1;
+      const aliases: Record<ItemKind, string[]> = { weapon: ["weapon", "weapons", "arma", "armas"], armor: ["armor", "armour", "armadura", "armaduras"], shield: ["shield", "shields", "escudo", "escudos"], magic: ["magic", "magic item", "objeto magico"], consumable: ["consumable", "consumible", "potion"], other: ["other", "otro", "otra cosa"] };
+      const found = index >= 0 ? TYPES[index] : TYPES.find(type => aliases[type.value].includes(value) || normalize(type.label) === value);
+      if (!found) { speak(spanish ? "No reconocí el tipo. Di Options para escuchar la lista." : "I did not recognize that type. Say Options to hear the list."); return; }
+      update({ kind: found.value }); setAnswer(""); setStep(found.value === "armor" || found.value === "shield" ? "armorClass" : "damage"); return;
+    }
+    setAnswer(raw); next(raw);
+  };
   useEffect(() => {
     if (!open || typeof window === "undefined" || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
     window.speechSynthesis.cancel();
@@ -105,7 +144,7 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
     recognitionRef.current?.stop();
     const recognition = new Constructor();
     recognition.lang = language; recognition.continuous = false; recognition.interimResults = false;
-    recognition.onresult = event => { const text = event.results[0]?.[0]?.transcript?.trim() ?? ""; setAnswer(text); setListening(false); recognitionRef.current = null; };
+    recognition.onresult = event => { const text = event.results[0]?.[0]?.transcript?.trim() ?? ""; setListening(false); recognitionRef.current = null; handleTranscript(text); };
     recognition.onerror = () => { setListening(false); setError("I couldn't hear that. Please try again or type your answer."); };
     recognition.onend = () => setListening(false);
     recognitionRef.current = recognition; setError(""); setListening(true);
@@ -142,6 +181,9 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
               <input autoFocus value={answer} onChange={event => setAnswer(event.target.value)} onKeyDown={event => { if (event.key === "Enter") next(); }} placeholder={spanish ? "Escribe o dicta tu respuesta" : "Type or dictate your answer"} className="squire-input w-full" />
             )}
             <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" onClick={() => speak(prompt)}>Repeat</Button>
+              <Button type="button" variant="outline" onClick={information}>Information</Button>
+              <Button type="button" variant="outline" onClick={showOptions}>Options</Button>
               <Button type="button" variant="outline" onClick={listen} disabled={listening}><Mic className="mr-2 size-4" />{listening ? "Listening…" : "Speak"}</Button>
               {listening && <Button type="button" variant="outline" onClick={() => recognitionRef.current?.stop()}><Square className="mr-2 size-4" />Stop</Button>}
               {step !== "name" && <Button type="button" variant="ghost" onClick={() => { setAnswer(""); setStep(step === "review" ? "effect" : step === "effect" ? (draft.kind === "armor" || draft.kind === "shield" ? "armorClass" : "damage") : step === "damage" || step === "armorClass" ? "type" : "name"); }}>Back</Button>}

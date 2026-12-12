@@ -28,8 +28,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
   const totalLevel = Math.max(1, Math.min(20, Number.parseInt(character.level, 10) || 1));
   const currentXP = Math.max(0, Number.parseInt(s.xp, 10) || 0);
   const nextLevelXP = totalLevel < 20 ? XP_THRESHOLDS[totalLevel] : null;
-  const isEquipped = (item: (typeof s.items)[number]) =>
-    item.equipped === true || (item.equipped !== false && s.attacks.some((attack) => attack.sourceItemId === item.id));
+  const isEquipped = (item: (typeof s.items)[number]) => item.equipped === true;
   const equippedItems = s.items.filter(isEquipped);
   const backpackItems = s.items.filter((item) => !isEquipped(item));
   const damageSpells = s.spellLevels.flatMap((level, index) =>
@@ -187,9 +186,14 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
         ) : (
           <ul className="flex flex-col gap-2">
             {equippedItems.map((item) => (
-              <li key={item.id} className="border border-foreground p-3">
-                <span className="font-semibold">{item.name || "Unnamed item"}</span>
-                {Number(item.quantity) > 1 && <span className="ml-2 text-muted-foreground">× {item.quantity}</span>}
+              <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 border border-foreground p-3">
+                <div className="min-w-0">
+                  <span className="font-semibold">{item.name || "Unnamed item"}</span>
+                  {Number(item.quantity) > 1 && <span className="ml-2 text-muted-foreground">× {item.quantity}</span>}
+                </div>
+                <Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => set({ items: s.items.map((entry) => entry.id === item.id ? { ...entry, equipped: false } : entry) })}>
+                  Unequip
+                </Button>
               </li>
             ))}
           </ul>

@@ -1,5 +1,6 @@
 import { SKILLS, type Character, type Item } from "./character";
 import { SRD } from "./srd";
+import { homebrewStore } from "./catalog";
 
 
 export type SectionNavigationCommand =
@@ -138,8 +139,9 @@ export function parseEquipmentCommand(character: Character, transcript: string):
     .trim();
   if (!requested) return null;
   const compact = (value: string) => normalize(value).replace(/\s+/g, "");
+  const catalog = [...SRD, ...homebrewStore.list()];
   const candidates = character.sheet.items.flatMap(item => {
-    const entry = SRD.find(candidate =>
+    const entry = catalog.find(candidate =>
       (item.origin?.entryId === candidate.id || compact(candidate.name) === compact(item.name)) &&
       ["weapon", "armor", "shield"].includes(candidate.category),
     );
@@ -165,7 +167,7 @@ export function findUnequippedWeaponForAttack(character: Character, transcript: 
   const requested = match[1].replace(/^(?:my|the|a|an|mi|la|el)\s+/, "").trim();
   const compact = (value: string) => normalize(value).replace(/\s+/g, "");
   const requestedName = compact(requested);
-  const entries = SRD.filter(entry => entry.category === "weapon" &&
+  const entries = [...SRD, ...homebrewStore.list()].filter(entry => entry.category === "weapon" &&
     (compact(entry.name) === requestedName || compact(entry.name).startsWith(requestedName) || requestedName.startsWith(compact(entry.name))));
   if (entries.length !== 1) return null;
   const entry = entries[0];

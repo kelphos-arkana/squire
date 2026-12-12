@@ -4,6 +4,8 @@ import { uid, type AbilityKey, type Character } from "@/lib/character";
 import { SRD } from "@/lib/srd";
 import { rollDice } from "@/lib/actions";
 import { equipmentCompatibilityError } from "@/lib/weapon-actions";
+import { homebrewStore } from "@/lib/catalog";
+import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
 import { answerCharacterQuestion, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
@@ -38,6 +40,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const [notice, setNotice] = useState("Tap the button and ask about your character.");
   const [heardTranscript, setHeardTranscript] = useState("");
   const [error, setError] = useState("");
+  const [customItemOpen, setCustomItemOpen] = useState(false);
   const [voiceLanguage, setVoiceLanguage] = useState<"en-US" | "es-MX">(() => {
     if (typeof window === "undefined") return "en-US";
     return window.localStorage.getItem("squire.voice-language") === "es-MX" ? "es-MX" : "en-US";
@@ -82,6 +85,12 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     setError("");
     setHeardTranscript(transcript);
     setNotice(`You said: “${transcript}”`);
+    
+    if (/^(?:please\s+)?(?:new item|i got a new item|i have a new item|create (?:a )?new item|crear (?:un )?objeto nuevo|nuevo objeto|tengo un objeto nuevo)$/i.test(transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim())) {
+      setCustomItemOpen(true);
+      speak(voiceLanguage === "es-MX" ? "Vamos a crear un objeto personalizado." : "Let's create a custom item.");
+      return;
+    }
 
     // The most recent attack can receive a damage roll only as the very next voice command.
     // Any other command abandons that opportunity and is handled normally below.
@@ -476,7 +485,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         speak("You don't have that weapon in your backpack.");
         return;
       }
-      const catalogEntry = SRD.find(entry => entry.id === item.origin?.entryId || (["weapon", "armor", "shield"].includes(entry.category) && entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === item.name.toLowerCase().replace(/[^a-z0-9]/g, "")));
+      const catalogEntry = [...SRD, ...homebrewStore.list()].find(entry => entry.id === item.origin?.entryId || (["weapon", "armor", "shield"].includes(entry.category) && entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === item.name.toLowerCase().replace(/[^a-z0-9]/g, "")));
       if (equipmentCommand.operation === "equip") {
         const compatibilityError = equipmentCompatibilityError(character, item.id);
         if (compatibilityError) {
@@ -634,6 +643,18 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
 
   const Icon = state === "listening" ? Ear : state === "processing" || state === "speaking" ? Loader2 : Mic;
   return (
+    <>
+      <VoiceCustomItemCreation
+        open={customItemOpen}
+        onOpenChange={setCustomItemOpen}
+        language={voiceLanguage}
+        onComplete={(entry) => {
+          const saved = homebrewStore.upsert(entry);
+          const item = { id: uid(), name: saved.name, quantity: "1", notes: saved.description ?? "", origin: { source: "homebrew" as const, entryId: saved.id }, equipped: false };
+          onChange({ ...character, sheet: { ...character.sheet, items: [...character.sheet.items, item] } });
+          speak(saved.name + (voiceLanguage === "es-MX" ? " añadido a la mochila." : " added to your backpack."));
+        }}
+      />
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 bg-linear-to-t from-background via-background/95 to-transparent px-4 pb-4 pt-6">
       <div className="pointer-events-auto max-w-md text-center" aria-live="polite" aria-atomic="true">
         {heardTranscript && <p className="text-xs opacity-70">Heard: “{heardTranscript}”</p>}
@@ -662,5 +683,6 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         {state === "listening" && <Square aria-hidden className="size-5" />}
       </button>
     </div>
+    </>
   );
 }

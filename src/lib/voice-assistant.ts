@@ -116,13 +116,28 @@ export function parseInventoryCommand(character: Character, transcript: string):
 
 export function parseEquipmentCommand(character: Character, transcript: string): EquipmentCommand | null {
   const query = normalize(transcript);
-  const match = query.match(/^(?:please\s+)?(equip|unequip|wield|draw|equipa|equipar|desequipa|desequipar)\s+(?:the\s+|my\s+|a\s+|an\s+)?(.+?)$/);
+  const match = query.match(/^(?:please\\s+)?(equip|unequip|wield|draw|equipa|equipar|desequipa|desequipar|put away|take off|remove from hand|guarda|guardar|quita|quitar)\\s+(?:the\\s+|my\\s+|a\\s+|an\\s+)?(.+?)$/);
   if (!match) return null;
-  const operation = /^(unequip|desequipa|desequipar)$/.test(match[1]) ? "unequip" : "equip";
-  const requested = match[2].replace(/\s+(?:weapon|in my hand)$/, "").trim().replace(/\s+/g, "");
-  const candidates = character.sheet.items.filter(item => item.origin && SRD.some(entry => entry.id === item.origin?.entryId && entry.category === "weapon"));
-  const item = candidates.find(candidate => normalize(candidate.name).replace(/\s+/g, "") === requested || requested.includes(normalize(candidate.name).replace(/\s+/g, "")));
-  return item ? { operation, itemName: item.name, itemId: item.id } : null;
+  const operation = /^(unequip|desequipa|desequipar|put away|take off|remove from hand|guarda|guardar|quita|quitar)$/.test(match[1]) ? "unequip" : "equip";
+  const requested = match[2]
+    .replace(/\\s+(?:weapon|in my hand|from my hand|from hand|from combat|from attacks|de mi mano|de combate)$/, "")
+    .trim();
+  if (!requested) return null;
+  const compact = (value: string) => normalize(value).replace(/\\s+/g, "");
+  const candidates = character.sheet.items.flatMap(item => {
+    if (!item.origin) return [];
+    const entry = SRD.find(candidate => candidate.id === item.origin?.entryId && candidate.category === "weapon");
+    return entry ? [{ item, entry, names: [item.name, entry.name].map(compact) }] : [];
+  });
+  const requestedCompact = compact(requested);
+  const exact = candidates.filter(candidate => candidate.names.includes(requestedCompact));
+  const matches = exact.length
+    ? exact
+    : candidates.filter(candidate => candidate.names.some(name => name.startsWith(requestedCompact) || requestedCompact.startsWith(name)));
+  // Avoid changing the wrong item when a shortened name matches more than one weapon.
+  if (matches.length !== 1) return null;
+  const item = matches[0].item;
+  return { operation, itemName: item.name, itemId: item.id };
 }
 
 export type SkillCommand = { skillKey: string; skillName: string; bonus: string };

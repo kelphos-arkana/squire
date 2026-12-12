@@ -48,7 +48,7 @@ export interface Dnd5eSheet {
   skills: Record<string, { value: string; proficient: boolean }>;
   attacks: Attack[];
   items: Item[];
-  currency: { cp: string; sp: string; gp: string; pp: string };
+  currency: { cp: string; sp: string; ep: string; gp: string; pp: string };
   languages: string; tools: string; kits: string; otherProficiencies: string;
   traits: (NamedEntry & { kind: string; level?: string; origin?: Origin })[];
   spellLists: SpellList[];
@@ -80,7 +80,7 @@ export function emptySheet(): Dnd5eSheet {
     proficiency: "+2", passivePerception: "10", inspiration: false, deathSuccesses: 0, deathFailures: 0,
     abilities, saves,
     skills: Object.fromEntries(SKILLS.map((s) => [s.key, { value: "+0", proficient: false }])),
-    attacks: [], items: [], currency: { cp: "0", sp: "0", gp: "0", pp: "0" },
+    attacks: [], items: [], currency: { cp: "0", sp: "0", ep: "0", gp: "0", pp: "0" },
     languages: "", tools: "", kits: "", otherProficiencies: "", traits: [],
     spellLists: [], spellLevels: Array.from({ length: 10 }, () => ({ max: "0", current: "0", spells: [] })),
     appearance: "", personality: "", ideals: "", bonds: "", flaws: "",
@@ -105,7 +105,26 @@ function load(): Character[] {
   if (cache) return cache;
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "[]") as Character[];
-    cache = raw.map((c) => ({ ...c, sheet: { ...emptySheet(), ...c.sheet } }));
+    cache = raw.map((c) => {
+      const defaults = emptySheet();
+      const currency = { ...defaults.currency, ...(c.sheet?.currency ?? {}) };
+      const coinAliases: Record<string, keyof typeof currency> = {
+        cp: "cp", copper: "cp", "copper piece": "cp", "copper pieces": "cp", "copper coin": "cp", "copper coins": "cp",
+        sp: "sp", silver: "sp", "silver piece": "sp", "silver pieces": "sp", "silver coin": "sp", "silver coins": "sp",
+        ep: "ep", electrum: "ep", "electrum piece": "ep", "electrum pieces": "ep", "electrum coin": "ep", "electrum coins": "ep",
+        gp: "gp", gold: "gp", "gold piece": "gp", "gold pieces": "gp", "gold coin": "gp", "gold coins": "gp",
+        pp: "pp", platinum: "pp", "platinum piece": "pp", "platinum pieces": "pp", "platinum coin": "pp", "platinum coins": "pp",
+      };
+      const retainedItems = (c.sheet?.items ?? []).filter((item) => {
+        const key = item.name.trim().toLowerCase().replace(/\\s+/g, " ");
+        const denomination = coinAliases[key];
+        const quantity = Number(item.quantity);
+        if (!denomination || !Number.isSafeInteger(quantity) || quantity < 0) return true;
+        currency[denomination] = String((Number(currency[denomination]) || 0) + quantity);
+        return false;
+      });
+      return { ...c, sheet: { ...defaults, ...c.sheet, items: retainedItems, currency } };
+    });
   } catch { cache = []; }
   return cache;
 }

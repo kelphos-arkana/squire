@@ -458,7 +458,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         speak("You don't have that weapon in your backpack.");
         return;
       }
-      const catalogEntry = item.origin ? SRD.find(entry => entry.id === item.origin?.entryId || entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === item.name.toLowerCase().replace(/[^a-z0-9]/g, "")) : undefined;
+      const catalogEntry = SRD.find(entry => entry.id === item.origin?.entryId || (["weapon", "armor", "shield"].includes(entry.category) && entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === item.name.toLowerCase().replace(/[^a-z0-9]/g, "")));
       if (equipmentCommand.operation === "equip") {
         const compatibilityError = equipmentCompatibilityError(character, item.id);
         if (compatibilityError) {

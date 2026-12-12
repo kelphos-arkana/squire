@@ -13,6 +13,7 @@ const sectionAliases: Record<string, string> = {
   "saving throws": "Saving Throws", saves: "Saving Throws", "tiradas de salvacion": "Saving Throws", salvaciones: "Saving Throws",
   skills: "Skills", habilidades: "Skills", destrezas: "Skills",
   combat: "Combat", combate: "Combat",
+  equipped: "Equipped", equipment: "Equipped", "equipped items": "Equipped", equipo: "Equipped", equipados: "Equipped",
   backpack: "Backpack", inventory: "Backpack", bag: "Backpack", mochila: "Backpack", inventario: "Backpack",
   "languages proficiencies": "Languages & Proficiencies", languages: "Languages & Proficiencies", proficiencies: "Languages & Proficiencies", idiomas: "Languages & Proficiencies", competencias: "Languages & Proficiencies",
   "traits abilities": "Traits & Abilities", traits: "Traits & Abilities", features: "Traits & Abilities", rasgos: "Traits & Abilities", "habilidades especiales": "Traits & Abilities",
@@ -116,9 +117,9 @@ export function parseInventoryCommand(character: Character, transcript: string):
 
 export function parseEquipmentCommand(character: Character, transcript: string): EquipmentCommand | null {
   const query = normalize(transcript);
-  const match = query.match(/^(?:please\s+)?(equip|unequip|wield|draw|equipa|equipar|desequipa|desequipar|put away|take off|remove from hand|guarda|guardar|quita|quitar)\s+(?:the\s+|my\s+|a\s+|an\s+)?(.+?)$/);
+  const match = query.match(/^(?:please\s+)?(equip|unequip|wield|draw|stow|store|sheathe|equipa|equipar|desequipa|desequipar|put away|take off|remove from hand|guarda|guardar|quita|quitar)\s+(?:the\s+|my\s+|a\s+|an\s+)?(.+?)$/);
   if (!match) return null;
-  const operation = /^(unequip|desequipa|desequipar|put away|take off|remove from hand|guarda|guardar|quita|quitar)$/.test(match[1]) ? "unequip" : "equip";
+  const operation = /^(unequip|stow|store|sheathe|desequipa|desequipar|put away|take off|remove from hand|guarda|guardar|quita|quitar)$/.test(match[1]) ? "unequip" : "equip";
   const requested = match[2]
     .replace(/\s+(?:weapon|in my hand|from my hand|from hand|from combat|from attacks|de mi mano|de combate)$/, "")
     .trim();

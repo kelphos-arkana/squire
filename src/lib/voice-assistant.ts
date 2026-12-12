@@ -126,7 +126,7 @@ export function parseEquipmentCommand(character: Character, transcript: string):
   const compact = (value: string) => normalize(value).replace(/\s+/g, "");
   const candidates = character.sheet.items.flatMap(item => {
     if (!item.origin) return [];
-    const entry = SRD.find(candidate => candidate.id === item.origin?.entryId && candidate.category === "weapon");
+    const entry = SRD.find(candidate => candidate.id === item.origin?.entryId && ["weapon", "armor", "shield"].includes(candidate.category));
     return entry ? [{ item, entry, names: [item.name, entry.name].map(compact) }] : [];
   });
   const requestedCompact = compact(requested);
@@ -138,6 +138,29 @@ export function parseEquipmentCommand(character: Character, transcript: string):
   if (matches.length !== 1) return null;
   const item = matches[0].item;
   return { operation, itemName: item.name, itemId: item.id };
+}
+
+
+
+export function findUnequippedWeaponForAttack(character: Character, transcript: string): string | null {
+  const query = normalize(transcript);
+  const match = query.match(/^(?:please\\s+)?(?:attack with|make an attack with|use|ataco con|atacar con|ataca con)\\s+(.+?)\\s*$/);
+  if (!match) return null;
+  const requested = match[1].replace(/^(?:my|the|a|an|mi|la|el)\\s+/, "").trim();
+  const compact = (value: string) => normalize(value).replace(/\\s+/g, "");
+  const requestedName = compact(requested);
+  const candidates = character.sheet.items.flatMap(item => {
+    if (!item.origin) return [];
+    const entry = SRD.find(candidate => candidate.id === item.origin?.entryId && candidate.category === "weapon");
+    if (!entry) return [];
+    const names = [item.name, entry.name].map(compact);
+    return names.some(name => name === requestedName || name.startsWith(requestedName) || requestedName.startsWith(name))
+      ? [{ item, entry }] : [];
+  });
+  if (candidates.length !== 1) return null;
+  const { item, entry } = candidates[0];
+  const activeAttack = character.sheet.attacks.some(attack => attack.sourceItemId === item.id);
+  return item.equipped === false || !activeAttack ? item.name || entry.name : null;
 }
 
 export type SkillCommand = { skillKey: string; skillName: string; bonus: string };

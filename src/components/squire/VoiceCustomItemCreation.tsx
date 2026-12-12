@@ -6,7 +6,7 @@ import type { CatalogEntry, CategoryId } from "@/lib/catalog";
 import { uid } from "@/lib/character";
 
 type ItemKind = "weapon" | "armor" | "shield" | "magic" | "consumable" | "other";
-type Step = "name" | "type" | "damage" | "armorClass" | "effect" | "review";
+type Step = "name" | "type" | "damageCount" | "damageDie" | "damageType" | "addDamage" | "armorClass" | "effect" | "review";
 type Props = { open: boolean; onOpenChange: (open: boolean) => void; language: "en-US" | "es-MX"; onComplete: (entry: CatalogEntry) => void };
 
 const TYPES: { value: ItemKind; label: string; category: CategoryId }[] = [
@@ -54,10 +54,12 @@ function parseDamageInput(raw: string): { damage: string; damageType: string } |
   }
   return { damage, damageType };
 }
+const DICE_TYPES = [4, 6, 8, 10, 12];
+const DAMAGE_TYPES = ["Slashing", "Piercing", "Bludgeoning", "Fire", "Cold", "Lightning", "Poison", "Acid", "Necrotic", "Radiant", "Psychic", "Thunder", "Force"];
 const prompts: Record<Step, string> = {
   name: "What is the item's name?",
   type: "What type of item is it? Weapon, armor, shield, magic item, consumable, or other.",
-  damage: "What damage does it deal? Say the dice and damage type, for example one dee eight slashing, or 1d8 slashing. Say skip if it has no damage.",
+  damageCount: "How many damage dice? Choose one to ten.", damageDie: "Choose d4, d6, d8, d10, or d12.", damageType: "Choose the damage type from the list.", addDamage: "Add another damage type? Say yes or no.",
   armorClass: "What armor class does it provide? For armor, include its category: light, medium, or heavy. For a shield, say its AC bonus, usually 2. Say skip if unknown.",
   effect: "Describe the item's effect, or say none.",
   review: "Review the item details before adding it.",
@@ -65,18 +67,18 @@ const prompts: Record<Step, string> = {
 const spanishPrompts: Record<Step, string> = {
   name: "¿Cómo se llama el objeto?",
   type: "¿Qué tipo de objeto es? Arma, armadura, escudo, objeto mágico, consumible u otro.",
-  damage: "¿Qué daño causa? Di los dados y el tipo, por ejemplo 1d8 cortante. Di omitir si no causa daño.",
+  damageCount: "¿Cuántos dados de daño? Elige del uno al diez.", damageDie: "Elige d4, d6, d8, d10 o d12.", damageType: "Elige el tipo de daño de la lista.", addDamage: "¿Agregar otro tipo de daño? Di sí o no.",
   armorClass: "¿Qué clase de armadura proporciona? Para armadura, incluye ligera, media o pesada. Para escudo, di su bonificación de CA, normalmente 2. Di omitir si no lo sabes.",
   effect: "Describe el efecto del objeto o di ninguno.",
   review: "Revisa los datos antes de añadir el objeto.",
 };
-type Draft = { name: string; kind: ItemKind; damage: string; damageType: string; armorClass: string; armorCategory: "light" | "medium" | "heavy"; effect: string };
+type Draft = { name: string; kind: ItemKind; damage: string; damageType: string; damageParts: { count: number; die: number; type: string }[]; pendingDamageCount: number; pendingDamageDie: number; armorClass: string; armorCategory: "light" | "medium" | "heavy"; effect: string };
 type Recognition = { lang: string; continuous: boolean; interimResults: boolean; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onerror: (() => void) | null; onend: (() => void) | null; start: () => void; stop: () => void };
 type SpeechWindow = Window & { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
 
 export function VoiceCustomItemCreation({ open, onOpenChange, language, onComplete }: Props) {
   const [step, setStep] = useState<Step>("name");
-  const [draft, setDraft] = useState<Draft>({ name: "", kind: "other", damage: "", damageType: "", armorClass: "", armorCategory: "light", effect: "" });
+  const [draft, setDraft] = useState<Draft>({ name: "", kind: "other", damage: "", damageType: "", damageParts: [], pendingDamageCount: 1, pendingDamageDie: 6, armorClass: "", armorCategory: "light", effect: "" });
   const [answer, setAnswer] = useState("");
   const [listening, setListening] = useState(false);
   const [error, setError] = useState("");
@@ -92,7 +94,7 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
     const messages: Record<Step, string> = {
       name: spanish ? "Di el nombre que quieres darle al objeto." : "Say the name you want to give this item.",
       type: spanish ? "El tipo determina cómo Squire trata el objeto. Las armas generan ataques; las armaduras y escudos modifican la clase de armadura; los demás se guardan en la mochila." : "The type determines how Squire handles the item. Weapons create attacks; armor and shields affect armor class; other items are stored in the backpack.",
-      damage: spanish ? "Indica los dados y el tipo de daño, o di omitir." : "Give the damage dice and damage type, or say skip.",
+      damageCount: "Say how many damage dice.", damageDie: "Choose a die size.", damageType: "Choose a damage type.", addDamage: "Say yes or no.",
       armorClass: spanish ? "Para armadura, indica la clase de armadura y si es ligera, media o pesada. Para escudo, indica su bonificación." : "For armor, give its armor class and whether it is light, medium, or heavy. For a shield, give its bonus.",
       effect: spanish ? "Describe qué hace el objeto. El efecto se guarda como descripción; todavía no automatiza reglas especiales." : "Describe what the item does. The effect is saved as a description; special rules are not automated yet.",
       review: spanish ? "Revisa el resumen y confirma para guardar el objeto." : "Review the summary and confirm to save the item.",
@@ -100,7 +102,10 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
   };
   const showOptions = () => {
     if (step === "type") { const labels = spanish ? ["Arma", "Armadura", "Escudo", "Objeto mágico", "Consumible", "Otro"] : TYPES.map(type => type.label); speak((spanish ? "Tipos disponibles: " : "Available types: ") + labels.map((label, index) => (index + 1) + ": " + label).join(". ") + ". Say the number or name."); }
-    else if (step === "damage") speak(spanish ? "Ejemplos: uno de seis fuego, uno de ocho cortante, o ninguno." : "Examples: one dee six fire, one dee eight slashing, or none. Say the dice, then the damage type.");
+    else if (step === "damageCount") speak("One, two, three, four, five, six, seven, eight, nine, ten.");
+    else if (step === "damageDie") speak("d4, d6, d8, d10, d12.");
+    else if (step === "damageType") speak(DAMAGE_TYPES.join(", "));
+    else if (step === "addDamage") speak("Say yes to add another damage type, or no to continue.");
     else if (step === "armorClass") speak(spanish ? "Armadura ligera, media o pesada con su clase de armadura. Escudo con su bonificación, normalmente dos." : "Light, medium, or heavy armor with its armor class. Shield with its bonus, usually two.");
     else speak(prompt);
   };
@@ -118,8 +123,12 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
       const aliases: Record<ItemKind, string[]> = { weapon: ["weapon", "weapons", "arma", "armas"], armor: ["armor", "armour", "armadura", "armaduras"], shield: ["shield", "shields", "escudo", "escudos"], magic: ["magic", "magic item", "objeto magico"], consumable: ["consumable", "consumible", "potion"], other: ["other", "otro", "otra cosa"] };
       const found = index >= 0 ? TYPES[index] : TYPES.find(type => aliases[type.value].includes(value) || normalize(type.label) === value);
       if (!found) { speak(spanish ? "No reconocí el tipo. Di Options para escuchar la lista." : "I did not recognize that type. Say Options to hear the list."); return; }
-      update({ kind: found.value }); setAnswer(""); setStep(found.value === "armor" || found.value === "shield" ? "armorClass" : "damage"); return;
+      update({ kind: found.value }); setAnswer(""); setStep(found.value === "armor" || found.value === "shield" ? "armorClass" : "damageCount"); return;
     }
+    if (step === "damageCount") { const n = Number.parseInt(value, 10); if (!Number.isInteger(n) || n < 1 || n > 10) { speak("Choose a number from one to ten."); return; } update({ pendingDamageCount: n }); setStep("damageDie"); return; }
+    if (step === "damageDie") { const n = Number(value.replace(/[^0-9]/g, "")); if (![4,6,8,10,12].includes(n)) { speak("Choose d4, d6, d8, d10, or d12."); return; } update({ pendingDamageDie: n }); setStep("damageType"); return; }
+    if (step === "damageType") { const aliases: Record<string,string[]> = { slashing:["slashing","slash","flashing","cortante"], piercing:["piercing","pierce","perforante"], bludgeoning:["bludgeoning","contundente"], fire:["fire","fuego"], cold:["cold","frio","hielo"], lightning:["lightning","electric","electrico"], poison:["poison","veneno"], acid:["acid","acido"], necrotic:["necrotic","necrotico"], radiant:["radiant","radiante"], psychic:["psychic","psiquico"], thunder:["thunder","trueno"], force:["force","fuerza"] }; const found = Object.entries(aliases).find(([, names]) => names.includes(value)); if (!found) { speak("Say Options to hear the damage types."); return; } const parts = [...draft.damageParts, { count:draft.pendingDamageCount, die:draft.pendingDamageDie, type:found[0] }]; update({ damageParts:parts, damage:parts.map(p=>String(p.count)+"d"+String(p.die)).join(" + "), damageType:parts.map(p=>p.type).join(" + ") }); setStep("addDamage"); return; }
+    if (step === "addDamage") { if (/^(yes|yeah|y|si|sí)$/.test(value)) { update({pendingDamageCount:1,pendingDamageDie:6}); setStep("damageCount"); return; } if (/^(no|nope)$/.test(value)) { setStep("effect"); return; } speak("Please say yes or no."); return; }
     setAnswer(raw); next(raw);
   };
   useEffect(() => {
@@ -150,14 +159,6 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
       if (!found) { setError("Choose weapon, armor, shield, magic item, consumable, or other."); return; }
       update({ kind: found.value }); setAnswer("");
       setStep(found.value === "armor" || found.value === "shield" ? "armorClass" : "damage"); return;
-    }
-    if (step === "damage") {
-      if (!/^(skip|none|no|omitir|ninguno|ninguna|no damage|sin dano)$/i.test(normalize(value))) {
-        const parsed = parseDamageInput(value);
-        if (!parsed) { setError(spanish ? "No reconocí los dados. Di, por ejemplo, uno de ocho cortante, o escribe 1d8." : "I couldn't recognize the dice. Say, for example, one dee eight slashing, or type 1d8."); return; }
-        update(parsed);
-      } else update({ damage: "", damageType: "" });
-      setAnswer(""); setStep("effect"); return;
     }
     if (step === "armorClass") {
       if (/^(skip|none|no|omitir|ninguno|ninguna)$/i.test(value) && draft.kind === "armor") { setError("Custom armor needs an AC value to calculate your armor class."); return; }
@@ -202,7 +203,7 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
       ...(draft.damageType ? { damageType: draft.damageType } : {}),
       effects: draft.effect,
     });
-    setDraft({ name: "", kind: "other", damage: "", damageType: "", armorClass: "", armorCategory: "light", effect: "" });
+    setDraft({ name: "", kind: "other", damage: "", damageType: "", damageParts: [], pendingDamageCount: 1, pendingDamageDie: 6, armorClass: "", armorCategory: "light", effect: "" });
     setAnswer(""); setStep("name"); close();
   };
   return (
@@ -213,9 +214,18 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
           <div className="flex flex-col gap-3">
             {step === "type" ? (
               <div className="grid grid-cols-2 gap-2">{TYPES.map(type => <Button key={type.value} type="button" variant={draft.kind === type.value ? "default" : "outline"} onClick={() => { update({ kind: type.value }); setAnswer(type.label); }}>{type.label}</Button>)}</div>
+            ) : step === "damageCount" ? (
+              <div className="grid grid-cols-5 gap-2">{Array.from({length:10},(_,i)=>i+1).map(n=><Button key={n} type="button" variant="outline" onClick={()=>{update({pendingDamageCount:n});setStep("damageDie");}}>{n}</Button>)}</div>
+            ) : step === "damageDie" ? (
+              <div className="grid grid-cols-5 gap-2">{DICE_TYPES.map(n=><Button key={n} type="button" variant="outline" onClick={()=>{update({pendingDamageDie:n});setStep("damageType");}}>d{n}</Button>)}</div>
+            ) : step === "damageType" ? (
+              <div className="grid grid-cols-2 gap-2">{DAMAGE_TYPES.map(type=><Button key={type} type="button" variant="outline" onClick={()=>{const part={count:draft.pendingDamageCount,die:draft.pendingDamageDie,type:type.toLowerCase()};const parts=[...draft.damageParts,part];update({damageParts:parts,damage:parts.map(p=>String(p.count)+"d"+String(p.die)).join(" + "),damageType:parts.map(p=>p.type).join(" + ")});setStep("addDamage");}}>{type}</Button>)}</div>
+            ) : step === "addDamage" ? (
+              <div className="grid grid-cols-2 gap-2"><Button type="button" onClick={()=>{update({pendingDamageCount:1,pendingDamageDie:6});setStep("damageCount");}}>Yes, add another</Button><Button type="button" variant="outline" onClick={()=>setStep("effect")}>No, continue</Button></div>
             ) : (
               <input autoFocus value={answer} onChange={event => setAnswer(event.target.value)} onKeyDown={event => { if (event.key === "Enter") next(); }} placeholder={spanish ? "Escribe o dicta tu respuesta" : "Type or dictate your answer"} className="squire-input w-full" />
             )}
+            {step === "damageCount" && <Button type="button" variant="ghost" onClick={()=>{update({damageParts:[],damage:"",damageType:""});setStep("effect");}}>No damage</Button>}
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" onClick={() => speak(prompt)}>Repeat</Button>
               <Button type="button" variant="outline" onClick={information}>Information</Button>

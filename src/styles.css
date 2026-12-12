@@ -275,3 +275,34 @@ html[data-reduce-motion="true"] *::after {
 }
 
 html[data-readable-font="true"] { --font-sans: Arial, Helvetica, sans-serif; }
+
+
+/* Optional charcoal-and-gold theme. High-contrast modes intentionally take precedence. */
+html[data-theme="dark"]:not([data-contrast="high"]):not([data-contrast="maximum"]) {
+  color-scheme: dark;
+  --background: oklch(0.22 0.012 75);
+  --foreground: oklch(0.84 0.12 82);
+  --card: oklch(0.27 0.014 75);
+  --card-foreground: oklch(0.84 0.12 82);
+  --popover: oklch(0.25 0.014 75);
+  --popover-foreground: oklch(0.88 0.11 82);
+  --primary: oklch(0.76 0.14 78);
+  --primary-foreground: oklch(0.19 0.012 75);
+  --secondary: oklch(0.32 0.018 75);
+  --secondary-foreground: oklch(0.86 0.1 82);
+  --muted: oklch(0.31 0.014 75);
+  --muted-foreground: oklch(0.76 0.07 82);
+  --accent: oklch(0.36 0.035 78);
+  --accent-foreground: oklch(0.92 0.1 82);
+  --border: oklch(0.57 0.075 78);
+  --input: oklch(0.82 0.1 82);
+  --ring: oklch(0.82 0.13 82);
+  --sidebar: oklch(0.24 0.014 75);
+  --sidebar-foreground: oklch(0.84 0.12 82);
+  --sidebar-primary: oklch(0.76 0.14 78);
+  --sidebar-primary-foreground: oklch(0.19 0.012 75);
+  --sidebar-accent: oklch(0.36 0.035 78);
+  --sidebar-accent-foreground: oklch(0.92 0.1 82);
+  --sidebar-border: oklch(0.57 0.075 78);
+  --sidebar-ring: oklch(0.82 0.13 82);
+}

@@ -115,7 +115,7 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
     if (/^(options|option|opciones|opcion)$/.test(value)) { showOptions(); return; }
     if (/^(repeat|again|repite|repetir)$/.test(value)) { speak(prompt); return; }
     if (/^(cancel|cancel creation|cancelar|cancela)$/.test(value)) { close(); return; }
-    if (/^(back|go back|atras|regresar)$/.test(value)) { setAnswer(""); setStep(step === "type" ? "name" : step === "damage" || step === "armorClass" ? "type" : "effect"); return; }
+    if (/^(back|go back|atras|regresar)$/.test(value)) { setAnswer(""); setStep(step === "type" ? "name" : ["damageCount","damageDie","damageType","addDamage"].includes(step) || step === "armorClass" ? "type" : "effect"); return; }
     if (step === "type") {
       const words = ["one", "two", "three", "four", "five", "six", "uno", "dos", "tres", "cuatro", "cinco", "seis"];
       const wordIndex = words.indexOf(value); const numeric = Number.parseInt(value, 10);
@@ -158,7 +158,7 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
       const found = TYPES.find(type => normalize(type.value) === v || normalize(type.label) === v || (type.value === "weapon" && /weapon|arma/.test(v)) || (type.value === "armor" && /armor|armadura/.test(v)) || (type.value === "shield" && /shield|escudo/.test(v)) || (type.value === "magic" && /magic|magico|mágico/.test(v)) || (type.value === "consumable" && /consumable|consumible/.test(v)) || (type.value === "other" && /other|otro/.test(v)));
       if (!found) { setError("Choose weapon, armor, shield, magic item, consumable, or other."); return; }
       update({ kind: found.value }); setAnswer("");
-      setStep(found.value === "armor" || found.value === "shield" ? "armorClass" : "damage"); return;
+      setStep(found.value === "armor" || found.value === "shield" ? "armorClass" : "damageCount"); return;
     }
     if (step === "armorClass") {
       if (/^(skip|none|no|omitir|ninguno|ninguna)$/i.test(value) && draft.kind === "armor") { setError("Custom armor needs an AC value to calculate your armor class."); return; }
@@ -232,7 +232,7 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
               <Button type="button" variant="outline" onClick={showOptions}>Options</Button>
               <Button type="button" variant="outline" onClick={listen} disabled={listening}><Mic className="mr-2 size-4" />{listening ? "Listening…" : "Speak"}</Button>
               {listening && <Button type="button" variant="outline" onClick={() => recognitionRef.current?.stop()}><Square className="mr-2 size-4" />Stop</Button>}
-              {step !== "name" && <Button type="button" variant="ghost" onClick={() => { setAnswer(""); setStep(step === "review" ? "effect" : step === "effect" ? (draft.kind === "armor" || draft.kind === "shield" ? "armorClass" : "damage") : step === "damage" || step === "armorClass" ? "type" : "name"); }}>Back</Button>}
+              {step !== "name" && <Button type="button" variant="ghost" onClick={() => { setAnswer(""); setStep(step === "review" ? "effect" : step === "effect" ? (draft.kind === "armor" || draft.kind === "shield" ? "armorClass" : "addDamage") : ["damageCount","damageDie","damageType","addDamage"].includes(step) ? (step === "damageCount" ? "type" : step === "damageDie" ? "damageCount" : step === "damageType" ? "damageDie" : "damageType") : step === "armorClass" ? "type" : "name"); }}>Back</Button>}
               <Button type="button" onClick={() => next()}>{spanish ? "Continuar" : "Continue"}</Button>
             </div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

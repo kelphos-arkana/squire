@@ -633,6 +633,12 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   };
 
   useEffect(() => {
+    const openCustomItemCreator = () => setCustomItemOpen(true);
+    window.addEventListener("squire:new-custom-item", openCustomItemCreator);
+    return () => window.removeEventListener("squire:new-custom-item", openCustomItemCreator);
+  }, []);
+
+  useEffect(() => {
     window.localStorage.setItem("squire.voice-language", voiceLanguage);
   }, [voiceLanguage]);
 

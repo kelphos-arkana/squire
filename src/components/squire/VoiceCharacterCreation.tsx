@@ -266,6 +266,50 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       prompt(nextStep("equipment"));
       return;
     }
+    if (current === "hitPointMethod") {
+      const method = /^(average|use average|promedio|usar promedio)$/.test(text)
+        ? "average"
+        : /^(roll|rolling|roll hit dice|roll dice|tirar|tirar dados|tirar dados de golpe)$/.test(text) || text.includes("roll")
+          ? "rolling"
+          : null;
+      if (!method) { speak("Please choose Average or Roll hit dice."); return; }
+      const classEntry = SRD.find((entry) => entry.category === "class" && entry.name === draftRef.current.className);
+      const hitDie = classEntry?.hitDie ?? "d8";
+      const dieSides = Math.max(2, Number.parseInt(hitDie.replace(/[^0-9]/g, ""), 10) || 8);
+      const raceEntry = SRD.find((entry) => entry.category === "race" && entry.name === draftRef.current.race);
+      const subraceEntry = SRD.find((entry) => entry.category === "subrace" && entry.name === draftRef.current.subrace);
+      const bonusInfo = racialChoiceInfo(draftRef.current);
+      const conScore = draftRef.current.abilityScores.con
+        + (raceEntry?.abilityBonuses?.con ?? 0)
+        + (subraceEntry?.abilityBonuses?.con ?? 0)
+        + (draftRef.current.abilityChoices.includes("con") ? (bonusInfo?.amount ?? 0) : 0);
+      const constitutionModifier = Math.floor((conScore - 10) / 2);
+      const levels = Array.from({ length: draftRef.current.level }, (_, index) => {
+        const dieValue = index === 0
+          ? dieSides
+          : method === "average"
+            ? Math.ceil(dieSides / 2) + 1
+            : Math.floor(Math.random() * dieSides) + 1;
+        return {
+          className: draftRef.current.className,
+          level: index + 1,
+          hitDie,
+          rolls: [dieValue],
+          hp: Math.max(1, dieValue + constitutionModifier),
+        };
+      });
+      const hitPoints: HitPointResult = {
+        method,
+        constitutionModifier,
+        levels,
+        total: levels.reduce((sum, entry) => sum + entry.hp, 0),
+      };
+      const next = { ...draftRef.current, hitPoints };
+      updateDraft(next);
+      speak("Hit points set using " + (method === "average" ? "average" : "rolled hit dice") + ". Total: " + hitPoints.total + " hit points.");
+      prompt(nextStep("hitPointMethod"));
+      return;
+    }
     if (current === "level") { const level = parseSpokenScore(text); if (!Number.isInteger(level) || level < 1 || level > 20) { speak("Choose a class level from 1 to 20."); return; } const next = { ...draftRef.current, level, subclass: "" }; updateDraft(next); const subclassLevel = SUBCLASS_LEVELS[next.className] ?? 3; prompt(nextStep("level")); return; }
     if (current === "class" || current === "race" || current === "subrace" || current === "background" || current === "alignment" || current === "subclass") {
       const choices = choicesFor(current, draftRef.current);

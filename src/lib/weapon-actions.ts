@@ -34,15 +34,15 @@ function isProficient(character: Character, weaponName: string, category: string
 
 export function equipmentCompatibilityError(character: Character, itemId: string): string | null {
   const target = character.sheet.items.find(item => item.id === itemId);
-  if (!target?.origin) return "This item has no recognized equipment data yet.";
+  if (!target) return "This item is no longer in your backpack.";
   const catalog = [...SRD, ...homebrewStore.list()];
   const compact = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
   const entry = catalog.find(candidate => candidate.id === target.origin?.entryId) ?? catalog.find(candidate => ["weapon", "armor", "shield"].includes(candidate.category) && compact(candidate.name) === compact(target.name));
   if (!entry || !["weapon", "armor", "shield"].includes(entry.category)) return "This item cannot be equipped automatically yet.";
 
   if (entry.category === "armor") {
-    const alreadyWorn = character.sheet.items.some(item => item.id !== target.id && item.equipped === true && item.origin &&
-      catalog.some(candidate => candidate.id === item.origin?.entryId && candidate.category === "armor"));
+    const alreadyWorn = character.sheet.items.some(item => item.id !== target.id && item.equipped === true &&
+      (catalog.some(candidate => candidate.id === item.origin?.entryId && candidate.category === "armor") || catalog.some(candidate => candidate.category === "armor" && compact(candidate.name) === compact(item.name))));
     return alreadyWorn ? "You are already wearing armor. Unequip it before equipping another armor." : null;
   }
 

@@ -54,7 +54,7 @@ export function synchronizeWeaponActions(character: Character): Character {
     const existing = attacks.find((attack) => attack.sourceItemId === item.id);
     if (existing) continue;
     const { category, properties } = weaponDetails(entry);
-    const ability = defaultAbility(character, entry.name, category, properties);
+    const ability = item.weaponAbility ?? defaultAbility(character, entry.name, category, properties);
     const proficient = isProficient(character, entry.name, category);
     const damage = entry.damage ?? "";
     attacks = [...attacks, {

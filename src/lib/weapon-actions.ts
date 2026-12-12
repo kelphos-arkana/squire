@@ -71,6 +71,40 @@ export function equipmentCompatibilityError(character: Character, itemId: string
  * Keeps catalog weapons in the character's combat list. Generated actions are tied to
  * their backpack item so removing that item also removes only its generated action.
  */
+/** Synchronizes worn armor and shield bonuses with the character's derived AC configuration. */
+export function synchronizeEquipmentArmor(character: Character): Character {
+  if (character.system !== "dnd5e" || !character.statistics) return character;
+  const catalog = [...SRD, ...homebrewStore.list()];
+  const equipped = character.sheet.items.filter(item => item.equipped === true);
+  const resolve = (item: typeof equipped[number]) =>
+    catalog.find(entry => entry.id === item.origin?.entryId) ??
+    catalog.find(entry => ["armor", "shield"].includes(entry.category) && entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === item.name.toLowerCase().replace(/[^a-z0-9]/g, ""));
+  const armorItem = equipped.find(item => resolve(item)?.category === "armor");
+  const shieldItem = equipped.find(item => resolve(item)?.category === "shield");
+  const previous = character.statistics.armor ?? { rule: "unarmored" as const, base: "10", shield: "0", itemId: "" };
+  let nextArmor = { ...previous };
+  if (armorItem) {
+    const entry = resolve(armorItem)!;
+    const category = entry.details?.find(([label]) => label.toLowerCase() === "category")?.[1]?.toLowerCase() ?? "";
+    const acText = entry.details?.find(([label]) => label.toLowerCase() === "armor class")?.[1] ?? "10";
+    const base = /^(\d+)/.exec(acText.trim())?.[1] ?? "10";
+    const rule = category.includes("heavy") ? "heavy" : category.includes("medium") ? "medium" : "light";
+    const type = entry.name.toLowerCase().replace(/ armor$/, "").replace(/[^a-z0-9]+/g, "-");
+    nextArmor = { ...nextArmor, rule, base, type, itemId: armorItem.id };
+  } else if (previous.itemId) {
+    nextArmor = { ...nextArmor, rule: "unarmored", base: "10", type: "unarmored", itemId: "" };
+  }
+  if (shieldItem) {
+    nextArmor.shield = "2";
+    nextArmor.shieldItemId = shieldItem.id;
+  } else if (previous.shieldItemId) {
+    nextArmor.shield = "0";
+    delete nextArmor.shieldItemId;
+  }
+  if (JSON.stringify(previous) === JSON.stringify(nextArmor)) return character;
+  return synchronize({ ...character, statistics: { ...character.statistics, armor: nextArmor } });
+}
+
 export function synchronizeWeaponActions(character: Character): Character {
   if (character.system !== "dnd5e") return character;
   const entries = [...SRD, ...homebrewStore.list()];

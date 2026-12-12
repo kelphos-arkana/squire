@@ -13,7 +13,7 @@ export interface Statistics {
   skills?: Record<string, { ability: AbilityKey; expertise: boolean }>;
   links?: Record<string, { ability: AbilityKey; proficient: boolean; spellListId?: string }>;
   hp?: { method: "average" | "rolled"; firstClassId: string; rolls: Record<string, string[]> };
-  armor?: { rule: "unarmored" | "light" | "medium" | "heavy" | "custom"; base: string; shield: string; itemId: string; type?: string };
+  armor?: { rule: "unarmored" | "light" | "medium" | "heavy" | "custom"; base: string; shield: string; itemId: string; shieldItemId?: string; type?: string };
   modifiers?: { id: string; target: string; label: string; value: string; enabled: boolean }[];
   pending?: { affected: AffectedOverride[]; sources: string[] };
 }

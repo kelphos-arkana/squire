@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 
 /** Collapsible sheet section: the whole heading row (arrows on both sides) toggles it. */
@@ -8,7 +8,7 @@ export function Section({ title, children, level = 2, defaultOpen = false, summa
   const Arrow = open ? ArrowUp : ArrowDown;
   const H = level === 2 ? "h2" : "h3";
   return (
-    <section className={level === 2 ? "border-2 border-foreground" : "border border-foreground"}>
+    <section ref={sectionRef} className={level === 2 ? "border-2 border-foreground" : "border border-foreground"}>
       <H className="m-0">
         <button
           type="button"

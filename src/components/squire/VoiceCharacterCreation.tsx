@@ -220,7 +220,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       updateDraft(next); prompt("class"); return;
     }
     if (current === "abilityMethod") {
-      const method = METHODS.find((item) => normalize(item.label) === text || normalize(item.key) === text || (item.key === "rolling" && text.includes("roll")) || (item.key === "standardArray" && text.includes("standard")) || (item.key === "pointBuy" && text.includes("point")) || (item.key === "manual" && text.includes("manual")));
+      const method = (optionIndex >= 0 ? METHODS[optionIndex] : undefined) ?? METHODS.find((item) => normalize(item.label) === text || normalize(item.key) === text || (item.key === "rolling" && text.includes("roll")) || (item.key === "standardArray" && text.includes("standard")) || (item.key === "pointBuy" && text.includes("point")) || (item.key === "manual" && text.includes("manual")));
       if (!method) { speak("Please choose Manual assignment, Standard array, Point buy, or Roll 4d6 drop the lowest."); return; }
       const rolls = method.key === "rolling" ? rollAbilityScores() : [];
       const scores = method.key === "standardArray" ? { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 }

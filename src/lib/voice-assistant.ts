@@ -1,4 +1,5 @@
 import { SKILLS, type Character, type Item } from "./character";
+import { SRD } from "./srd";
 
 
 export type SectionNavigationCommand =
@@ -45,7 +46,8 @@ export function parseSectionNavigationCommand(transcript: string): SectionNaviga
   return { action: openMatch ? "open" : "close", section };
 }
 export type VoiceAnswer = { text: string } | { error: string };
-export type InventoryCommand = { operation: "add" | "remove"; quantity: number; itemName: string; itemId?: string };
+export type InventoryCommand = { operation: "add" | "remove"; quantity: number; itemName: string; itemId?: string; weaponEntryId?: string };
+export type EquipmentCommand = { operation: "equip" | "unequip"; itemName: string; itemId: string };
 export type HitPointCommand = { operation: "damage" | "heal"; amount: number };
 
 const normalize = (value: string) =>
@@ -99,15 +101,28 @@ export function parseInventoryCommand(character: Character, transcript: string):
   if (!match) return null;
   const isRemoval = /^(?:i\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar)\s+/.test(query);
   const operation = isRemoval ? "remove" : "add";
-  const quantity = /^\d+$/.test(match[1]) ? Number(match[1]) : spokenNumbers[match[1]];
+  const quantity = /^(?:a|an)$/.test(match[1]) ? 1 : /^\d+$/.test(match[1]) ? Number(match[1]) : spokenNumbers[match[1]];
   if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 9999) return null;
   const itemQuery = match[2]
     .replace(/\b(?:to my inventory|to inventory|in my backpack|from my backpack|from inventory|a mi inventario|a la mochila|de mi mochila|del inventario|please)\b/g, "")
     .trim();
   if (!itemQuery) return null;
   const existing = findItem(character.sheet.items, itemQuery);
+  const compactName = normalize(itemQuery).replace(/\s+/g, "");
+  const weapon = operation === "add" ? SRD.find(entry => entry.category === "weapon" && normalize(entry.name).replace(/\s+/g, "") === compactName) : undefined;
   if (operation === "remove" && !existing) return null;
-  return { operation, quantity, itemName: existing?.name ?? itemQuery, ...(existing ? { itemId: existing.id } : {}) };
+  return { operation, quantity, itemName: existing?.name ?? weapon?.name ?? itemQuery, ...(existing ? { itemId: existing.id } : {}), ...(weapon ? { weaponEntryId: weapon.id } : {}) };
+}
+
+export function parseEquipmentCommand(character: Character, transcript: string): EquipmentCommand | null {
+  const query = normalize(transcript);
+  const match = query.match(/^(?:please\s+)?(equip|unequip|wield|draw|equipa|equipar|desequipa|desequipar)\s+(?:the\s+|my\s+|a\s+|an\s+)?(.+?)$/);
+  if (!match) return null;
+  const operation = /^(unequip|desequipa|desequipar)$/.test(match[1]) ? "unequip" : "equip";
+  const requested = match[2].replace(/\s+(?:weapon|in my hand)$/, "").trim().replace(/\s+/g, "");
+  const candidates = character.sheet.items.filter(item => item.origin && SRD.some(entry => entry.id === item.origin?.entryId && entry.category === "weapon"));
+  const item = candidates.find(candidate => normalize(candidate.name).replace(/\s+/g, "") === requested || requested.includes(normalize(candidate.name).replace(/\s+/g, "")));
+  return item ? { operation, itemName: item.name, itemId: item.id } : null;
 }
 
 export type SkillCommand = { skillKey: string; skillName: string; bonus: string };

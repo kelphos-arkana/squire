@@ -40,7 +40,7 @@ export function synchronizeWeaponActions(character: Character): Character {
   if (character.system !== "dnd5e") return character;
   const entries = [...SRD, ...homebrewStore.list()];
   const weapons = character.sheet.items.flatMap((item) => {
-    if (!item.origin || (Number.parseInt(item.quantity, 10) || 0) <= 0) return [];
+    if (!item.origin || item.equipped === false || (Number.parseInt(item.quantity, 10) || 0) <= 0) return [];
     const entry = entries.find((candidate) => candidate.id === item.origin?.entryId && candidate.category === "weapon");
     return entry ? [{ item, entry }] : [];
   });
@@ -54,7 +54,7 @@ export function synchronizeWeaponActions(character: Character): Character {
     const existing = attacks.find((attack) => attack.sourceItemId === item.id);
     if (existing) continue;
     const { category, properties } = weaponDetails(entry);
-    const ability = defaultAbility(character, entry.name, category, properties);
+    const ability = item.weaponAbility ?? defaultAbility(character, entry.name, category, properties);
     const proficient = isProficient(character, entry.name, category);
     const damage = entry.damage ?? "";
     attacks = [...attacks, {

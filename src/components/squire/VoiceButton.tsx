@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Ear, Languages, Loader2, Mic, Square } from "lucide-react";
-import { uid, type Character } from "@/lib/character";
+import { uid, type AbilityKey, type Character } from "@/lib/character";
+import { SRD } from "@/lib/srd";
 import { rollDice } from "@/lib/actions";
-import { answerCharacterQuestion, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseSectionNavigationCommand, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 const LABELS: Record<VoiceState, string> = {
@@ -46,6 +47,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const pendingHpRef = useRef<HitPointCommand | null>(null);
   const pendingAttackRef = useRef<AttackCommand | null>(null);
   const pendingSpellRef = useRef<SpellCommand | null>(null);
+  const pendingWeaponAbilityRef = useRef<{ itemId: string; itemName: string } | null>(null);
   const lastAttackRef = useRef<string | null>(null);
   const lastSpellRef = useRef<string | null>(null);
 
@@ -122,6 +124,26 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       lastSpellRef.current = null;
     }
 
+    const pendingWeaponAbility = pendingWeaponAbilityRef.current;
+    if (pendingWeaponAbility) {
+      const answer = transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+      const abilityAliases: Record<string, AbilityKey> = { strength: "str", str: "str", fuerza: "str", dexterity: "dex", dex: "dex", destreza: "dex" };
+      const ability = abilityAliases[answer];
+      if (ability) {
+        const items = character.sheet.items.map(item => item.id === pendingWeaponAbility.itemId ? { ...item, weaponAbility: ability } : item);
+        onChange({ ...character, sheet: { ...character.sheet, items } });
+        pendingWeaponAbilityRef.current = null;
+        speak(pendingWeaponAbility.itemName + " will use " + (ability === "str" ? "Strength" : "Dexterity") + " for attack and damage.");
+        return;
+      }
+      if (/^(no|nope|cancel|cancelar|default)$/.test(answer)) {
+        pendingWeaponAbilityRef.current = null;
+        speak("Keeping the default ability for " + pendingWeaponAbility.itemName + ".");
+        return;
+      }
+      speak("Please say Strength or Dexterity, or say cancel to keep the default.");
+      return;
+    }
     const pendingSpell = pendingSpellRef.current;
     if (pendingSpell) {
       const answer = transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -330,9 +352,9 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
               speak("The current quantity is invalid. Nothing was changed.");
               return;
             }
-            items[index] = { ...items[index], quantity: String(current + pending.quantity) };
+            items[index] = { ...items[index], quantity: String(current + pending.quantity), ...(pending.weaponEntryId ? { origin: { source: "official" as const, entryId: pending.weaponEntryId }, equipped: false } : {}) };
           } else {
-            items.push({ id: uid(), name: pending.itemName, quantity: String(pending.quantity), notes: "" });
+            items.push({ id: uid(), name: pending.itemName, quantity: String(pending.quantity), notes: "", ...(pending.weaponEntryId ? { origin: { source: "official" as const, entryId: pending.weaponEntryId }, equipped: false } : {}) });
           }
         } else {
           const current = Number(items[index]?.quantity);
@@ -348,6 +370,22 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           ? `Added ${pending.quantity} ${pending.itemName}. Your new quantity is ${(index >= 0 ? Number(items[index].quantity) : pending.quantity)}.`
           : `Removed ${pending.quantity} ${pending.itemName}. Your new quantity is ${items[index].quantity}.`;
         clearPending();
+        if (pending.operation === "add" && pending.weaponEntryId) {
+          const weaponItem = index >= 0 ? items[index] : items[items.length - 1];
+          const weaponEntry = SRD.find(entry => entry.id === pending.weaponEntryId);
+          const properties = weaponEntry?.details?.find(([label]) => label.toLowerCase() === "properties")?.[1] ?? "";
+          if (weaponItem && /finesse/i.test(properties)) {
+            pendingWeaponAbilityRef.current = { itemId: weaponItem.id, itemName: weaponItem.name };
+            const prompt = updated + " It deals " + (weaponEntry?.damage ?? "unknown damage") + " " + (weaponEntry?.damageType ?? "") + ". This weapon has finesse: should it use Strength or Dexterity for attack and damage?";
+            setNotice(prompt);
+            speak(prompt);
+            return;
+          }
+          const detail = weaponEntry ? " It deals " + weaponEntry.damage + " " + (weaponEntry.damageType ?? "") + "." : "";
+          setNotice(updated + detail);
+          speak(updated + detail);
+          return;
+        }
         setNotice(updated);
         speak(updated);
         return;
@@ -403,6 +441,29 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       const confirmation = "Please confirm: cast " + spellCommand.spellName + "?" + slotDetail + " Say yes to cast or no to cancel.";
       setNotice(confirmation);
       speak(confirmation);
+      return;
+    }
+
+    const equipmentCommand = parseEquipmentCommand(character, transcript);
+    if (equipmentCommand) {
+      const item = character.sheet.items.find(entry => entry.id === equipmentCommand.itemId);
+      if (!item) {
+        speak("I couldn't find that weapon in your backpack.");
+        return;
+      }
+      if (equipmentCommand.operation === "equip" && (Number.parseInt(item.quantity, 10) || 0) < 1) {
+        speak("You don't have that weapon in your backpack.");
+        return;
+      }
+      const items = character.sheet.items.map(entry =>
+        entry.id === item.id ? { ...entry, equipped: equipmentCommand.operation === "equip" } : entry,
+      );
+      onChange({ ...character, sheet: { ...character.sheet, items } });
+      const message = equipmentCommand.operation === "equip"
+        ? item.name + " equipped. It is now available in combat."
+        : item.name + " unequipped. It remains in your backpack.";
+      setNotice(message);
+      speak(message);
       return;
     }
 

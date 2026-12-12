@@ -307,7 +307,8 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       const next = { ...draftRef.current, hitPoints };
       updateDraft(next);
       speak("Hit points set using " + (method === "average" ? "average" : "rolled hit dice") + ". Total: " + hitPoints.total + " hit points.");
-      prompt(nextStep("hitPointMethod"));
+      if (spellProgressFor(next).mode !== "none") prompt("spellSelection");
+      else finish(next);
       return;
     }
     if (current === "level") { const level = parseSpokenScore(text); if (!Number.isInteger(level) || level < 1 || level > 20) { speak("Choose a class level from 1 to 20."); return; } const next = { ...draftRef.current, level, subclass: "" }; updateDraft(next); const subclassLevel = SUBCLASS_LEVELS[next.className] ?? 3; prompt(nextStep("level")); return; }

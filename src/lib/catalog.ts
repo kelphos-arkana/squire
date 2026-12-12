@@ -139,7 +139,7 @@ export function changesFor(entry: CatalogEntry, c: Character): Change[] {
     const notes = [entry.damage && `${entry.damage} ${entry.damageType ?? ""}`.trim(), ...(entry.details ?? []).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`), desc].filter(Boolean).join("; ");
     out.push(itemChange(entry.name, notes, origin));
     if (entry.damage) out.push({ id: "attack", label: `Combat: add “${entry.name}” as a saved attack`, detail: "Attack bonus stays blank for you to fill in.", defaultOn: false,
-      apply: (x) => sheet(x, { attacks: [...x.sheet.attacks, { id: uid(), name: entry.name, bonus: "", damage: entry.damage!, damageType: entry.damageType ?? "", effects: desc, saveRequired: false, saveAbility: "", saveDC: "", attackDie: "d20", rollMode: "attack", origin }] }) });
+      apply: (x) => sheet(x, { attacks: [...x.sheet.attacks, { id: uid(), name: entry.name, bonus: "", damage: entry.damage!, damageType: entry.damageType ?? "", damageParts: entry.damageParts, effects: desc, saveRequired: false, saveAbility: "", saveDC: "", attackDie: "d20", rollMode: "attack", origin }] }) });
   }
   if (["classFeature", "racialTrait", "backgroundFeature", "feat", "ability"].includes(cat)) out.push(traitChange(entry.name, `${kindOf}${entry.parent ? ` – ${entry.parent}` : ""}`, desc, origin));
   if (cat === "spell") {

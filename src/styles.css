@@ -306,3 +306,37 @@ html[data-theme="dark"]:not([data-contrast="high"]):not([data-contrast="maximum"
   --sidebar-border: oklch(0.57 0.075 78);
   --sidebar-ring: oklch(0.82 0.13 82);
 }
+
+
+/* Alternative semantic palettes for color-vision deficiencies.
+   These palettes avoid relying on red/green or blue/yellow distinctions.
+   They intentionally leave text and background colors under the user's theme/contrast settings. */
+html[data-color-vision="protanopia"]:not([data-contrast="high"]):not([data-contrast="maximum"]),
+html[data-color-vision="deuteranopia"]:not([data-contrast="high"]):not([data-contrast="maximum"]) {
+  --primary: oklch(0.52 0.17 250);
+  --primary-foreground: oklch(0.99 0 0);
+  --destructive: oklch(0.62 0.16 55);
+  --destructive-foreground: oklch(0.12 0 0);
+  --accent: oklch(0.91 0.045 245);
+  --accent-foreground: oklch(0.2 0.04 250);
+  --ring: oklch(0.55 0.18 250);
+  --chart-1: oklch(0.52 0.17 250);
+  --chart-2: oklch(0.68 0.15 55);
+  --chart-3: oklch(0.58 0.14 300);
+  --chart-4: oklch(0.62 0.12 190);
+  --chart-5: oklch(0.72 0.12 80);
+}
+html[data-color-vision="tritanopia"]:not([data-contrast="high"]):not([data-contrast="maximum"]) {
+  --primary: oklch(0.5 0.18 315);
+  --primary-foreground: oklch(0.99 0 0);
+  --destructive: oklch(0.62 0.17 25);
+  --destructive-foreground: oklch(0.99 0 0);
+  --accent: oklch(0.92 0.045 320);
+  --accent-foreground: oklch(0.2 0.05 315);
+  --ring: oklch(0.55 0.18 315);
+  --chart-1: oklch(0.5 0.18 315);
+  --chart-2: oklch(0.62 0.17 25);
+  --chart-3: oklch(0.58 0.14 145);
+  --chart-4: oklch(0.62 0.12 285);
+  --chart-5: oklch(0.68 0.14 45);
+}

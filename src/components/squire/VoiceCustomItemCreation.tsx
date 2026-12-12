@@ -1,0 +1,155 @@
+import { useRef, useState } from "react";
+import { Mic, Square } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import type { CatalogEntry, CategoryId } from "@/lib/catalog";
+import { uid } from "@/lib/character";
+
+type ItemKind = "weapon" | "armor" | "shield" | "magic" | "consumable" | "other";
+type Step = "name" | "type" | "damage" | "armorClass" | "effect" | "review";
+type Props = { open: boolean; onOpenChange: (open: boolean) => void; language: "en-US" | "es-MX"; onComplete: (entry: CatalogEntry) => void };
+
+const TYPES: { value: ItemKind; label: string; category: CategoryId }[] = [
+  { value: "weapon", label: "Weapon", category: "weapon" },
+  { value: "armor", label: "Armor", category: "armor" },
+  { value: "shield", label: "Shield", category: "shield" },
+  { value: "magic", label: "Magic item", category: "gear" },
+  { value: "consumable", label: "Consumable", category: "gear" },
+  { value: "other", label: "Other", category: "otherEquipment" },
+];
+const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+const prompts: Record<Step, string> = {
+  name: "What is the item's name?",
+  type: "What type of item is it? Weapon, armor, shield, magic item, consumable, or other.",
+  damage: "What damage does it deal? Say the dice and damage type, for example 1d8 slashing. Say skip if it has no damage.",
+  armorClass: "What armor class does it provide? For armor, include its category: light, medium, or heavy. For a shield, say its AC bonus, usually 2. Say skip if unknown.",
+  effect: "Describe the item's effect, or say none.",
+  review: "Review the item details before adding it.",
+};
+const spanishPrompts: Record<Step, string> = {
+  name: "¿Cómo se llama el objeto?",
+  type: "¿Qué tipo de objeto es? Arma, armadura, escudo, objeto mágico, consumible u otro.",
+  damage: "¿Qué daño causa? Di los dados y el tipo, por ejemplo 1d8 cortante. Di omitir si no causa daño.",
+  armorClass: "¿Qué clase de armadura proporciona? Para armadura, incluye ligera, media o pesada. Para escudo, di su bonificación de CA, normalmente 2. Di omitir si no lo sabes.",
+  effect: "Describe el efecto del objeto o di ninguno.",
+  review: "Revisa los datos antes de añadir el objeto.",
+};
+type Draft = { name: string; kind: ItemKind; damage: string; damageType: string; armorClass: string; armorCategory: "light" | "medium" | "heavy"; effect: string };
+type Recognition = { lang: string; continuous: boolean; interimResults: boolean; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onerror: (() => void) | null; onend: (() => void) | null; start: () => void; stop: () => void };
+type SpeechWindow = Window & { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
+
+export function VoiceCustomItemCreation({ open, onOpenChange, language, onComplete }: Props) {
+  const [step, setStep] = useState<Step>("name");
+  const [draft, setDraft] = useState<Draft>({ name: "", kind: "other", damage: "", damageType: "", armorClass: "", armorCategory: "light", effect: "" });
+  const [answer, setAnswer] = useState("");
+  const [listening, setListening] = useState(false);
+  const [error, setError] = useState("");
+  const recognitionRef = useRef<Recognition | null>(null);
+  const spanish = language === "es-MX";
+  const prompt = (spanish ? spanishPrompts : prompts)[step];
+  const close = () => { recognitionRef.current?.stop(); recognitionRef.current = null; setListening(false); onOpenChange(false); };
+  const update = (patch: Partial<Draft>) => setDraft(current => ({ ...current, ...patch }));
+  const next = (raw = answer) => {
+    const value = raw.trim();
+    setError("");
+    if (step === "name") {
+      if (!value) { setError("Please provide an item name."); return; }
+      update({ name: value }); setAnswer(""); setStep("type"); return;
+    }
+    if (step === "type") {
+      const v = normalize(value);
+      const found = TYPES.find(type => normalize(type.value) === v || normalize(type.label) === v || (type.value === "weapon" && /weapon|arma/.test(v)) || (type.value === "armor" && /armor|armadura/.test(v)) || (type.value === "shield" && /shield|escudo/.test(v)) || (type.value === "magic" && /magic|magico|mágico/.test(v)) || (type.value === "consumable" && /consumable|consumible/.test(v)) || (type.value === "other" && /other|otro/.test(v)));
+      if (!found) { setError("Choose weapon, armor, shield, magic item, consumable, or other."); return; }
+      update({ kind: found.value }); setAnswer("");
+      setStep(found.value === "armor" || found.value === "shield" ? "armorClass" : "damage"); return;
+    }
+    if (step === "damage") {
+      if (!/^(skip|none|no|omitir|ninguno|ninguna)$/i.test(value)) {
+        const match = value.match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)(?:\s+(.*))?/i);
+        if (!match) { setError("Use dice notation such as 1d8 slashing, or say skip."); return; }
+        update({ damage: match[1].replace(/\s/g, ""), damageType: match[2]?.trim() ?? "" });
+      } else update({ damage: "", damageType: "" });
+      setAnswer(""); setStep("effect"); return;
+    }
+    if (step === "armorClass") {
+      if (!/^(skip|none|no|omitir|ninguno|ninguna)$/i.test(value)) {
+        const number = value.match(/\+?\d+/);
+        if (!number) { setError("Say an AC value such as 12, +2, or light 12."); return; }
+        const category = /heavy|pesada/.test(normalize(value)) ? "heavy" : /medium|media/.test(normalize(value)) ? "medium" : "light";
+        update({ armorClass: number[0].replace(/^\+/, ""), armorCategory: category });
+      } else update({ armorClass: "", armorCategory: "light" });
+      setAnswer(""); setStep("effect"); return;
+    }
+    if (step === "effect") {
+      update({ effect: /^(none|no effect|ninguno|ninguna|sin efecto)$/i.test(value) ? "" : value });
+      setAnswer(""); setStep("review"); return;
+    }
+  };
+  const listen = () => {
+    const Constructor = (window as SpeechWindow).SpeechRecognition ?? (window as SpeechWindow).webkitSpeechRecognition;
+    if (!Constructor) { setError("Speech recognition is unavailable. You can type the answer instead."); return; }
+    recognitionRef.current?.stop();
+    const recognition = new Constructor();
+    recognition.lang = language; recognition.continuous = false; recognition.interimResults = false;
+    recognition.onresult = event => { const text = event.results[0]?.[0]?.transcript?.trim() ?? ""; setAnswer(text); setListening(false); recognitionRef.current = null; };
+    recognition.onerror = () => { setListening(false); setError("I couldn't hear that. Please try again or type your answer."); };
+    recognition.onend = () => setListening(false);
+    recognitionRef.current = recognition; setError(""); setListening(true);
+    try { recognition.start(); } catch { setListening(false); setError("I couldn't start the microphone."); }
+  };
+  const add = () => {
+    const type = TYPES.find(candidate => candidate.value === draft.kind)!;
+    const details: [string, string][] = [];
+    if (draft.kind === "weapon") details.push(["Category", "Simple Melee"]);
+    if (draft.kind === "armor") {
+      details.push(["Category", draft.armorCategory === "light" ? "Light Armor" : draft.armorCategory === "medium" ? "Medium Armor" : "Heavy Armor"]);
+      if (draft.armorClass) details.push(["Armor Class", draft.armorClass]);
+    }
+    if (draft.kind === "shield" && draft.armorClass) details.push(["Armor Class", draft.armorClass]);
+    const description = [draft.effect, draft.kind === "magic" ? "Magic item." : "", draft.kind === "consumable" ? "Consumable item." : ""].filter(Boolean).join("\n");
+    onComplete({
+      id: `hb:${uid()}`, source: "homebrew", category: type.category, name: draft.name,
+      description, details, ...(draft.damage ? { damage: draft.damage } : {}),
+      ...(draft.damageType ? { damageType: draft.damageType } : {}),
+      effects: draft.effect,
+    });
+    setDraft({ name: "", kind: "other", damage: "", damageType: "", armorClass: "", armorCategory: "light", effect: "" });
+    setAnswer(""); setStep("name"); close();
+  };
+  const stepIndex = (["name", "type", ...(draft.kind === "armor" || draft.kind === "shield" ? ["armorClass"] : ["damage"]), "effect", "review"] as Step[]).indexOf(step);
+  return (
+    <Dialog open={open} onOpenChange={value => { if (!value) close(); }}>
+      <DialogContent onInteractOutside={event => event.preventDefault()} onEscapeKeyDown={event => event.preventDefault()} className="max-h-[85vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>{spanish ? "Crear objeto personalizado" : "Create custom item"}</DialogTitle><DialogDescription>{prompt}</DialogDescription></DialogHeader>
+        {step !== "review" ? (
+          <div className="flex flex-col gap-3">
+            {step === "type" ? (
+              <div className="grid grid-cols-2 gap-2">{TYPES.map(type => <Button key={type.value} type="button" variant={draft.kind === type.value ? "default" : "outline"} onClick={() => { update({ kind: type.value }); setAnswer(type.label); }}>{type.label}</Button>)}</div>
+            ) : (
+              <input autoFocus value={answer} onChange={event => setAnswer(event.target.value)} onKeyDown={event => { if (event.key === "Enter") next(); }} placeholder={spanish ? "Escribe o dicta tu respuesta" : "Type or dictate your answer"} className="squire-input w-full" />
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" onClick={listen} disabled={listening}><Mic className="mr-2 size-4" />{listening ? "Listening…" : "Speak"}</Button>
+              {listening && <Button type="button" variant="outline" onClick={() => recognitionRef.current?.stop()}><Square className="mr-2 size-4" />Stop</Button>}
+              {step !== "name" && <Button type="button" variant="ghost" onClick={() => { setAnswer(""); setStep(step === "review" ? "effect" : step === "effect" ? (draft.kind === "armor" || draft.kind === "shield" ? "armorClass" : "damage") : step === "damage" || step === "armorClass" ? "type" : "name"); }}>Back</Button>}
+              <Button type="button" onClick={() => next()}>{spanish ? "Continuar" : "Continue"}</Button>
+            </div>
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm">
+              <dt className="font-semibold">Name</dt><dd>{draft.name}</dd>
+              <dt className="font-semibold">Type</dt><dd>{TYPES.find(type => type.value === draft.kind)?.label}</dd>
+              {draft.damage && <><dt className="font-semibold">Damage</dt><dd>{draft.damage} {draft.damageType}</dd></>}
+              {draft.armorClass && <><dt className="font-semibold">AC</dt><dd>{draft.armorClass}</dd></>}
+              {draft.effect && <><dt className="font-semibold">Effect</dt><dd>{draft.effect}</dd></>}
+            </dl>
+            <p className="text-sm text-muted-foreground">The item will be saved to your custom catalog and added to this character's backpack. You can equip it afterward.</p>
+            <div className="flex gap-2"><Button type="button" variant="outline" onClick={() => setStep("effect")}>Back</Button><Button type="button" onClick={add}>Confirm and add item</Button></div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

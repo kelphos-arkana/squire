@@ -87,9 +87,10 @@ export function synchronizeEquipmentArmor(character: Character): Character {
     const entry = resolve(armorItem)!;
     const category = entry.details?.find(([label]) => label.toLowerCase() === "category")?.[1]?.toLowerCase() ?? "";
     const acText = entry.details?.find(([label]) => label.toLowerCase() === "armor class")?.[1] ?? "10";
-    const base = /^(\\d+)/.exec(acText.trim())?.[1] ?? "10";
+    const base = /^(\d+)/.exec(acText.trim())?.[1] ?? "10";
     const rule = category.includes("heavy") ? "heavy" : category.includes("medium") ? "medium" : "light";
-    nextArmor = { ...nextArmor, rule, base, type: entry.id, itemId: armorItem.id };
+    const type = entry.name.toLowerCase().replace(/ armor$/, "").replace(/[^a-z0-9]+/g, "-");
+    nextArmor = { ...nextArmor, rule, base, type, itemId: armorItem.id };
   } else if (previous.itemId) {
     nextArmor = { ...nextArmor, rule: "unarmored", base: "10", type: "unarmored", itemId: "" };
   }

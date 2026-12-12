@@ -201,6 +201,7 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
       id: `hb:${uid()}`, source: "homebrew", category: type.category, name: draft.name,
       description, details, ...(draft.damage ? { damage: draft.damage } : {}),
       ...(draft.damageType ? { damageType: draft.damageType } : {}),
+      ...(draft.damageParts.length ? { damageParts: draft.damageParts.map(part => ({ damage: String(part.count) + "d" + String(part.die), damageType: part.type })) } : {}),
       effects: draft.effect,
     });
     setDraft({ name: "", kind: "other", damage: "", damageType: "", damageParts: [], pendingDamageCount: 1, pendingDamageDie: 6, armorClass: "", armorCategory: "light", effect: "" });

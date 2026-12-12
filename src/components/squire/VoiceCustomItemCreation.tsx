@@ -19,41 +19,6 @@ const TYPES: { value: ItemKind; label: string; category: CategoryId }[] = [
 ];
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 const NUMBER_WORDS: Record<string, string> = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", uno: "1", una: "1", dos: "2", tres: "3", cuatro: "4", cinco: "5", seis: "6", siete: "7", ocho: "8", nueve: "9", diez: "10" };
-const DAMAGE_ALIASES: Record<string, string> = {
- acid: "acid", acidic: "acid", acido: "acid", bludgeoning: "bludgeoning", contundente: "bludgeoning",
- cold: "cold", frio: "cold", hielo: "cold", fire: "fire", fuego: "fire", flame: "fire",
- force: "force", fuerza: "force", lightning: "lightning", electric: "lightning", electricity: "lightning", electrico: "lightning",
- necrotic: "necrotic", necrotico: "necrotic", piercing: "piercing", pierce: "piercing", perforante: "piercing",
- poison: "poison", veneno: "poison", psychic: "psychic", psiquico: "psychic", radiant: "radiant", radiante: "radiant",
- slashing: "slashing", slash: "slashing", flashing: "slashing", "is flashing": "slashing", cortante: "slashing",
- thunder: "thunder", trueno: "thunder", sonico: "thunder"
-};
-function editDistance(a: string, b: string): number {
-  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    let prev = row[0]; row[0] = i;
-    for (let j = 1; j <= b.length; j++) { const cur = row[j]; row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
-  }
-  return row[b.length];
-}
-function parseDamageInput(raw: string): { damage: string; damageType: string } | null {
-  const words = normalize(raw).split(" ").filter(Boolean).map(word => NUMBER_WORDS[word] ?? word);
-  const expanded = words.join(" ").replace(/\\b(?:dee|de|d)\\b/g, "d").replace(/\\s*d\\s*/g, "d");
-  const dice = expanded.match(/(\\d+)d(\\d+)(?:\\s*([+-])\\s*(\\d+))?/i);
-  if (!dice) return null;
-  const damage = dice[0].replace(/\\s/g, "");
-  const remainder = expanded.replace(dice[0], " ").trim();
-  const tokens = remainder.split(" ");
-  let damageType = "";
-  for (const [alias, canonical] of Object.entries(DAMAGE_ALIASES).sort((a, b) => b[0].length - a[0].length)) {
-    if (remainder.includes(alias)) { damageType = canonical; break; }
-  }
-  if (!damageType) {
-    const candidate = tokens.find(token => token.length >= 6 && editDistance(token, "slashing") <= 2);
-    if (candidate) damageType = "slashing";
-  }
-  return { damage, damageType };
-}
 const DICE_TYPES = [4, 6, 8, 10, 12];
 const DAMAGE_TYPES = ["Slashing", "Piercing", "Bludgeoning", "Fire", "Cold", "Lightning", "Poison", "Acid", "Necrotic", "Radiant", "Psychic", "Thunder", "Force"];
 const prompts: Record<Step, string> = {
@@ -127,7 +92,7 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
     }
     if (step === "damageCount") { const n = Number.parseInt(NUMBER_WORDS[value] ?? value, 10); if (!Number.isInteger(n) || n < 1 || n > 10) { speak("Choose a number from one to ten."); return; } update({ pendingDamageCount: n }); setStep("damageDie"); return; }
     if (step === "damageDie") { const n = Number(value.replace(/[^0-9]/g, "")); if (![4,6,8,10,12].includes(n)) { speak("Choose d4, d6, d8, d10, or d12."); return; } update({ pendingDamageDie: n }); setStep("damageType"); return; }
-    if (step === "damageType") { const aliases: Record<string,string[]> = { slashing:["slashing","slash","flashing","cortante"], piercing:["piercing","pierce","perforante"], bludgeoning:["bludgeoning","contundente"], fire:["fire","fuego"], cold:["cold","frio","hielo"], lightning:["lightning","electric","electrico"], poison:["poison","veneno"], acid:["acid","acido"], necrotic:["necrotic","necrotico"], radiant:["radiant","radiante"], psychic:["psychic","psiquico"], thunder:["thunder","trueno"], force:["force","fuerza"] }; const found = Object.entries(aliases).find(([, names]) => names.includes(value)); if (!found) { speak("Say Options to hear the damage types."); return; } const parts = [...draft.damageParts, { count:draft.pendingDamageCount, die:draft.pendingDamageDie, type:found[0] }]; update({ damageParts:parts, damage:parts.map(p=>String(p.count)+"d"+String(p.die)).join(" + "), damageType:parts.map(p=>p.type).join(" + ") }); setStep("addDamage"); return; }
+    if (step === "damageType") { const aliases: Record<string,string[]> = { slashing:["slashing","slash","flashing","is flashing","cortante"], piercing:["piercing","pierce","perforante"], bludgeoning:["bludgeoning","contundente"], fire:["fire","fuego"], cold:["cold","frio","hielo"], lightning:["lightning","electric","electrico"], poison:["poison","veneno"], acid:["acid","acido"], necrotic:["necrotic","necrotico"], radiant:["radiant","radiante"], psychic:["psychic","psiquico"], thunder:["thunder","trueno"], force:["force","fuerza"] }; const found = Object.entries(aliases).find(([, names]) => names.includes(value)); if (!found) { speak("Say Options to hear the damage types."); return; } const parts = [...draft.damageParts, { count:draft.pendingDamageCount, die:draft.pendingDamageDie, type:found[0] }]; update({ damageParts:parts, damage:parts.map(p=>String(p.count)+"d"+String(p.die)).join(" + "), damageType:parts.map(p=>p.type).join(" + ") }); setStep("addDamage"); return; }
     if (step === "addDamage") { if (/^(yes|yeah|y|si|sí)$/.test(value)) { update({pendingDamageCount:1,pendingDamageDie:6}); setStep("damageCount"); return; } if (/^(no|nope)$/.test(value)) { setStep("effect"); return; } speak("Please say yes or no."); return; }
     setAnswer(raw); next(raw);
   };

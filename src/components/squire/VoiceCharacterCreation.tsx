@@ -369,6 +369,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
             </div>
           )}
           <div className="flex flex-wrap gap-2">
+            <button type="button" className="squire-btn" onClick={() => prompt(previousStep(step))} disabled={step === "name"}>Back</button>
             <button type="button" className="squire-btn" onClick={() => speak(INFORMATION[step])}>Information</button>
             <button type="button" className="squire-btn" onClick={() => step === "name" ? speak("Say the name you want for your character.") : ABILITIES.some((ability) => ability.key === step) ? prompt(step) : speak("Available options are: " + numberedOptions(options) + ". Say the option number or its name.")}>Options</button>
             <button type="button" className="squire-btn" onClick={() => prompt(step)}>Repeat</button>

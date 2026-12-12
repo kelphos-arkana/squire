@@ -3,7 +3,8 @@ import { Ear, Languages, Loader2, Mic, Square } from "lucide-react";
 import { uid, type AbilityKey, type Character } from "@/lib/character";
 import { SRD } from "@/lib/srd";
 import { rollDice } from "@/lib/actions";
-import { answerCharacterQuestion, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { equipmentCompatibilityError } from "@/lib/weapon-actions";
+import { answerCharacterQuestion, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 const LABELS: Record<VoiceState, string> = {
@@ -455,6 +456,14 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         speak("You don't have that weapon in your backpack.");
         return;
       }
+      if (equipmentCommand.operation === "equip") {
+        const compatibilityError = equipmentCompatibilityError(character, item.id);
+        if (compatibilityError) {
+          setNotice(compatibilityError);
+          speak(compatibilityError);
+          return;
+        }
+      }
       const items = character.sheet.items.map(entry =>
         entry.id === item.id ? { ...entry, equipped: equipmentCommand.operation === "equip" } : entry,
       );
@@ -468,6 +477,15 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     }
 
     const attackCommand = parseAttackCommand(character, transcript);
+    if (!attackCommand) {
+      const unavailableWeapon = findUnequippedWeaponForAttack(character, transcript);
+      if (unavailableWeapon) {
+        const message = "That weapon isn't equipped. Say Equip " + unavailableWeapon + " first.";
+        setNotice(message);
+        speak(message);
+        return;
+      }
+    }
     if (attackCommand) {
       pendingAttackRef.current = attackCommand;
       const confirmation = `Please confirm: roll an attack with ${attackCommand.attackName}? Say yes to roll or no to cancel.`;

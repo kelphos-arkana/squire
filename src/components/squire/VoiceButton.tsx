@@ -4,6 +4,8 @@ import { uid, type AbilityKey, type Character } from "@/lib/character";
 import { SRD } from "@/lib/srd";
 import { rollDice } from "@/lib/actions";
 import { equipmentCompatibilityError } from "@/lib/weapon-actions";
+import { homebrewStore } from "@/lib/catalog";
+import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
 import { answerCharacterQuestion, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
@@ -38,6 +40,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const [notice, setNotice] = useState("Tap the button and ask about your character.");
   const [heardTranscript, setHeardTranscript] = useState("");
   const [error, setError] = useState("");
+  const [customItemOpen, setCustomItemOpen] = useState(false);
   const [voiceLanguage, setVoiceLanguage] = useState<"en-US" | "es-MX">(() => {
     if (typeof window === "undefined") return "en-US";
     return window.localStorage.getItem("squire.voice-language") === "es-MX" ? "es-MX" : "en-US";

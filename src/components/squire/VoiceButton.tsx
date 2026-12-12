@@ -374,15 +374,17 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         if (pending.operation === "add" && pending.weaponEntryId) {
           const weaponItem = index >= 0 ? items[index] : items[items.length - 1];
           const weaponEntry = SRD.find(entry => entry.id === pending.weaponEntryId);
-          const properties = weaponEntry?.details?.find(([label]) => label.toLowerCase() === "properties")?.[1] ?? "";
-          if (weaponItem && /finesse/i.test(properties)) {
+          const properties = weaponEntry?.category === "weapon"
+            ? weaponEntry.details?.find(([label]) => label.toLowerCase() === "properties")?.[1] ?? ""
+            : "";
+          if (weaponItem && weaponEntry?.category === "weapon" && /finesse/i.test(properties)) {
             pendingWeaponAbilityRef.current = { itemId: weaponItem.id, itemName: weaponItem.name };
             const prompt = updated + " It deals " + (weaponEntry?.damage ?? "unknown damage") + " " + (weaponEntry?.damageType ?? "") + ". This weapon has finesse: should it use Strength or Dexterity for attack and damage?";
             setNotice(prompt);
             speak(prompt);
             return;
           }
-          const detail = weaponEntry ? " It deals " + weaponEntry.damage + " " + (weaponEntry.damageType ?? "") + "." : "";
+          const detail = weaponEntry?.category === "weapon" ? " It deals " + weaponEntry.damage + " " + (weaponEntry.damageType ?? "") + "." : "";
           setNotice(updated + detail);
           speak(updated + detail);
           return;
@@ -456,6 +458,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         speak("You don't have that weapon in your backpack.");
         return;
       }
+      const catalogEntry = item.origin ? SRD.find(entry => entry.id === item.origin?.entryId) : undefined;
       if (equipmentCommand.operation === "equip") {
         const compatibilityError = equipmentCompatibilityError(character, item.id);
         if (compatibilityError) {
@@ -469,7 +472,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       );
       onChange({ ...character, sheet: { ...character.sheet, items } });
       const message = equipmentCommand.operation === "equip"
-        ? item.name + " equipped. It is now available in combat."
+        ? item.name + (catalogEntry?.category === "weapon" ? " equipped. It is now available in combat." : " equipped.")
         : item.name + " unequipped. It remains in your backpack.";
       setNotice(message);
       speak(message);

@@ -27,7 +27,7 @@ export function parseSectionNavigationCommand(transcript: string): SectionNaviga
   let query = normalize(transcript).replace(/^(please|can you|could you|por favor)\s+/, "");
   if (/^(open|show|display|expand|unfold|abre|abrir|muestra|mostrar|despliega|desplegar)\s+(all the|all|every|todas las|todos los|todas|todos)\s+(sections|section|panels|sections|secciones|apartados)$/.test(query)
     || /^(open|show|display|expand|abre|abrir|muestra|mostrar|despliega|desplegar)\s+everything$/.test(query)) return { action: "openAll" };
-  if (/^(close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)\s+(all|every|all the|todas|todos|todas las|todos los)\s+(sections|section|panels|secciones|apartados)$/.test(query)
+  if (/^(close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)\s+(all the|all|every|todas las|todos los|todas|todos)\s+(sections|section|panels|secciones|apartados)$/.test(query)
     || /^(close|hide|collapse|cierra|cerrar|oculta|ocultar|pliega|plegar)\s+everything$/.test(query)) return { action: "closeAll" };
 
   const match = query.match(/^(?:open|show|display|expand|unfold|abre|abrir|muestra|mostrar|despliega|desplegar|go to)\s+(?:the\s+|my\s+|la\s+|el\s+)?(.+?)$/)

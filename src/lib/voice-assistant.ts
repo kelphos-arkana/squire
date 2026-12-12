@@ -6,16 +6,16 @@ export type SectionNavigationCommand =
   | { action: "openAll" | "closeAll" };
 
 const sectionAliases: Record<string, string> = {
-  character: "Character", "character details": "Character", "informacion del personaje": "Character",
-  status: "Status", "estado": "Status",
+  character: "Character", "character details": "Character", "informacion del personaje": "Character", personaje: "Character",
+  status: "Status", estado: "Status",
   attributes: "Attributes", abilities: "Attributes", "ability scores": "Attributes", caracteristicas: "Attributes", atributos: "Attributes",
-  "saving throws": "Saving Throws", saves: "Saving Throws", "tiradas de salvacion": "Saving Throws",
-  skills: "Skills", habilidades: "Skills",
+  "saving throws": "Saving Throws", saves: "Saving Throws", "tiradas de salvacion": "Saving Throws", salvaciones: "Saving Throws",
+  skills: "Skills", habilidades: "Skills", destrezas: "Skills",
   combat: "Combat", combate: "Combat",
   backpack: "Backpack", inventory: "Backpack", bag: "Backpack", mochila: "Backpack", inventario: "Backpack",
   "languages proficiencies": "Languages & Proficiencies", languages: "Languages & Proficiencies", proficiencies: "Languages & Proficiencies", idiomas: "Languages & Proficiencies", competencias: "Languages & Proficiencies",
   "traits abilities": "Traits & Abilities", traits: "Traits & Abilities", features: "Traits & Abilities", rasgos: "Traits & Abilities", "habilidades especiales": "Traits & Abilities",
-  magic: "Magic", spells: "Magic", spellbook: "Magic", conjuros: "Magic", hechizos: "Magic", magia: "Magic",
+  magic: "Magic", spells: "Magic", spellbook: "Magic", "spell list": "Magic", conjuros: "Magic", hechizos: "Magic", magia: "Magic",
   "spellcasting classes": "Spellcasting classes", "clases lanzadoras de conjuros": "Spellcasting classes",
   "prepare wizard spells": "Prepare wizard spells", "preparar conjuros de mago": "Prepare wizard spells",
   "class spell list": "Class spell list", "lista de conjuros de clase": "Class spell list",
@@ -24,21 +24,26 @@ const sectionAliases: Record<string, string> = {
 };
 
 export function parseSectionNavigationCommand(transcript: string): SectionNavigationCommand | null {
-  let query = normalize(transcript).replace(/^(please|can you|could you|por favor)\s+/, "");
-  if (/^(open|show|display|expand|unfold|abre|abrir|muestra|mostrar|despliega|desplegar)\s+(all the|all|every|todas las|todos los|todas|todos)\s+(sections|section|panels|sections|secciones|apartados)$/.test(query)
-    || /^(open|show|display|expand|abre|abrir|muestra|mostrar|despliega|desplegar)\s+everything$/.test(query)) return { action: "openAll" };
-  if (/^(close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)\s+(all the|all|every|todas las|todos los|todas|todos)\s+(sections|section|panels|secciones|apartados)$/.test(query)
-    || /^(close|hide|collapse|cierra|cerrar|oculta|ocultar|pliega|plegar)\s+everything$/.test(query)) return { action: "closeAll" };
+  const query = normalize(transcript)
+    .replace(/^(please|can you|could you|por favor)\\s+/, "")
+    .replace(/^(show|open|close|hide|display|expand|collapse)\\s+me\\s+/, "$1 ")
+    .replace(/^(open)\\s+up\\s+/, "open ")
+    .replace(/^(close)\\s+up\\s+/, "close ");
 
-  const match = query.match(/^(?:open|show|display|expand|unfold|abre|abrir|muestra|mostrar|despliega|desplegar|go to)\s+(?:the\s+|my\s+|la\s+|el\s+)?(.+?)$/)
-    ?? query.match(/^(?:close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)\s+(?:the\s+|my\s+|la\s+|el\s+)?(.+?)$/);
+  if (/^(open|show|display|expand|unfold|abre|abrir|muestra|mostrar|despliega|desplegar)\\s+(all the|all|every|todas las|todos los|todas|todos)\\s+(sections|section|panels|secciones|apartados)$/.test(query)
+    || /^(open|show|display|expand|abre|abrir|muestra|mostrar|despliega|desplegar)\\s+everything$/.test(query)) return { action: "openAll" };
+  if (/^(close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)\\s+(all the|all|every|todas las|todos los|todas|todos)\\s+(sections|section|panels|secciones|apartados)$/.test(query)
+    || /^(close|hide|collapse|cierra|cerrar|oculta|ocultar|pliega|plegar)\\s+everything$/.test(query)) return { action: "closeAll" };
+
+  const openMatch = query.match(/^(?:open|show|display|expand|unfold|abre|abrir|muestra|mostrar|despliega|desplegar|go to)\\s+(?:the\\s+|my\\s+|la\\s+|el\\s+)?(.+?)$/);
+  const closeMatch = query.match(/^(?:close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)\\s+(?:the\\s+|my\\s+|la\\s+|el\\s+)?(.+?)$/);
+  const match = openMatch ?? closeMatch;
   if (!match) return null;
-  const action = /^(close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)/.test(query) ? "close" : "open";
-  const requested = match[1].replace(/\s+(?:section|panel|apartado|seccion)$/, "").trim();
+  const requested = match[1].replace(/\\s+(?:section|panel|apartado|seccion)$/, "").trim();
   const section = sectionAliases[requested];
-  return section ? { action, section } : null;
+  if (!section) return null;
+  return { action: openMatch ? "open" : "close", section };
 }
-
 export type VoiceAnswer = { text: string } | { error: string };
 export type InventoryCommand = { operation: "add" | "remove"; quantity: number; itemName: string; itemId?: string };
 export type HitPointCommand = { operation: "damage" | "heal"; amount: number };
@@ -84,20 +89,20 @@ function findItem(items: Item[], query: string): Item | undefined {
 }
 
 export function parseInventoryCommand(character: Character, transcript: string): InventoryCommand | null {
-  let query = normalize(transcript).replace(/^(please|can you|could you)\s+/, "");
+  let query = normalize(transcript).replace(/^(please|can you|could you)\\s+/, "");
 
-  // Speech recognition may merge "add three" into one word, for example "Astrid".
-  // Keep these phonetic aliases narrow so ordinary conversation is not treated as a command.
-  query = query.replace(/^(astrid|ast rid|addstrid)\s+/, "add three ");
-  query = query.replace(/^(ad|at|addd)\s+/, "add ");
+  // Natural ways of describing inventory changes. "I got" adds; "I used" removes.
+  query = query.replace(/^(astrid|ast rid|addstrid)\\s+/, "add three ");
+  query = query.replace(/^(ad|at|addd)\\s+/, "add ");
 
-  const match = query.match(/^(add|remove|subtract|take away|agrega|agregar|anade|quita|quitar|elimina|eliminar)\s+(\d+|[a-z]+)\s+(.+?)\s*$/);
+  const match = query.match(/^(?:(?:i\\s+)?(?:add|got|get|receive|received|found|picked up|gain|gained|agrega|agregar|anade|obtuve|obtener|consegui|conseguir|recibi|recibir)\\s+(?:me\\s+)?|(?:i\\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar)\\s+)(\\d+|[a-z]+)\\s+(.+?)\\s*$/);
   if (!match) return null;
-  const operation = /^(remove|subtract|take away|quita|quitar|elimina|eliminar)$/.test(match[1]) ? "remove" : "add";
-  const quantity = /^\d+$/.test(match[2]) ? Number(match[2]) : spokenNumbers[match[2]];
+  const isRemoval = /^(?:i\\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar)\\s+/.test(query);
+  const operation = isRemoval ? "remove" : "add";
+  const quantity = /^\\d+$/.test(match[1]) ? Number(match[1]) : spokenNumbers[match[1]];
   if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 9999) return null;
-  const itemQuery = match[3]
-    .replace(/\b(to my inventory|to inventory|in my backpack|from my backpack|from inventory|a mi inventario|a la mochila|de mi mochila|del inventario|please)\b/g, "")
+  const itemQuery = match[2]
+    .replace(/\\b(?:to my inventory|to inventory|in my backpack|from my backpack|from inventory|a mi inventario|a la mochila|de mi mochila|del inventario|please)\\b/g, "")
     .trim();
   if (!itemQuery) return null;
   const existing = findItem(character.sheet.items, itemQuery);

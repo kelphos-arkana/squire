@@ -116,7 +116,7 @@ function load(): Character[] {
         pp: "pp", platinum: "pp", "platinum piece": "pp", "platinum pieces": "pp", "platinum coin": "pp", "platinum coins": "pp",
       };
       const retainedItems = (c.sheet?.items ?? []).filter((item) => {
-        const key = item.name.trim().toLowerCase().replace(/\\s+/g, " ");
+        const key = item.name.trim().toLowerCase().replace(/\s+/g, " ");
         const denomination = coinAliases[key];
         const quantity = Number(item.quantity);
         if (!denomination || !Number.isSafeInteger(quantity) || quantity < 0) return true;

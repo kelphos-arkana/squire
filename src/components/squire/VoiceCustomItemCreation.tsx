@@ -72,6 +72,7 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
       setAnswer(""); setStep("effect"); return;
     }
     if (step === "armorClass") {
+      if (/^(skip|none|no|omitir|ninguno|ninguna)$/i.test(value) && draft.kind === "armor") { setError("Custom armor needs an AC value to calculate your armor class."); return; }
       if (!/^(skip|none|no|omitir|ninguno|ninguna)$/i.test(value)) {
         const number = value.match(/\+?\d+/);
         if (!number) { setError("Say an AC value such as 12, +2, or light 12."); return; }

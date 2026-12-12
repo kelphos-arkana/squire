@@ -125,8 +125,10 @@ export function parseEquipmentCommand(character: Character, transcript: string):
   if (!requested) return null;
   const compact = (value: string) => normalize(value).replace(/\s+/g, "");
   const candidates = character.sheet.items.flatMap(item => {
-    if (!item.origin) return [];
-    const entry = SRD.find(candidate => candidate.id === item.origin?.entryId && ["weapon", "armor", "shield"].includes(candidate.category));
+    const entry = SRD.find(candidate =>
+      (item.origin?.entryId === candidate.id || compact(candidate.name) === compact(item.name)) &&
+      ["weapon", "armor", "shield"].includes(candidate.category),
+    );
     return entry ? [{ item, entry, names: [item.name, entry.name].map(compact) }] : [];
   });
   const requestedCompact = compact(requested);

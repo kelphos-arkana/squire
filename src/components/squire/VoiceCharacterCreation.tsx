@@ -395,7 +395,8 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       setError(event.error === "not-allowed" ? "Microphone permission was denied." : "I couldn't understand that. You can try again now.");
     };
     recognition.onend = () => {
-      if (recognitionRef.current === recognition) recognitionRef.current = null;
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
       setListening(false);
     };
     recognitionRef.current = recognition;

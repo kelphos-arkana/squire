@@ -377,21 +377,35 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
   const startListening = () => {
     const Constructor = (window as SpeechWindow).SpeechRecognition ?? (window as SpeechWindow).webkitSpeechRecognition;
     if (!Constructor) { setError("Speech recognition is unavailable. Try the latest Chrome on Android."); return; }
+    // Release any previous recognition session before starting a fresh attempt.
+    const previousRecognition = recognitionRef.current;
+    recognitionRef.current = null;
+    previousRecognition?.abort();
     window.speechSynthesis?.cancel();
     const recognition = new Constructor();
     recognition.lang = language;
     recognition.continuous = false;
     recognition.interimResults = false;
     recognition.onresult = (event) => handleTranscript(event.results[0]?.[0]?.transcript ?? "");
-    recognition.onerror = (event) => { setListening(false); setError(event.error === "not-allowed" ? "Microphone permission was denied." : "I couldn't understand that. Please try again."); };
-    recognition.onend = () => setListening(false);
+    recognition.onerror = (event) => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
+      recognition.abort();
+      setListening(false);
+      setError(event.error === "not-allowed" ? "Microphone permission was denied." : "I couldn't understand that. You can try again now.");
+    };
+    recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
+      setListening(false);
+    };
     recognitionRef.current = recognition;
     try { setListening(true); recognition.start(); } catch { setListening(false); setError("I couldn't start the microphone. Please try again."); }
   };
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) close(); }}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
+      <DialogContent onInteractOutside={(event) => event.preventDefault()} onEscapeKeyDown={(event) => event.preventDefault()} className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
         <DialogHeader>
           <DialogTitle className="font-display text-3xl">Create new character</DialogTitle>
           <DialogDescription>Voice-guided character creation. Say your choice, Information, or Options. You can also use Repeat, Go back, and Cancel creation.</DialogDescription>

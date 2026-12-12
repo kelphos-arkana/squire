@@ -36,7 +36,8 @@ export function equipmentCompatibilityError(character: Character, itemId: string
   const target = character.sheet.items.find(item => item.id === itemId);
   if (!target?.origin) return "This item has no recognized equipment data yet.";
   const catalog = [...SRD, ...homebrewStore.list()];
-  const entry = catalog.find(candidate => candidate.id === target.origin?.entryId);
+  const compact = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const entry = catalog.find(candidate => candidate.id === target.origin?.entryId) ?? catalog.find(candidate => ["weapon", "armor", "shield"].includes(candidate.category) && compact(candidate.name) === compact(target.name));
   if (!entry || !["weapon", "armor", "shield"].includes(entry.category)) return "This item cannot be equipped automatically yet.";
 
   if (entry.category === "armor") {

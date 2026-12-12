@@ -144,10 +144,10 @@ export function parseEquipmentCommand(character: Character, transcript: string):
 
 export function findUnequippedWeaponForAttack(character: Character, transcript: string): string | null {
   const query = normalize(transcript);
-  const match = query.match(/^(?:please\\s+)?(?:attack with|make an attack with|use|ataco con|atacar con|ataca con)\\s+(.+?)\\s*$/);
+  const match = query.match(/^(?:please\s+)?(?:attack with|make an attack with|use|ataco con|atacar con|ataca con)\s+(.+?)\s*$/);
   if (!match) return null;
-  const requested = match[1].replace(/^(?:my|the|a|an|mi|la|el)\\s+/, "").trim();
-  const compact = (value: string) => normalize(value).replace(/\\s+/g, "");
+  const requested = match[1].replace(/^(?:my|the|a|an|mi|la|el)\s+/, "").trim();
+  const compact = (value: string) => normalize(value).replace(/\s+/g, "");
   const requestedName = compact(requested);
   const candidates = character.sheet.items.flatMap(item => {
     if (!item.origin) return [];

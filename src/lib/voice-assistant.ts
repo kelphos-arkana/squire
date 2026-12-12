@@ -47,7 +47,7 @@ export function parseSectionNavigationCommand(transcript: string): SectionNaviga
   return { action: openMatch ? "open" : "close", section };
 }
 export type VoiceAnswer = { text: string } | { error: string };
-export type InventoryCommand = { operation: "add" | "remove"; quantity: number; itemName: string; itemId?: string; weaponEntryId?: string };
+export type InventoryCommand = { operation: "add" | "remove"; quantity: number; itemName: string; itemId?: string; weaponEntryId?: string; currencyDenomination?: "cp" | "sp" | "ep" | "gp" | "pp" };
 export type EquipmentCommand = { operation: "equip" | "unequip"; itemName: string; itemId: string };
 export type HitPointCommand = { operation: "damage" | "heal"; amount: number };
 
@@ -108,6 +108,19 @@ export function parseInventoryCommand(character: Character, transcript: string):
     .replace(/\b(?:to my inventory|to inventory|in my backpack|from my backpack|from inventory|a mi inventario|a la mochila|de mi mochila|del inventario|please)\b/g, "")
     .trim();
   if (!itemQuery) return null;
+  const coinName = normalize(itemQuery).replace(/\s+(?:pieces?|coins?)$/, "").trim();
+  const currencyAliases: Record<string, "cp" | "sp" | "ep" | "gp" | "pp"> = {
+    cp: "cp", copper: "cp", "copper piece": "cp", "copper pieces": "cp",
+    sp: "sp", silver: "sp", "silver piece": "sp", "silver pieces": "sp",
+    ep: "ep", electrum: "ep", "electrum piece": "ep", "electrum pieces": "ep",
+    gp: "gp", gold: "gp", "gold piece": "gp", "gold pieces": "gp",
+    pp: "pp", platinum: "pp", "platinum piece": "pp", "platinum pieces": "pp",
+  };
+  const currencyDenomination = currencyAliases[coinName] ?? currencyAliases[normalize(itemQuery)];
+  if (currencyDenomination) {
+    const denominationName = { cp: "copper pieces", sp: "silver pieces", ep: "electrum pieces", gp: "gold pieces", pp: "platinum pieces" }[currencyDenomination];
+    return { operation, quantity, itemName: denominationName, currencyDenomination };
+  }
   const existing = findItem(character.sheet.items, itemQuery);
   const compactName = normalize(itemQuery).replace(/\s+/g, "");
   const weapon = operation === "add" ? SRD.find(entry => ["weapon", "armor", "shield"].includes(entry.category) && normalize(entry.name).replace(/\s+/g, "") === compactName) : undefined;

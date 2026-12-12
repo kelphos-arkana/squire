@@ -343,6 +343,24 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     if (pending) {
       const answer = transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
       if (/^(yes|yeah|confirm|correct|si|sí|confirmo|correcto)$/.test(answer)) {
+        if (pending.currencyDenomination) {
+          const denomination = pending.currencyDenomination;
+          const current = Number(character.sheet.currency[denomination] ?? "0");
+          if (!Number.isSafeInteger(current) || current < 0 || (pending.operation === "remove" && current < pending.quantity)) {
+            clearPending();
+            speak("You don't have enough of that currency. Nothing was changed.");
+            return;
+          }
+          const nextAmount = pending.operation === "add" ? current + pending.quantity : current - pending.quantity;
+          onChange({ ...character, sheet: { ...character.sheet, currency: { ...character.sheet.currency, [denomination]: String(nextAmount) } } });
+          clearPending();
+          const message = pending.operation === "add"
+            ? "Added " + pending.quantity + " " + pending.itemName + ". You now have " + nextAmount + "."
+            : "Removed " + pending.quantity + " " + pending.itemName + ". You now have " + nextAmount + ".";
+          setNotice(message);
+          speak(message);
+          return;
+        }
         const items = [...character.sheet.items];
         const index = pending.itemId ? items.findIndex((item) => item.id === pending.itemId) : -1;
         if (pending.operation === "add") {

@@ -15,7 +15,7 @@ import { getSpellcastingProgress } from "@/lib/spell-progression";
 import { abilityModifier } from "@/lib/statistics";
 import { LevelUpDialog } from "./LevelUpDialog";
 import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
-import { synchronizeWeaponActions } from "@/lib/weapon-actions";
+import { synchronizeEquipmentArmor, synchronizeWeaponActions } from "@/lib/weapon-actions";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
 
@@ -30,6 +30,8 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
   const nextLevelXP = totalLevel < 20 ? XP_THRESHOLDS[totalLevel] : null;
   const isEquipped = (item: (typeof s.items)[number]) => item.equipped === true;
   const equippedItems = s.items.filter(isEquipped);
+  const equipmentCatalog = [...SRD];
+  const getEquippedCatalogEntry = (item: (typeof s.items)[number]) => equipmentCatalog.find(entry => entry.id === item.origin?.entryId) ?? equipmentCatalog.find(entry => ["armor", "shield", "weapon"].includes(entry.category) && entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === item.name.toLowerCase().replace(/[^a-z0-9]/g, ""));
   const backpackItems = s.items.filter((item) => !isEquipped(item));
   const damageSpells = s.spellLevels.flatMap((level, index) =>
     level.spells
@@ -37,7 +39,8 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       .map((spell) => ({ spell, level: index })),
   );
   useEffect(() => {
-    const synchronized = synchronizeWeaponActions(character);
+    const withArmor = synchronizeEquipmentArmor(character);
+    const synchronized = synchronizeWeaponActions(withArmor);
     if (synchronized !== character) onChange(synchronized);
   }, [character, onChange]);
   useEffect(() => {
@@ -189,6 +192,13 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 border border-foreground p-3">
                 <div className="min-w-0">
                   <span className="font-semibold">{item.name || "Unnamed item"}</span>
+                  {(() => {
+                    const entry = getEquippedCatalogEntry(item);
+                    const category = entry?.details?.find(([label]) => label.toLowerCase() === "category")?.[1];
+                    const armorClass = entry?.details?.find(([label]) => label.toLowerCase() === "armor class")?.[1];
+                    const descriptor = entry?.category === "armor" ? `${category ?? "Armor"} · AC ${armorClass ?? "—"}` : entry?.category === "shield" ? `Shield · +${armorClass?.replace(/^\+/, "") ?? "2"} AC` : null;
+                    return descriptor ? <span className="ml-2 text-sm text-muted-foreground">{descriptor}</span> : null;
+                  })()}
                   {Number(item.quantity) > 1 && <span className="ml-2 text-muted-foreground">× {item.quantity}</span>}
                 </div>
                 <Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => set({ items: s.items.map((entry) => entry.id === item.id ? { ...entry, equipped: false } : entry) })}>

@@ -5,6 +5,7 @@ import {
 } from "@/components/ui/dialog";
 
 type Preferences = {
+  darkMode: boolean;
   lowVision: boolean;
   reducedMobility: boolean;
   simplified: boolean;
@@ -19,6 +20,7 @@ type Preferences = {
 };
 
 const defaults: Preferences = {
+  darkMode: false,
   lowVision: false,
   reducedMobility: false,
   simplified: false,
@@ -36,6 +38,7 @@ const STORAGE_KEY = "squire-accessibility-preferences";
 
 function applyPreferences(p: Preferences) {
   const root = document.documentElement;
+  root.dataset.theme = p.darkMode ? "dark" : "light";
   root.dataset.profileLowVision = String(p.lowVision);
   root.dataset.profileReducedMobility = String(p.reducedMobility);
   root.dataset.profileSimplified = String(p.simplified);
@@ -145,6 +148,7 @@ export function AccessibilitySettings({ children }: { children: ReactNode }) {
 
           <section className="mt-5">
             <h3 className="font-display text-xl font-bold">Visual presentation</h3>
+            <Toggle checked={preferences.darkMode} onChange={(v) => update("darkMode", v)} title="Dark mode" description="Charcoal backgrounds with warm gold text and details. Saved on this device." />
             <Choice label="Text size" value={preferences.textSize} onChange={(v) => update("textSize", v)} options={[
               { value: "100", label: "Standard" }, { value: "125", label: "Large (125%)" }, { value: "150", label: "Extra large (150%)" }, { value: "175", label: "Maximum (175%)" },
             ]} />

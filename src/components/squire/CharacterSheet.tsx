@@ -204,8 +204,8 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
         <fieldset className="mb-4 border border-foreground p-3">
           <legend className="px-1 font-display text-lg font-semibold">Currency</legend>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {(["cp", "sp", "gp", "pp"] as const).map((k) => (
-              <TextField key={k} label={{ cp: "Copper (CP)", sp: "Silver (SP)", gp: "Gold (GP)", pp: "Platinum (PP)" }[k]} value={s.currency[k]} inputMode="numeric" onChange={(v) => set({ currency: { ...s.currency, [k]: v } })} />
+            {(["cp", "sp", "ep", "gp", "pp"] as const).map((k) => (
+              <TextField key={k} label={{ cp: "Copper (CP)", sp: "Silver (SP)", ep: "Electrum (EP)", gp: "Gold (GP)", pp: "Platinum (PP)" }[k]} value={s.currency[k]} inputMode="numeric" onChange={(v) => set({ currency: { ...s.currency, [k]: v } })} />
             ))}
           </div>
         </fieldset>

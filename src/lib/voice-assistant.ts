@@ -109,7 +109,7 @@ export function parseInventoryCommand(character: Character, transcript: string):
   if (!itemQuery) return null;
   const existing = findItem(character.sheet.items, itemQuery);
   const compactName = normalize(itemQuery).replace(/\s+/g, "");
-  const weapon = operation === "add" ? SRD.find(entry => entry.category === "weapon" && normalize(entry.name).replace(/\s+/g, "") === compactName) : undefined;
+  const weapon = operation === "add" ? SRD.find(entry => ["weapon", "armor", "shield"].includes(entry.category) && normalize(entry.name).replace(/\s+/g, "") === compactName) : undefined;
   if (operation === "remove" && !existing) return null;
   return { operation, quantity, itemName: existing?.name ?? weapon?.name ?? itemQuery, ...(existing ? { itemId: existing.id } : {}), ...(weapon ? { weaponEntryId: weapon.id } : {}) };
 }

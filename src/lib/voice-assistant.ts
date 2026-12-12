@@ -108,7 +108,7 @@ export function parseInventoryCommand(character: Character, transcript: string):
     .replace(/\b(?:to my inventory|to inventory|in my backpack|from my backpack|from inventory|a mi inventario|a la mochila|de mi mochila|del inventario|please)\b/g, "")
     .trim();
   if (!itemQuery) return null;
-  const coinName = normalize(itemQuery).replace(/\\s+(?:pieces?|coins?)$/, "").trim();
+  const coinName = normalize(itemQuery).replace(/\s+(?:pieces?|coins?)$/, "").trim();
   const currencyAliases: Record<string, "cp" | "sp" | "ep" | "gp" | "pp"> = {
     cp: "cp", copper: "cp", "copper piece": "cp", "copper pieces": "cp",
     sp: "sp", silver: "sp", "silver piece": "sp", "silver pieces": "sp",

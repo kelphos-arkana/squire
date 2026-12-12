@@ -178,6 +178,21 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
           onDelete={(id) => set({ spellLevels: s.spellLevels.map((level) => ({ ...level, spells: level.spells.filter((spell) => spell.id !== id) })) })} />
       </Section>
 
+      <Section title="Equipped">
+        {s.items.filter((item) => item.equipped === true).length === 0 ? (
+          <p className="text-muted-foreground">No equipment currently equipped.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {s.items.filter((item) => item.equipped === true).map((item) => (
+              <li key={item.id} className="border border-foreground p-3">
+                <span className="font-semibold">{item.name || "Unnamed item"}</span>
+                {Number(item.quantity) > 1 && <span className="ml-2 text-muted-foreground">× {item.quantity}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
       <Section title="Backpack">
         <fieldset className="mb-4 border border-foreground p-3">
           <legend className="px-1 font-display text-lg font-semibold">Currency</legend>

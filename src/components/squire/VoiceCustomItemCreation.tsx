@@ -116,7 +116,6 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
     setDraft({ name: "", kind: "other", damage: "", damageType: "", armorClass: "", armorCategory: "light", effect: "" });
     setAnswer(""); setStep("name"); close();
   };
-  const stepIndex = (["name", "type", ...(draft.kind === "armor" || draft.kind === "shield" ? ["armorClass"] : ["damage"]), "effect", "review"] as Step[]).indexOf(step);
   return (
     <Dialog open={open} onOpenChange={value => { if (!value) close(); }}>
       <DialogContent onInteractOutside={event => event.preventDefault()} onEscapeKeyDown={event => event.preventDefault()} className="max-h-[85vh] overflow-y-auto">

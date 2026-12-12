@@ -52,8 +52,9 @@ export function equipmentCompatibilityError(character: Character, itemId: string
     return properties.includes("two-handed") ? 2 : 1;
   };
   const current = character.sheet.items
-    .filter(item => item.id !== target.id && item.equipped === true && item.origin)
-    .map(item => catalog.find(candidate => candidate.id === item.origin?.entryId))
+    .filter(item => item.id !== target.id && item.equipped === true)
+    .map(item => catalog.find(candidate => candidate.id === item.origin?.entryId) ??
+      catalog.find(candidate => ["weapon", "shield"].includes(candidate.category) && candidate.name.toLowerCase().replace(/[^a-z0-9]/g, "") === item.name.toLowerCase().replace(/[^a-z0-9]/g, "")))
     .filter((candidate): candidate is (typeof catalog)[number] => Boolean(candidate && (candidate.category === "weapon" || candidate.category === "shield")));
   const usedHands = current.reduce((sum, candidate) => sum + handsRequired(candidate), 0);
   if (usedHands + handsRequired(entry) > 2) {

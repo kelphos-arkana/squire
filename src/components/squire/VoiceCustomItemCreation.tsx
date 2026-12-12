@@ -18,10 +18,46 @@ const TYPES: { value: ItemKind; label: string; category: CategoryId }[] = [
   { value: "other", label: "Other", category: "otherEquipment" },
 ];
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+const NUMBER_WORDS: Record<string, string> = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", uno: "1", una: "1", dos: "2", tres: "3", cuatro: "4", cinco: "5", seis: "6", siete: "7", ocho: "8", nueve: "9", diez: "10" };
+const DAMAGE_ALIASES: Record<string, string> = {
+ acid: "acid", acidic: "acid", acido: "acid", bludgeoning: "bludgeoning", contundente: "bludgeoning",
+ cold: "cold", frio: "cold", hielo: "cold", fire: "fire", fuego: "fire", flame: "fire",
+ force: "force", fuerza: "force", lightning: "lightning", electric: "lightning", electricity: "lightning", electrico: "lightning",
+ necrotic: "necrotic", necrotico: "necrotic", piercing: "piercing", pierce: "piercing", perforante: "piercing",
+ poison: "poison", veneno: "poison", psychic: "psychic", psiquico: "psychic", radiant: "radiant", radiante: "radiant",
+ slashing: "slashing", slash: "slashing", flashing: "slashing", "is flashing": "slashing", cortante: "slashing",
+ thunder: "thunder", trueno: "thunder", sonico: "thunder"
+};
+function editDistance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0]; row[0] = i;
+    for (let j = 1; j <= b.length; j++) { const cur = row[j]; row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
+  }
+  return row[b.length];
+}
+function parseDamageInput(raw: string): { damage: string; damageType: string } | null {
+  const words = normalize(raw).split(" ").filter(Boolean).map(word => NUMBER_WORDS[word] ?? word);
+  const expanded = words.join(" ").replace(/\\b(?:dee|de|d)\\b/g, "d").replace(/\\s*d\\s*/g, "d");
+  const dice = expanded.match(/(\\d+)d(\\d+)(?:\\s*([+-])\\s*(\\d+))?/i);
+  if (!dice) return null;
+  const damage = dice[0].replace(/\\s/g, "");
+  const remainder = expanded.replace(dice[0], " ").trim();
+  const tokens = remainder.split(" ");
+  let damageType = "";
+  for (const [alias, canonical] of Object.entries(DAMAGE_ALIASES).sort((a, b) => b[0].length - a[0].length)) {
+    if (remainder.includes(alias)) { damageType = canonical; break; }
+  }
+  if (!damageType) {
+    const candidate = tokens.find(token => token.length >= 6 && editDistance(token, "slashing") <= 2);
+    if (candidate) damageType = "slashing";
+  }
+  return { damage, damageType };
+}
 const prompts: Record<Step, string> = {
   name: "What is the item's name?",
   type: "What type of item is it? Weapon, armor, shield, magic item, consumable, or other.",
-  damage: "What damage does it deal? Say the dice and damage type, for example 1d8 slashing. Say skip if it has no damage.",
+  damage: "What damage does it deal? Say the dice and damage type, for example one dee eight slashing, or 1d8 slashing. Say skip if it has no damage.",
   armorClass: "What armor class does it provide? For armor, include its category: light, medium, or heavy. For a shield, say its AC bonus, usually 2. Say skip if unknown.",
   effect: "Describe the item's effect, or say none.",
   review: "Review the item details before adding it.",
@@ -64,7 +100,7 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
   };
   const showOptions = () => {
     if (step === "type") { const labels = spanish ? ["Arma", "Armadura", "Escudo", "Objeto mágico", "Consumible", "Otro"] : TYPES.map(type => type.label); speak((spanish ? "Tipos disponibles: " : "Available types: ") + labels.map((label, index) => (index + 1) + ": " + label).join(". ") + ". Say the number or name."); }
-    else if (step === "damage") speak(spanish ? "Ejemplos: uno d seis fuego, uno d ocho cortante, o ninguno." : "Examples: one d six fire, one d eight slashing, or none.");
+    else if (step === "damage") speak(spanish ? "Ejemplos: uno de seis fuego, uno de ocho cortante, o ninguno." : "Examples: one dee six fire, one dee eight slashing, or none. Say the dice, then the damage type.");
     else if (step === "armorClass") speak(spanish ? "Armadura ligera, media o pesada con su clase de armadura. Escudo con su bonificación, normalmente dos." : "Light, medium, or heavy armor with its armor class. Shield with its bonus, usually two.");
     else speak(prompt);
   };
@@ -116,10 +152,10 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
       setStep(found.value === "armor" || found.value === "shield" ? "armorClass" : "damage"); return;
     }
     if (step === "damage") {
-      if (!/^(skip|none|no|omitir|ninguno|ninguna)$/i.test(value)) {
-        const match = value.match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)(?:\s+(.*))?/i);
-        if (!match) { setError("Use dice notation such as 1d8 slashing, or say skip."); return; }
-        update({ damage: match[1].replace(/\s/g, ""), damageType: match[2]?.trim() ?? "" });
+      if (!/^(skip|none|no|omitir|ninguno|ninguna|no damage|sin dano)$/i.test(normalize(value))) {
+        const parsed = parseDamageInput(value);
+        if (!parsed) { setError(spanish ? "No reconocí los dados. Di, por ejemplo, uno de ocho cortante, o escribe 1d8." : "I couldn't recognize the dice. Say, for example, one dee eight slashing, or type 1d8."); return; }
+        update(parsed);
       } else update({ damage: "", damageType: "" });
       setAnswer(""); setStep("effect"); return;
     }

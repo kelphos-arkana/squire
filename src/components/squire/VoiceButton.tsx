@@ -458,7 +458,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         speak("You don't have that weapon in your backpack.");
         return;
       }
-      const catalogEntry = item.origin ? SRD.find(entry => entry.id === item.origin?.entryId) : undefined;
+      const catalogEntry = item.origin ? SRD.find(entry => entry.id === item.origin?.entryId || entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === item.name.toLowerCase().replace(/[^a-z0-9]/g, "")) : undefined;
       if (equipmentCommand.operation === "equip") {
         const compatibilityError = equipmentCompatibilityError(character, item.id);
         if (compatibilityError) {
@@ -468,7 +468,11 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         }
       }
       const items = character.sheet.items.map(entry =>
-        entry.id === item.id ? { ...entry, equipped: equipmentCommand.operation === "equip" } : entry,
+        entry.id === item.id ? {
+          ...entry,
+          ...(catalogEntry ? { origin: entry.origin ?? { source: "official" as const, entryId: catalogEntry.id } } : {}),
+          equipped: equipmentCommand.operation === "equip",
+        } : entry,
       );
       onChange({ ...character, sheet: { ...character.sheet, items } });
       const message = equipmentCommand.operation === "equip"

@@ -3,7 +3,8 @@ import { Ear, Languages, Loader2, Mic, Square } from "lucide-react";
 import { uid, type AbilityKey, type Character } from "@/lib/character";
 import { SRD } from "@/lib/srd";
 import { rollDice } from "@/lib/actions";
-import { answerCharacterQuestion, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { equipmentCompatibilityError } from "@/lib/weapon-actions";
+import { answerCharacterQuestion, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 const LABELS: Record<VoiceState, string> = {
@@ -373,15 +374,17 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         if (pending.operation === "add" && pending.weaponEntryId) {
           const weaponItem = index >= 0 ? items[index] : items[items.length - 1];
           const weaponEntry = SRD.find(entry => entry.id === pending.weaponEntryId);
-          const properties = weaponEntry?.details?.find(([label]) => label.toLowerCase() === "properties")?.[1] ?? "";
-          if (weaponItem && /finesse/i.test(properties)) {
+          const properties = weaponEntry?.category === "weapon"
+            ? weaponEntry.details?.find(([label]) => label.toLowerCase() === "properties")?.[1] ?? ""
+            : "";
+          if (weaponItem && weaponEntry?.category === "weapon" && /finesse/i.test(properties)) {
             pendingWeaponAbilityRef.current = { itemId: weaponItem.id, itemName: weaponItem.name };
             const prompt = updated + " It deals " + (weaponEntry?.damage ?? "unknown damage") + " " + (weaponEntry?.damageType ?? "") + ". This weapon has finesse: should it use Strength or Dexterity for attack and damage?";
             setNotice(prompt);
             speak(prompt);
             return;
           }
-          const detail = weaponEntry ? " It deals " + weaponEntry.damage + " " + (weaponEntry.damageType ?? "") + "." : "";
+          const detail = weaponEntry?.category === "weapon" ? " It deals " + weaponEntry.damage + " " + (weaponEntry.damageType ?? "") + "." : "";
           setNotice(updated + detail);
           speak(updated + detail);
           return;
@@ -455,12 +458,25 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         speak("You don't have that weapon in your backpack.");
         return;
       }
+      const catalogEntry = SRD.find(entry => entry.id === item.origin?.entryId || (["weapon", "armor", "shield"].includes(entry.category) && entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === item.name.toLowerCase().replace(/[^a-z0-9]/g, "")));
+      if (equipmentCommand.operation === "equip") {
+        const compatibilityError = equipmentCompatibilityError(character, item.id);
+        if (compatibilityError) {
+          setNotice(compatibilityError);
+          speak(compatibilityError);
+          return;
+        }
+      }
       const items = character.sheet.items.map(entry =>
-        entry.id === item.id ? { ...entry, equipped: equipmentCommand.operation === "equip" } : entry,
+        entry.id === item.id ? {
+          ...entry,
+          ...(catalogEntry ? { origin: entry.origin ?? { source: "official" as const, entryId: catalogEntry.id } } : {}),
+          equipped: equipmentCommand.operation === "equip",
+        } : entry,
       );
       onChange({ ...character, sheet: { ...character.sheet, items } });
       const message = equipmentCommand.operation === "equip"
-        ? item.name + " equipped. It is now available in combat."
+        ? item.name + (catalogEntry?.category === "weapon" ? " equipped. It is now available in combat." : " equipped.")
         : item.name + " unequipped. It remains in your backpack.";
       setNotice(message);
       speak(message);
@@ -468,6 +484,15 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     }
 
     const attackCommand = parseAttackCommand(character, transcript);
+    if (!attackCommand) {
+      const unavailableWeapon = findUnequippedWeaponForAttack(character, transcript);
+      if (unavailableWeapon) {
+        const message = "That weapon isn't equipped. Say Equip " + unavailableWeapon + " first.";
+        setNotice(message);
+        speak(message);
+        return;
+      }
+    }
     if (attackCommand) {
       pendingAttackRef.current = attackCommand;
       const confirmation = `Please confirm: roll an attack with ${attackCommand.attackName}? Say yes to roll or no to cancel.`;

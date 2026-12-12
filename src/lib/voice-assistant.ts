@@ -109,7 +109,7 @@ export function parseInventoryCommand(character: Character, transcript: string):
   if (!itemQuery) return null;
   const existing = findItem(character.sheet.items, itemQuery);
   const compactName = normalize(itemQuery).replace(/\s+/g, "");
-  const weapon = operation === "add" ? SRD.find(entry => entry.category === "weapon" && normalize(entry.name).replace(/\s+/g, "") === compactName) : undefined;
+  const weapon = operation === "add" ? SRD.find(entry => ["weapon", "armor", "shield"].includes(entry.category) && normalize(entry.name).replace(/\s+/g, "") === compactName) : undefined;
   if (operation === "remove" && !existing) return null;
   return { operation, quantity, itemName: existing?.name ?? weapon?.name ?? itemQuery, ...(existing ? { itemId: existing.id } : {}), ...(weapon ? { weaponEntryId: weapon.id } : {}) };
 }
@@ -125,8 +125,10 @@ export function parseEquipmentCommand(character: Character, transcript: string):
   if (!requested) return null;
   const compact = (value: string) => normalize(value).replace(/\s+/g, "");
   const candidates = character.sheet.items.flatMap(item => {
-    if (!item.origin) return [];
-    const entry = SRD.find(candidate => candidate.id === item.origin?.entryId && candidate.category === "weapon");
+    const entry = SRD.find(candidate =>
+      (item.origin?.entryId === candidate.id || compact(candidate.name) === compact(item.name)) &&
+      ["weapon", "armor", "shield"].includes(candidate.category),
+    );
     return entry ? [{ item, entry, names: [item.name, entry.name].map(compact) }] : [];
   });
   const requestedCompact = compact(requested);
@@ -138,6 +140,30 @@ export function parseEquipmentCommand(character: Character, transcript: string):
   if (matches.length !== 1) return null;
   const item = matches[0].item;
   return { operation, itemName: item.name, itemId: item.id };
+}
+
+
+
+export function findUnequippedWeaponForAttack(character: Character, transcript: string): string | null {
+  const query = normalize(transcript);
+  const match = query.match(/^(?:please\s+)?(?:attack with|make an attack with|use|ataco con|atacar con|ataca con)\s+(.+?)\s*$/);
+  if (!match) return null;
+  const requested = match[1].replace(/^(?:my|the|a|an|mi|la|el)\s+/, "").trim();
+  const compact = (value: string) => normalize(value).replace(/\s+/g, "");
+  const requestedName = compact(requested);
+  const entries = SRD.filter(entry => entry.category === "weapon" &&
+    (compact(entry.name) === requestedName || compact(entry.name).startsWith(requestedName) || requestedName.startsWith(compact(entry.name))));
+  if (entries.length !== 1) return null;
+  const entry = entries[0];
+  const items = character.sheet.items.filter(item => {
+    const linked = item.origin?.entryId === entry.id;
+    const named = compact(item.name) === compact(entry.name);
+    return linked || named;
+  });
+  if (items.length > 1) return null;
+  const item = items[0];
+  if (item?.equipped === true && character.sheet.attacks.some(attack => attack.sourceItemId === item.id)) return null;
+  return item?.name || entry.name;
 }
 
 export type SkillCommand = { skillKey: string; skillName: string; bonus: string };

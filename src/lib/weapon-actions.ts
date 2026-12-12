@@ -32,6 +32,41 @@ function isProficient(character: Character, weaponName: string, category: string
   return text.includes("all weapons");
 }
 
+export function equipmentCompatibilityError(character: Character, itemId: string): string | null {
+  const target = character.sheet.items.find(item => item.id === itemId);
+  if (!target) return "This item is no longer in your backpack.";
+  const catalog = [...SRD, ...homebrewStore.list()];
+  const compact = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const entry = catalog.find(candidate => candidate.id === target.origin?.entryId) ?? catalog.find(candidate => ["weapon", "armor", "shield"].includes(candidate.category) && compact(candidate.name) === compact(target.name));
+  if (!entry || !["weapon", "armor", "shield"].includes(entry.category)) return "This item cannot be equipped automatically yet.";
+
+  if (entry.category === "armor") {
+    const alreadyWorn = character.sheet.items.some(item => item.id !== target.id && item.equipped === true &&
+      (catalog.some(candidate => candidate.id === item.origin?.entryId && candidate.category === "armor") || catalog.some(candidate => candidate.category === "armor" && compact(candidate.name) === compact(item.name))));
+    return alreadyWorn ? "You are already wearing armor. Unequip it before equipping another armor." : null;
+  }
+
+  const handsRequired = (candidate: (typeof catalog)[number]) => {
+    if (candidate.category === "shield") return 1;
+    const properties = candidate.details?.find(([label]) => label.toLowerCase() === "properties")?.[1]?.toLowerCase() ?? "";
+    return properties.includes("two-handed") ? 2 : 1;
+  };
+  const current = character.sheet.items
+    .filter(item => item.id !== target.id && item.equipped === true)
+    .map(item => catalog.find(candidate => candidate.id === item.origin?.entryId) ??
+      catalog.find(candidate => ["weapon", "shield"].includes(candidate.category) && candidate.name.toLowerCase().replace(/[^a-z0-9]/g, "") === item.name.toLowerCase().replace(/[^a-z0-9]/g, "")))
+    .filter((candidate): candidate is (typeof catalog)[number] => Boolean(candidate && (candidate.category === "weapon" || candidate.category === "shield")));
+  const usedHands = current.reduce((sum, candidate) => sum + handsRequired(candidate), 0);
+  if (usedHands + handsRequired(entry) > 2) {
+    const hasShield = current.some(candidate => candidate.category === "shield");
+    const hasTwoHanded = current.some(candidate => candidate.category === "weapon" && handsRequired(candidate) === 2);
+    if (entry.category === "shield" && hasTwoHanded) return "You cannot equip a shield while wielding a two-handed weapon. Unequip that weapon first.";
+    if (entry.category === "weapon" && handsRequired(entry) === 2 && hasShield) return "You cannot equip a two-handed weapon while using a shield. Unequip the shield first.";
+    return "You do not have a free hand for this equipment. Unequip another weapon or shield first.";
+  }
+  return null;
+}
+
 /**
  * Keeps catalog weapons in the character's combat list. Generated actions are tied to
  * their backpack item so removing that item also removes only its generated action.

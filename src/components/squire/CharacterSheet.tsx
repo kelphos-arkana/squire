@@ -28,6 +28,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
   const totalLevel = Math.max(1, Math.min(20, Number.parseInt(character.level, 10) || 1));
   const currentXP = Math.max(0, Number.parseInt(s.xp, 10) || 0);
   const nextLevelXP = totalLevel < 20 ? XP_THRESHOLDS[totalLevel] : null;
+  const backpackItems = s.items.filter((item) => item.equipped !== true);
   const damageSpells = s.spellLevels.flatMap((level, index) =>
     level.spells
       .filter((spell) => (spell.spellKind !== "prepared" && spell.spellKind !== "spellbook" || spell.prepared) && spell.damage.trim() && !spell.damageType.toLowerCase().includes("healing") && spell.damageType.toLowerCase() !== "hit points affected")
@@ -177,6 +178,21 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
           onDelete={(id) => set({ spellLevels: s.spellLevels.map((level) => ({ ...level, spells: level.spells.filter((spell) => spell.id !== id) })) })} />
       </Section>
 
+      <Section title="Equipped">
+        {s.items.filter((item) => item.equipped === true).length === 0 ? (
+          <p className="text-muted-foreground">No equipment currently equipped.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {s.items.filter((item) => item.equipped === true).map((item) => (
+              <li key={item.id} className="border border-foreground p-3">
+                <span className="font-semibold">{item.name || "Unnamed item"}</span>
+                {Number(item.quantity) > 1 && <span className="ml-2 text-muted-foreground">× {item.quantity}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
       <Section title="Backpack">
         <fieldset className="mb-4 border border-foreground p-3">
           <legend className="px-1 font-display text-lg font-semibold">Currency</legend>
@@ -186,7 +202,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             ))}
           </div>
         </fieldset>
-        <EditableList items={s.items} onChange={(items) => set({ items })} addLabel="Add item" itemLabel={(i) => i.name || "Unnamed item"}
+        <EditableList items={backpackItems} onChange={(items) => set({ items: [...items, ...s.items.filter((item) => item.equipped === true)] })} addLabel="Add item" itemLabel={(i) => i.name || "Unnamed item"}
           summary={(i) => <span>Quantity: {i.quantity || "1"}</span>}
           details={(i) => i.notes.trim() ? i.notes : null}
           renderActions={(item) => {

@@ -9,6 +9,7 @@ import { ManagedActions } from "./ManagedActions";
 import { CatalogBrowser } from "./CatalogBrowser";
 import { fromAttack, fromSpell, saveSpell, toAttack, upsertAction, type Action } from "@/lib/actions";
 import { SRD } from "@/lib/srd";
+import { homebrewStore } from "@/lib/catalog";
 import type { CatalogEntry } from "@/lib/catalog";
 import { calculateSpellSlots, synchronizeSpellSlots } from "@/lib/spell-slots";
 import { getSpellcastingProgress } from "@/lib/spell-progression";
@@ -30,7 +31,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
   const nextLevelXP = totalLevel < 20 ? XP_THRESHOLDS[totalLevel] : null;
   const isEquipped = (item: (typeof s.items)[number]) => item.equipped === true;
   const equippedItems = s.items.filter(isEquipped);
-  const equipmentCatalog = [...SRD];
+  const equipmentCatalog = [...SRD, ...homebrewStore.list()];
   const getEquippedCatalogEntry = (item: (typeof s.items)[number]) => equipmentCatalog.find(entry => entry.id === item.origin?.entryId) ?? equipmentCatalog.find(entry => ["armor", "shield", "weapon"].includes(entry.category) && entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === item.name.toLowerCase().replace(/[^a-z0-9]/g, ""));
   const backpackItems = s.items.filter((item) => !isEquipped(item));
   const damageSpells = s.spellLevels.flatMap((level, index) =>

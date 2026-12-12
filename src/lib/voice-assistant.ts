@@ -1,5 +1,44 @@
 import { SKILLS, type Character, type Item } from "./character";
 
+
+export type SectionNavigationCommand =
+  | { action: "open" | "close"; section: string }
+  | { action: "openAll" | "closeAll" };
+
+const sectionAliases: Record<string, string> = {
+  character: "Character", "character details": "Character", "informacion del personaje": "Character",
+  status: "Status", "estado": "Status",
+  attributes: "Attributes", abilities: "Attributes", "ability scores": "Attributes", caracteristicas: "Attributes", atributos: "Attributes",
+  "saving throws": "Saving Throws", saves: "Saving Throws", "tiradas de salvacion": "Saving Throws",
+  skills: "Skills", habilidades: "Skills",
+  combat: "Combat", combate: "Combat",
+  backpack: "Backpack", inventory: "Backpack", bag: "Backpack", mochila: "Backpack", inventario: "Backpack",
+  "languages proficiencies": "Languages & Proficiencies", languages: "Languages & Proficiencies", proficiencies: "Languages & Proficiencies", idiomas: "Languages & Proficiencies", competencias: "Languages & Proficiencies",
+  "traits abilities": "Traits & Abilities", traits: "Traits & Abilities", features: "Traits & Abilities", rasgos: "Traits & Abilities", habilidades especiales: "Traits & Abilities",
+  magic: "Magic", spells: "Magic", spellbook: "Magic", conjuros: "Magic", hechizos: "Magic", magia: "Magic",
+  "spellcasting classes": "Spellcasting classes", "clases lanzadoras de conjuros": "Spellcasting classes",
+  "prepare wizard spells": "Prepare wizard spells", "preparar conjuros de mago": "Prepare wizard spells",
+  "class spell list": "Class spell list", "lista de conjuros de clase": "Class spell list",
+  "catalog homebrew": "Catalog & Homebrew", catalog: "Catalog & Homebrew", homebrew: "Catalog & Homebrew", catalogo: "Catalog & Homebrew",
+  extras: "Extras", "additional details": "Extras", extras: "Extras",
+};
+
+export function parseSectionNavigationCommand(transcript: string): SectionNavigationCommand | null {
+  let query = normalize(transcript).replace(/^(please|can you|could you|por favor)\\s+/, "");
+  if (/^(open|show|display|expand|unfold|abre|abrir|muestra|mostrar|despliega|desplegar)\\s+(all|every|all the|todas|todos|todas las|todos los)\\s+(sections|section|panels|sections|secciones|apartados)$/.test(query)
+    || /^(open|show|display|expand|abre|abrir|muestra|mostrar|despliega|desplegar)\\s+everything$/.test(query)) return { action: "openAll" };
+  if (/^(close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)\\s+(all|every|all the|todas|todos|todas las|todos los)\\s+(sections|section|panels|secciones|apartados)$/.test(query)
+    || /^(close|hide|collapse|cierra|cerrar|oculta|ocultar|pliega|plegar)\\s+everything$/.test(query)) return { action: "closeAll" };
+
+  const match = query.match(/^(?:open|show|display|expand|unfold|abre|abrir|muestra|mostrar|despliega|desplegar|go to)\\s+(?:the\\s+|my\\s+|la\\s+|el\\s+)?(.+?)$/)
+    ?? query.match(/^(?:close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)\\s+(?:the\\s+|my\\s+|la\\s+|el\\s+)?(.+?)$/);
+  if (!match) return null;
+  const action = /^(close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)/.test(query) ? "close" : "open";
+  const requested = match[1].replace(/\\s+(?:section|panel|apartado|seccion)$/, "").trim();
+  const section = sectionAliases[requested];
+  return section ? { action, section } : null;
+}
+
 export type VoiceAnswer = { text: string } | { error: string };
 export type InventoryCommand = { operation: "add" | "remove"; quantity: number; itemName: string; itemId?: string };
 export type HitPointCommand = { operation: "damage" | "heal"; amount: number };

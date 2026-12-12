@@ -95,7 +95,9 @@ export function synchronizeEquipmentArmor(character: Character): Character {
     nextArmor = { ...nextArmor, rule: "unarmored", base: "10", type: "unarmored", itemId: "" };
   }
   if (shieldItem) {
-    nextArmor.shield = "2";
+    const shieldEntry = resolve(shieldItem);
+    const shieldBonus = shieldEntry?.details?.find(([label]) => label.toLowerCase() === "armor class")?.[1] ?? "+2";
+    nextArmor.shield = String(Number.parseInt(shieldBonus.replace(/^\+/, ""), 10) || 2);
     nextArmor.shieldItemId = shieldItem.id;
   } else if (previous.shieldItemId) {
     nextArmor.shield = "0";
@@ -134,7 +136,7 @@ export function synchronizeWeaponActions(character: Character): Character {
       bonus: "",
       damage,
       damageType: entry.damageType ?? "",
-      effects: properties ? `Weapon properties: ${properties}.` : "",
+      effects: [properties ? `Weapon properties: ${properties}.` : "", entry.effects ?? entry.description ?? ""].filter(Boolean).join(" "),
       saveRequired: false,
       saveAbility: "",
       saveDC: "",

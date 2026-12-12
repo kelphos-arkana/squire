@@ -33,7 +33,7 @@ export function ManagedActions({
     <div className="flex flex-col gap-3">
       {actions.length === 0 && <p className="text-muted-foreground">Nothing here yet.</p>}
       <ul className="flex flex-col gap-3">
-        {actions.map((a) => (
+        {actions.map((a, index) => (
           <li key={a.id} className="border border-foreground p-3">
             {spell ? (
               <>
@@ -71,6 +71,7 @@ export function ManagedActions({
                   className="squire-btn h-auto w-full justify-start whitespace-normal text-left break-words"
                   onClick={() => setSelected(a)}
                 >
+                  <span className="mr-2 inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-current text-sm font-bold" aria-label={`Attack number ${index + 1}`}>{index + 1}</span>
                   {a.name || "Unnamed attack"}
                 </Button>
                 <div className="mt-2 flex flex-wrap items-center gap-2">

@@ -25,21 +25,21 @@ const sectionAliases: Record<string, string> = {
 
 export function parseSectionNavigationCommand(transcript: string): SectionNavigationCommand | null {
   const query = normalize(transcript)
-    .replace(/^(please|can you|could you|por favor)\\s+/, "")
-    .replace(/^(show|open|close|hide|display|expand|collapse)\\s+me\\s+/, "$1 ")
-    .replace(/^(open)\\s+up\\s+/, "open ")
-    .replace(/^(close)\\s+up\\s+/, "close ");
+    .replace(/^(please|can you|could you|por favor)\s+/, "")
+    .replace(/^(show|open|close|hide|display|expand|collapse)\s+me\s+/, "$1 ")
+    .replace(/^(open)\s+up\s+/, "open ")
+    .replace(/^(close)\s+up\s+/, "close ");
 
-  if (/^(open|show|display|expand|unfold|abre|abrir|muestra|mostrar|despliega|desplegar)\\s+(all the|all|every|todas las|todos los|todas|todos)\\s+(sections|section|panels|secciones|apartados)$/.test(query)
-    || /^(open|show|display|expand|abre|abrir|muestra|mostrar|despliega|desplegar)\\s+everything$/.test(query)) return { action: "openAll" };
-  if (/^(close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)\\s+(all the|all|every|todas las|todos los|todas|todos)\\s+(sections|section|panels|secciones|apartados)$/.test(query)
-    || /^(close|hide|collapse|cierra|cerrar|oculta|ocultar|pliega|plegar)\\s+everything$/.test(query)) return { action: "closeAll" };
+  if (/^(open|show|display|expand|unfold|abre|abrir|muestra|mostrar|despliega|desplegar)\s+(all the|all|every|todas las|todos los|todas|todos)\s+(sections|section|panels|secciones|apartados)$/.test(query)
+    || /^(open|show|display|expand|abre|abrir|muestra|mostrar|despliega|desplegar)\s+everything$/.test(query)) return { action: "openAll" };
+  if (/^(close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)\s+(all the|all|every|todas las|todos los|todas|todos)\s+(sections|section|panels|secciones|apartados)$/.test(query)
+    || /^(close|hide|collapse|cierra|cerrar|oculta|ocultar|pliega|plegar)\s+everything$/.test(query)) return { action: "closeAll" };
 
-  const openMatch = query.match(/^(?:open|show|display|expand|unfold|abre|abrir|muestra|mostrar|despliega|desplegar|go to)\\s+(?:the\\s+|my\\s+|la\\s+|el\\s+)?(.+?)$/);
-  const closeMatch = query.match(/^(?:close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)\\s+(?:the\\s+|my\\s+|la\\s+|el\\s+)?(.+?)$/);
+  const openMatch = query.match(/^(?:open|show|display|expand|unfold|abre|abrir|muestra|mostrar|despliega|desplegar|go to)\s+(?:the\s+|my\s+|la\s+|el\s+)?(.+?)$/);
+  const closeMatch = query.match(/^(?:close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)\s+(?:the\s+|my\s+|la\s+|el\s+)?(.+?)$/);
   const match = openMatch ?? closeMatch;
   if (!match) return null;
-  const requested = match[1].replace(/\\s+(?:section|panel|apartado|seccion)$/, "").trim();
+  const requested = match[1].replace(/\s+(?:section|panel|apartado|seccion)$/, "").trim();
   const section = sectionAliases[requested];
   if (!section) return null;
   return { action: openMatch ? "open" : "close", section };
@@ -89,20 +89,20 @@ function findItem(items: Item[], query: string): Item | undefined {
 }
 
 export function parseInventoryCommand(character: Character, transcript: string): InventoryCommand | null {
-  let query = normalize(transcript).replace(/^(please|can you|could you)\\s+/, "");
+  let query = normalize(transcript).replace(/^(please|can you|could you)\s+/, "");
 
   // Natural ways of describing inventory changes. "I got" adds; "I used" removes.
-  query = query.replace(/^(astrid|ast rid|addstrid)\\s+/, "add three ");
-  query = query.replace(/^(ad|at|addd)\\s+/, "add ");
+  query = query.replace(/^(astrid|ast rid|addstrid)\s+/, "add three ");
+  query = query.replace(/^(ad|at|addd)\s+/, "add ");
 
-  const match = query.match(/^(?:(?:i\\s+)?(?:add|got|get|receive|received|found|picked up|gain|gained|agrega|agregar|anade|obtuve|obtener|consegui|conseguir|recibi|recibir)\\s+(?:me\\s+)?|(?:i\\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar)\\s+)(\\d+|[a-z]+)\\s+(.+?)\\s*$/);
+  const match = query.match(/^(?:(?:i\s+)?(?:add|got|get|receive|received|found|picked up|gain|gained|agrega|agregar|anade|obtuve|obtener|consegui|conseguir|recibi|recibir)\s+(?:me\s+)?|(?:i\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar)\s+)(\d+|[a-z]+)\s+(.+?)\s*$/);
   if (!match) return null;
-  const isRemoval = /^(?:i\\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar)\\s+/.test(query);
+  const isRemoval = /^(?:i\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar)\s+/.test(query);
   const operation = isRemoval ? "remove" : "add";
-  const quantity = /^\\d+$/.test(match[1]) ? Number(match[1]) : spokenNumbers[match[1]];
+  const quantity = /^\d+$/.test(match[1]) ? Number(match[1]) : spokenNumbers[match[1]];
   if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 9999) return null;
   const itemQuery = match[2]
-    .replace(/\\b(?:to my inventory|to inventory|in my backpack|from my backpack|from inventory|a mi inventario|a la mochila|de mi mochila|del inventario|please)\\b/g, "")
+    .replace(/\b(?:to my inventory|to inventory|in my backpack|from my backpack|from inventory|a mi inventario|a la mochila|de mi mochila|del inventario|please)\b/g, "")
     .trim();
   if (!itemQuery) return null;
   const existing = findItem(character.sheet.items, itemQuery);

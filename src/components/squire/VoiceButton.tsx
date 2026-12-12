@@ -643,6 +643,18 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
 
   const Icon = state === "listening" ? Ear : state === "processing" || state === "speaking" ? Loader2 : Mic;
   return (
+    <>
+      <VoiceCustomItemCreation
+        open={customItemOpen}
+        onOpenChange={setCustomItemOpen}
+        language={voiceLanguage}
+        onComplete={(entry) => {
+          const saved = homebrewStore.upsert(entry);
+          const item = { id: uid(), name: saved.name, quantity: "1", notes: saved.description ?? "", origin: { source: "homebrew" as const, entryId: saved.id }, equipped: false };
+          onChange({ ...character, sheet: { ...character.sheet, items: [...character.sheet.items, item] } });
+          speak(saved.name + (voiceLanguage === "es-MX" ? " añadido a la mochila." : " added to your backpack."));
+        }}
+      />
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 bg-linear-to-t from-background via-background/95 to-transparent px-4 pb-4 pt-6">
       <div className="pointer-events-auto max-w-md text-center" aria-live="polite" aria-atomic="true">
         {heardTranscript && <p className="text-xs opacity-70">Heard: “{heardTranscript}”</p>}
@@ -671,5 +683,6 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         {state === "listening" && <Square aria-hidden className="size-5" />}
       </button>
     </div>
+    </>
   );
 }

@@ -85,6 +85,12 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     setError("");
     setHeardTranscript(transcript);
     setNotice(`You said: “${transcript}”`);
+    
+    if (/^(?:please\s+)?(?:new item|i got a new item|i have a new item|create (?:a )?new item|crear (?:un )?objeto nuevo|nuevo objeto|tengo un objeto nuevo)$/i.test(transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim())) {
+      setCustomItemOpen(true);
+      speak(voiceLanguage === "es-MX" ? "Vamos a crear un objeto personalizado." : "Let's create a custom item.");
+      return;
+    }
 
     // The most recent attack can receive a damage roll only as the very next voice command.
     // Any other command abandons that opportunity and is handled normally below.

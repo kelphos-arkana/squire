@@ -212,6 +212,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       </Section>
 
       <Section title="Backpack">
+        <Button type="button" className="squire-btn mb-4 w-full" onClick={() => window.dispatchEvent(new CustomEvent("squire:new-custom-item"))}>New Item</Button>
         <fieldset className="mb-4 border border-foreground p-3">
           <legend className="px-1 font-display text-lg font-semibold">Currency</legend>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -14,27 +14,27 @@ const sectionAliases: Record<string, string> = {
   combat: "Combat", combate: "Combat",
   backpack: "Backpack", inventory: "Backpack", bag: "Backpack", mochila: "Backpack", inventario: "Backpack",
   "languages proficiencies": "Languages & Proficiencies", languages: "Languages & Proficiencies", proficiencies: "Languages & Proficiencies", idiomas: "Languages & Proficiencies", competencias: "Languages & Proficiencies",
-  "traits abilities": "Traits & Abilities", traits: "Traits & Abilities", features: "Traits & Abilities", rasgos: "Traits & Abilities", habilidades especiales: "Traits & Abilities",
+  "traits abilities": "Traits & Abilities", traits: "Traits & Abilities", features: "Traits & Abilities", rasgos: "Traits & Abilities", "habilidades especiales": "Traits & Abilities",
   magic: "Magic", spells: "Magic", spellbook: "Magic", conjuros: "Magic", hechizos: "Magic", magia: "Magic",
   "spellcasting classes": "Spellcasting classes", "clases lanzadoras de conjuros": "Spellcasting classes",
   "prepare wizard spells": "Prepare wizard spells", "preparar conjuros de mago": "Prepare wizard spells",
   "class spell list": "Class spell list", "lista de conjuros de clase": "Class spell list",
   "catalog homebrew": "Catalog & Homebrew", catalog: "Catalog & Homebrew", homebrew: "Catalog & Homebrew", catalogo: "Catalog & Homebrew",
-  extras: "Extras", "additional details": "Extras", extras: "Extras",
+  extras: "Extras", "additional details": "Extras",
 };
 
 export function parseSectionNavigationCommand(transcript: string): SectionNavigationCommand | null {
-  let query = normalize(transcript).replace(/^(please|can you|could you|por favor)\\s+/, "");
-  if (/^(open|show|display|expand|unfold|abre|abrir|muestra|mostrar|despliega|desplegar)\\s+(all|every|all the|todas|todos|todas las|todos los)\\s+(sections|section|panels|sections|secciones|apartados)$/.test(query)
-    || /^(open|show|display|expand|abre|abrir|muestra|mostrar|despliega|desplegar)\\s+everything$/.test(query)) return { action: "openAll" };
-  if (/^(close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)\\s+(all|every|all the|todas|todos|todas las|todos los)\\s+(sections|section|panels|secciones|apartados)$/.test(query)
-    || /^(close|hide|collapse|cierra|cerrar|oculta|ocultar|pliega|plegar)\\s+everything$/.test(query)) return { action: "closeAll" };
+  let query = normalize(transcript).replace(/^(please|can you|could you|por favor)\s+/, "");
+  if (/^(open|show|display|expand|unfold|abre|abrir|muestra|mostrar|despliega|desplegar)\s+(all the|all|every|todas las|todos los|todas|todos)\s+(sections|section|panels|sections|secciones|apartados)$/.test(query)
+    || /^(open|show|display|expand|abre|abrir|muestra|mostrar|despliega|desplegar)\s+everything$/.test(query)) return { action: "openAll" };
+  if (/^(close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)\s+(all|every|all the|todas|todos|todas las|todos los)\s+(sections|section|panels|secciones|apartados)$/.test(query)
+    || /^(close|hide|collapse|cierra|cerrar|oculta|ocultar|pliega|plegar)\s+everything$/.test(query)) return { action: "closeAll" };
 
-  const match = query.match(/^(?:open|show|display|expand|unfold|abre|abrir|muestra|mostrar|despliega|desplegar|go to)\\s+(?:the\\s+|my\\s+|la\\s+|el\\s+)?(.+?)$/)
-    ?? query.match(/^(?:close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)\\s+(?:the\\s+|my\\s+|la\\s+|el\\s+)?(.+?)$/);
+  const match = query.match(/^(?:open|show|display|expand|unfold|abre|abrir|muestra|mostrar|despliega|desplegar|go to)\s+(?:the\s+|my\s+|la\s+|el\s+)?(.+?)$/)
+    ?? query.match(/^(?:close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)\s+(?:the\s+|my\s+|la\s+|el\s+)?(.+?)$/);
   if (!match) return null;
   const action = /^(close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)/.test(query) ? "close" : "open";
-  const requested = match[1].replace(/\\s+(?:section|panel|apartado|seccion)$/, "").trim();
+  const requested = match[1].replace(/\s+(?:section|panel|apartado|seccion)$/, "").trim();
   const section = sectionAliases[requested];
   return section ? { action, section } : null;
 }

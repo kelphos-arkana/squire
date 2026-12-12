@@ -48,7 +48,10 @@ export function ActionDialog({
   const executeDamage = () => {
     setError("");
     try {
-      if (action.damageParts?.length) {\n        const results = action.damageParts.map((part, index) => ({ result: rollDice(part.damage, index === 0 ? [action.damageModifier, damageAbilityModifier] : []), damageType: part.damageType }));\n        setDamageResults(results);\n      } else {\n        setDamageResults([{ result: rollDice(action.damage, [action.damageModifier, damageAbilityModifier]), damageType: action.damageType }]);\n      }
+      if (action.damageParts?.length) {
+        const results = action.damageParts.map((part, index) => ({ result: rollDice(part.damage, index === 0 ? [action.damageModifier, damageAbilityModifier] : []), damageType: part.damageType }));
+        setDamageResults(results);\n      } else {
+        setDamageResults([{ result: rollDice(action.damage, [action.damageModifier, damageAbilityModifier]), damageType: action.damageType }]);\n      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to roll these dice.");
     }

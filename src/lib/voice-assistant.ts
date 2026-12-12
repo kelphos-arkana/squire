@@ -235,7 +235,7 @@ export function parseAttackCommand(character: Character, transcript: string): At
   if (!requested) return null;
   const attacks = character.sheet.attacks.filter((attack) => attack.name.trim());
   const found = [...attacks].sort((a, b) => normalize(b.name).length - normalize(a.name).length)
-    .find((attack) => normalize(attack.name) === requested || requested.includes(normalize(attack.name)));
+    .find((attack) => normalizeCompact(attack.name) === normalizeCompact(requested) || normalizeCompact(requested).includes(normalizeCompact(attack.name)));
   return found ? { attackId: found.id, attackName: found.name } : null;
 }
 
@@ -280,7 +280,7 @@ export function answerCharacterQuestion(character: Character, transcript: string
   if (attackQuestion) {
     const attacks = sheet.attacks.filter((attack) => attack.name.trim());
     const requestedAttack = [...attacks].sort((a, b) => normalize(b.name).length - normalize(a.name).length)
-      .find((attack) => query.includes(normalize(attack.name)));
+      .find((attack) => query.includes(normalize(attack.name)) || normalizeCompact(query).includes(normalizeCompact(attack.name)));
     if (requestedAttack) {
       const asksBonus = /\b(bonus|to hit|attack roll|bonificador|impactar|ataque)\b/.test(query);
       const asksDamage = /\b(damage|damage die|dano|daño|golpe)\b/.test(query);

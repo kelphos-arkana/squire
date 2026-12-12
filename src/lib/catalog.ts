@@ -37,7 +37,7 @@ export interface CatalogEntry {
   abilityBonuses?: Partial<Record<AbilityKey, number>>; abilityBonusChoices?: { count: number; amount: number; exclude?: AbilityKey[] }; spellcasting?: AbilityKey | undefined;
   languages?: string; tools?: string; armorWeapons?: string; items?: string[]; startingEquipment?: StartingEquipment;
   traits?: { name: string; description: string; level?: string }[];
-  damage?: string | undefined; damageType?: string | undefined;
+  damage?: string | undefined; damageType?: string | undefined; damageParts?: { damage: string; damageType: string }[];
   spell?: { level: string; rollMode: "attack" | "save" | "both" | "neither"; saveAbility: string; damage: string; damageType: string; classes?: string[]; damageAbilityModifier?: boolean };
   // homebrew free fields
   values?: string; effects?: string; related?: string; notes?: string;

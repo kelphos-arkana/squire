@@ -1,4 +1,5 @@
 import { SKILLS, type Character, type Item } from "./character";
+import { SRD } from "./srd";
 
 
 export type SectionNavigationCommand =
@@ -45,7 +46,8 @@ export function parseSectionNavigationCommand(transcript: string): SectionNaviga
   return { action: openMatch ? "open" : "close", section };
 }
 export type VoiceAnswer = { text: string } | { error: string };
-export type InventoryCommand = { operation: "add" | "remove"; quantity: number; itemName: string; itemId?: string };
+export type InventoryCommand = { operation: "add" | "remove"; quantity: number; itemName: string; itemId?: string; weaponEntryId?: string };
+export type EquipmentCommand = { operation: "equip" | "unequip"; itemName: string; itemId: string };
 export type HitPointCommand = { operation: "damage" | "heal"; amount: number };
 
 const normalize = (value: string) =>
@@ -108,6 +110,17 @@ export function parseInventoryCommand(character: Character, transcript: string):
   const existing = findItem(character.sheet.items, itemQuery);
   if (operation === "remove" && !existing) return null;
   return { operation, quantity, itemName: existing?.name ?? itemQuery, ...(existing ? { itemId: existing.id } : {}) };
+}
+
+export function parseEquipmentCommand(character: Character, transcript: string): EquipmentCommand | null {
+  const query = normalize(transcript);
+  const match = query.match(/^(?:please\\s+)?(equip|unequip|wield|draw|equipa|equipar|desequipa|desequipar)\\s+(?:the\\s+|my\\s+|a\\s+|an\\s+)?(.+?)$/);
+  if (!match) return null;
+  const operation = /^(unequip|desequipa|desequipar)$/.test(match[1]) ? "unequip" : "equip";
+  const requested = match[2].replace(/\\s+(?:weapon|sword|in my hand)$/, "").trim();
+  const candidates = character.sheet.items.filter(item => item.origin && SRD.some(entry => entry.id === item.origin?.entryId && entry.category === "weapon"));
+  const item = candidates.find(candidate => normalize(candidate.name) === requested || requested.includes(normalize(candidate.name)) || normalize(candidate.name).replace(/sword$/, " sword") === requested);
+  return item ? { operation, itemName: item.name, itemId: item.id } : null;
 }
 
 export type SkillCommand = { skillKey: string; skillName: string; bonus: string };

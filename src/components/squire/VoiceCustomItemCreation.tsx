@@ -104,7 +104,7 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
     if (step === "type") { const labels = spanish ? ["Arma", "Armadura", "Escudo", "Objeto mágico", "Consumible", "Otro"] : TYPES.map(type => type.label); speak((spanish ? "Tipos disponibles: " : "Available types: ") + labels.map((label, index) => (index + 1) + ": " + label).join(". ") + ". Say the number or name."); }
     else if (step === "damageCount") speak("One, two, three, four, five, six, seven, eight, nine, ten.");
     else if (step === "damageDie") speak("d4, d6, d8, d10, d12.");
-    else if (step === "damageType") speak(DAMAGE_TYPES.join(", "));
+    else if (step === "damageType") speak((spanish ? ["Cortante","Perforante","Contundente","Fuego","Frío","Relámpago","Veneno","Ácido","Necrótico","Radiante","Psíquico","Trueno","Fuerza"] : DAMAGE_TYPES).join(", "));
     else if (step === "addDamage") speak("Say yes to add another damage type, or no to continue.");
     else if (step === "armorClass") speak(spanish ? "Armadura ligera, media o pesada con su clase de armadura. Escudo con su bonificación, normalmente dos." : "Light, medium, or heavy armor with its armor class. Shield with its bonus, usually two.");
     else speak(prompt);
@@ -115,7 +115,7 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
     if (/^(options|option|opciones|opcion)$/.test(value)) { showOptions(); return; }
     if (/^(repeat|again|repite|repetir)$/.test(value)) { speak(prompt); return; }
     if (/^(cancel|cancel creation|cancelar|cancela)$/.test(value)) { close(); return; }
-    if (/^(back|go back|atras|regresar)$/.test(value)) { setAnswer(""); setStep(step === "type" ? "name" : ["damageCount","damageDie","damageType","addDamage"].includes(step) || step === "armorClass" ? "type" : "effect"); return; }
+    if (/^(back|go back|atras|regresar)$/.test(value)) { setAnswer(""); setStep(step === "type" ? "name" : step === "damageCount" ? "type" : step === "damageDie" ? "damageCount" : step === "damageType" ? "damageDie" : step === "addDamage" ? "damageType" : step === "armorClass" ? "type" : "effect"); return; }
     if (step === "type") {
       const words = ["one", "two", "three", "four", "five", "six", "uno", "dos", "tres", "cuatro", "cinco", "seis"];
       const wordIndex = words.indexOf(value); const numeric = Number.parseInt(value, 10);
@@ -125,7 +125,7 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
       if (!found) { speak(spanish ? "No reconocí el tipo. Di Options para escuchar la lista." : "I did not recognize that type. Say Options to hear the list."); return; }
       update({ kind: found.value }); setAnswer(""); setStep(found.value === "armor" || found.value === "shield" ? "armorClass" : "damageCount"); return;
     }
-    if (step === "damageCount") { const n = Number.parseInt(value, 10); if (!Number.isInteger(n) || n < 1 || n > 10) { speak("Choose a number from one to ten."); return; } update({ pendingDamageCount: n }); setStep("damageDie"); return; }
+    if (step === "damageCount") { const n = Number.parseInt(NUMBER_WORDS[value] ?? value, 10); if (!Number.isInteger(n) || n < 1 || n > 10) { speak("Choose a number from one to ten."); return; } update({ pendingDamageCount: n }); setStep("damageDie"); return; }
     if (step === "damageDie") { const n = Number(value.replace(/[^0-9]/g, "")); if (![4,6,8,10,12].includes(n)) { speak("Choose d4, d6, d8, d10, or d12."); return; } update({ pendingDamageDie: n }); setStep("damageType"); return; }
     if (step === "damageType") { const aliases: Record<string,string[]> = { slashing:["slashing","slash","flashing","cortante"], piercing:["piercing","pierce","perforante"], bludgeoning:["bludgeoning","contundente"], fire:["fire","fuego"], cold:["cold","frio","hielo"], lightning:["lightning","electric","electrico"], poison:["poison","veneno"], acid:["acid","acido"], necrotic:["necrotic","necrotico"], radiant:["radiant","radiante"], psychic:["psychic","psiquico"], thunder:["thunder","trueno"], force:["force","fuerza"] }; const found = Object.entries(aliases).find(([, names]) => names.includes(value)); if (!found) { speak("Say Options to hear the damage types."); return; } const parts = [...draft.damageParts, { count:draft.pendingDamageCount, die:draft.pendingDamageDie, type:found[0] }]; update({ damageParts:parts, damage:parts.map(p=>String(p.count)+"d"+String(p.die)).join(" + "), damageType:parts.map(p=>p.type).join(" + ") }); setStep("addDamage"); return; }
     if (step === "addDamage") { if (/^(yes|yeah|y|si|sí)$/.test(value)) { update({pendingDamageCount:1,pendingDamageDie:6}); setStep("damageCount"); return; } if (/^(no|nope)$/.test(value)) { setStep("effect"); return; } speak("Please say yes or no."); return; }
@@ -233,7 +233,7 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
               <Button type="button" variant="outline" onClick={showOptions}>Options</Button>
               <Button type="button" variant="outline" onClick={listen} disabled={listening}><Mic className="mr-2 size-4" />{listening ? "Listening…" : "Speak"}</Button>
               {listening && <Button type="button" variant="outline" onClick={() => recognitionRef.current?.stop()}><Square className="mr-2 size-4" />Stop</Button>}
-              {step !== "name" && <Button type="button" variant="ghost" onClick={() => { setAnswer(""); setStep(step === "review" ? "effect" : step === "effect" ? (draft.kind === "armor" || draft.kind === "shield" ? "armorClass" : "addDamage") : ["damageCount","damageDie","damageType","addDamage"].includes(step) ? (step === "damageCount" ? "type" : step === "damageDie" ? "damageCount" : step === "damageType" ? "damageDie" : "damageType") : step === "armorClass" ? "type" : "name"); }}>Back</Button>}
+              {step !== "name" && <Button type="button" variant="ghost" onClick={() => { setAnswer(""); setStep(step === "review" ? "effect" : step === "effect" ? (draft.kind === "armor" || draft.kind === "shield" ? "armorClass" : "addDamage") : step === "damageCount" ? "type" : step === "damageDie" ? "damageCount" : step === "damageType" ? "damageDie" : step === "addDamage" ? "damageType" : step === "armorClass" ? "type" : "name"); }}>Back</Button>}
               <Button type="button" onClick={() => next()}>{spanish ? "Continuar" : "Continue"}</Button>
             </div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

@@ -121,9 +121,7 @@ type SpeechWindow = Window & { SpeechRecognition?: new () => Recognition; webkit
 export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props) {
   const [srdNoticeAccepted, setSrdNoticeAccepted] = useState(false);
   useEffect(() => {
-    if (!open) { setSrdNoticeAccepted(false); return; }
-    const timeout = window.setTimeout(() => setSrdNoticeAccepted(true), 5000);
-    return () => window.clearTimeout(timeout);
+    if (!open) setSrdNoticeAccepted(false);
   }, [open]);
   const [step, setStep] = useState<Step>("name");
   const [customCategory, setCustomCategory] = useState<CustomCategory | null>(null);
@@ -206,6 +204,14 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     const text = normalize(raw);
     setHeard(raw);
     setError("");
+    if (!srdNoticeAccepted) {
+      if (/^(lo entiendo|entiendo|continuar|continue|i understand|understood|got it|okay|ok)$/.test(text)) {
+        setSrdNoticeAccepted(true);
+        return;
+      }
+      speak(language === "es-MX" ? "Di Lo entiendo para continuar, o toca el botón." : "Say I understand to continue, or tap the button.");
+      return;
+    }
     if (/^(cancel|cancel creation|stop|cancelar|cancela)$/.test(text)) { speak("Creation cancelled."); close(); return; }
     if (/^(repeat|again|repite|repetir)$/.test(text)) { prompt(stepRef.current); return; }
     if (/^(go back|back|previous|atras|regresar|anterior)$/.test(text)) {
@@ -449,11 +455,16 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     <Dialog open={open && !srdNoticeAccepted} onOpenChange={(next) => { if (!next) close(); }}>
       <DialogContent onInteractOutside={(event) => event.preventDefault()} onEscapeKeyDown={(event) => event.preventDefault()} className="rounded-none border-2 border-foreground">
         <DialogHeader>
-          <DialogTitle className="font-display text-3xl">About character options</DialogTitle>
-          <DialogDescription>The selectable options in character creation are those included in the D&amp;D 5e SRD. If you want to use an option that is not listed, create it as <strong>Custom (Name)</strong>. Custom options are saved in your shared catalog so you can reuse them with other characters.</DialogDescription>
+          <DialogTitle className="font-display text-3xl">Antes de crear tu personaje</DialogTitle>
+          <DialogDescription className="text-lg leading-relaxed">
+            Las opciones incluidas son las del D&amp;D 5e SRD. ¿No encuentras una raza, clase u otra opción? Puedes crearla como <strong>Custom</strong>. Se guardará para reutilizarla con otros personajes.
+          </DialogDescription>
         </DialogHeader>
-        <p className="text-sm text-muted-foreground">This message will close automatically in 5 seconds.</p>
-        <button type="button" className="squire-btn squire-btn-primary min-h-12 justify-center" onClick={() => setSrdNoticeAccepted(true)}>Lo entiendo</button>
+        <p className="text-base">Di <strong>«Lo entiendo»</strong> o toca el botón para continuar.</p>
+        <button type="button" onClick={startListening} className="squire-btn min-h-14 justify-center text-lg" disabled={listening}>
+          <Mic aria-hidden className="size-5" /> {listening ? "Escuchando…" : "Decir «Lo entiendo»"}
+        </button>
+        <button type="button" className="squire-btn squire-btn-primary min-h-14 justify-center text-lg" onClick={() => setSrdNoticeAccepted(true)}>Lo entiendo</button>
       </DialogContent>
     </Dialog>
     <Dialog open={open && srdNoticeAccepted} onOpenChange={(next) => { if (!next) close(); }}>

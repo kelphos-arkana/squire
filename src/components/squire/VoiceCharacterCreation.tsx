@@ -378,6 +378,17 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     prompt("class");
   };
 
+  const saveCustomEntry = (entry: CatalogEntry) => {
+    const category = customCategory;
+    if (!category) return;
+    homebrewStore.upsert(entry);
+    const key = category === "class" ? "className" : category;
+    const next = { ...draftRef.current, [key]: entry.name, ...(category === "class" ? { subclass: "" } : {}) };
+    updateDraft(next);
+    setCustomCategory(null);
+    prompt(nextStep(category));
+  };
+
   const startListening = () => {
     const Constructor = (window as SpeechWindow).SpeechRecognition ?? (window as SpeechWindow).webkitSpeechRecognition;
     if (!Constructor) { setError("Speech recognition is unavailable. Try the latest Chrome on Android."); return; }
@@ -424,6 +435,11 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
             {listening ? <Square aria-hidden className="size-6" /> : <Mic aria-hidden className="size-6" />}
             {listening ? "Listening" : "A la orden"}
           </button>
+          {(["class", "race", "subrace", "subclass", "background"] as const).includes(step as CustomCategory) && (
+            <button type="button" className="squire-btn self-start" onClick={() => setCustomCategory(step as CustomCategory)}>
+              Create custom {step}
+            </button>
+          )}
           {step === "name" && (
             <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
               <label htmlFor="voice-character-name" className="font-semibold">Or type the character name</label>
@@ -442,6 +458,19 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
             <Languages aria-hidden className="size-4" /> {language === "en-US" ? "English" : "Español"}
           </button>
         </div>
+      </DialogContent>
+    </Dialog>
+    <Dialog open={!!customCategory} onOpenChange={(nextOpen) => { if (!nextOpen) setCustomCategory(null); }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
+        <DialogHeader>
+          <DialogTitle className="font-display text-3xl">Create custom {customCategory ?? "content"}</DialogTitle>
+          <DialogDescription>This entry will be saved to your shared Squire homebrew catalog and can be reused for other characters.</DialogDescription>
+        </DialogHeader>
+        {customCategory === "race" && <CustomRaceForm onCancel={() => setCustomCategory(null)} onSave={saveCustomEntry} />}
+        {customCategory === "subrace" && <CustomSubraceForm parentRaces={catalogEntries().filter((entry) => entry.category === "race").map((entry) => entry.name)} onCancel={() => setCustomCategory(null)} onSave={saveCustomEntry} />}
+        {customCategory === "class" && <CustomClassForm onCancel={() => setCustomCategory(null)} onSave={saveCustomEntry} />}
+        {customCategory === "subclass" && <CustomSubclassForm parentClasses={catalogEntries().filter((entry) => entry.category === "class").map((entry) => entry.name)} onCancel={() => setCustomCategory(null)} onSave={saveCustomEntry} />}
+        {customCategory === "background" && <CustomBackgroundForm onCancel={() => setCustomCategory(null)} onSave={saveCustomEntry} />}
       </DialogContent>
     </Dialog>
   );

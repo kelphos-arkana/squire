@@ -119,6 +119,12 @@ type Recognition = { lang: string; continuous: boolean; interimResults: boolean;
 type SpeechWindow = Window & { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
 
 export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props) {
+  const [srdNoticeAccepted, setSrdNoticeAccepted] = useState(false);
+  useEffect(() => {
+    if (!open) { setSrdNoticeAccepted(false); return; }
+    const timeout = window.setTimeout(() => setSrdNoticeAccepted(true), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [open]);
   const [step, setStep] = useState<Step>("name");
   const [customCategory, setCustomCategory] = useState<CustomCategory | null>(null);
   const [draft, setDraft] = useState<VoiceCreationDraft>({
@@ -137,13 +143,13 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
   const options = useMemo(() => choicesFor(step, draft), [step, draft]);
 
   useEffect(() => {
-    if (!open || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
+    if (!open || !srdNoticeAccepted || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance("Creating character. Name?");
     utterance.lang = language;
     window.speechSynthesis.speak(utterance);
     return () => window.speechSynthesis.cancel();
-  }, [open, language]);
+  }, [open, language, srdNoticeAccepted]);
 
   const speak = (message: string) => {
     setNotice(message);
@@ -439,7 +445,18 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) close(); }}>
+    <>
+    <Dialog open={open && !srdNoticeAccepted} onOpenChange={(next) => { if (!next) close(); }}>
+      <DialogContent onInteractOutside={(event) => event.preventDefault()} onEscapeKeyDown={(event) => event.preventDefault()} className="rounded-none border-2 border-foreground">
+        <DialogHeader>
+          <DialogTitle className="font-display text-3xl">About character options</DialogTitle>
+          <DialogDescription>The selectable options in character creation are those included in the D&amp;D 5e SRD. If you want to use an option that is not listed, create it as <strong>Custom (Name)</strong>. Custom options are saved in your shared catalog so you can reuse them with other characters.</DialogDescription>
+        </DialogHeader>
+        <p className="text-sm text-muted-foreground">This message will close automatically in 5 seconds.</p>
+        <button type="button" className="squire-btn squire-btn-primary min-h-12 justify-center" onClick={() => setSrdNoticeAccepted(true)}>Lo entiendo</button>
+      </DialogContent>
+    </Dialog>
+    <Dialog open={open && srdNoticeAccepted} onOpenChange={(next) => { if (!next) close(); }}>
       <DialogContent onInteractOutside={(event) => event.preventDefault()} onEscapeKeyDown={(event) => event.preventDefault()} className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
         <DialogHeader>
           <DialogTitle className="font-display text-3xl">Create new character</DialogTitle>
@@ -449,7 +466,6 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
           <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Current section</p>
           <p className="font-display text-3xl font-bold">{LABELS[step]}</p>
           <p className="text-lg">{notice}</p>
-          {(["class", "race", "subrace", "subclass", "background"] as const).includes(step as CustomCategory) && <p className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">The options listed here are from the D&amp;D 5e SRD. To use an option that is not listed, create it as <strong>Custom (Name)</strong>. Custom options are saved for reuse with other characters.</p>}
           {heard && <p className="text-sm text-muted-foreground">Heard: “{heard}”</p>}
           {error && <p role="alert" className="text-sm font-semibold text-destructive">{error}</p>}
           <button type="button" onClick={startListening} className="squire-btn squire-btn-primary min-h-16 justify-center text-2xl">
@@ -494,5 +510,6 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
         {customCategory === "background" && <CustomBackgroundForm onCancel={() => setCustomCategory(null)} onSave={saveCustomEntry} />}
       </DialogContent>
     </Dialog>
+    </>
   );
 }

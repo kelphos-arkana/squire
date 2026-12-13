@@ -124,7 +124,7 @@ export function changesFor(entry: CatalogEntry, c: Character): Change[] {
   if (cat === "subclass") out.push(traitChange(entry.name, `Subclass${entry.parent ? ` of ${entry.parent}` : ""}`, desc, origin));
   if (entry.speed) out.push(setChange(c, "speed", entry.speed));
   if (entry.hitDie) out.push(setChange(c, "hitDice", `1${entry.hitDie}`));
-  if (entry.size || entry.abilityBonuses) out.push(traitChange(`${entry.name} details`, kindOf, [entry.size && `Size: ${entry.size}`, entry.abilityBonuses && `Ability score increase: ${bonusText(entry.abilityBonuses)} (not applied to scores automatically)`].filter(Boolean).join("\n"), origin));
+  if (["race", "class", "background"].includes(cat) && (entry.size || entry.abilityBonuses || entry.details?.length || entry.description)) out.push(traitChange(`${entry.name} details`, kindOf, [entry.description, entry.size && `Size: ${entry.size}`, entry.abilityBonuses && `Ability score increase: ${bonusText(entry.abilityBonuses)}`, ...(entry.details ?? []).map(([label, value]) => `${label}: ${value}`)].filter(Boolean).join("\n"), origin));
   entry.saves?.forEach((k) => out.push(saveChange(k)));
   entry.skills?.forEach((k) => out.push(skillChange(k)));
   if (entry.skillChoices) out.push(traitChange(`${entry.name} skill choices`, kindOf, `${entry.skillChoices}. Mark your chosen skills in the Skills section.`, origin));

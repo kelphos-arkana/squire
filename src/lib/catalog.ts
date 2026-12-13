@@ -112,7 +112,7 @@ const saveChange = (key: AbilityKey): Change => ({ id: `save-${key}`, label: `Sa
 export function changesFor(entry: CatalogEntry, c: Character): Change[] {
   const origin: Origin = { source: entry.source, entryId: entry.id };
   const kindOf = `${categoryLabel(entry.category).replace(/s$/, "")}${entry.source === "homebrew" ? " (homebrew)" : ""}`;
-  const desc = [entry.description, entry.values, entry.effects, entry.related && `Related: ${entry.related}`, entry.notes].filter(Boolean).join("\n");
+  const desc = [entry.description, entry.values, entry.effects, entry.related && `Related: ${entry.related}`, entry.notes, ...(entry.details ?? []).map(([label, value]) => `${label}: ${value}`)].filter(Boolean).join("\n");
   const out: Change[] = [];
   const cat = entry.category;
   if (cat === "race") out.push(setChange(c, "race", entry.name));

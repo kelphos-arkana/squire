@@ -312,15 +312,15 @@ export function CustomSubraceForm({ onSave, onCancel, parentRaces, initialParent
 export function CustomClassForm({ onSave, onCancel, initialEntry }: { onSave: (e: CatalogEntry) => void; onCancel: () => void; initialEntry?: CatalogEntry }) {
   const detail = (label: string) => initialEntry?.details?.find(([key]) => key === label)?.[1] ?? "";
   const storedSkillChoices = initialEntry?.skillChoices ?? "";
-  const skillChoiceMatch = storedSkillChoices.match(/choose\s+(?:any\s+)?(\\d+)/i);
+  const skillChoiceMatch = storedSkillChoices.match(/choose\s+(?:any\s+)?(\d+)/i);
   const storedSkillLabels = storedSkillChoices.includes(":") ? storedSkillChoices.slice(storedSkillChoices.indexOf(":") + 1).split(",").map((v) => v.trim()) : [];
   const storedEquipment = (initialEntry?.items ?? []).map((value) => {
-    const match = value.match(/^(.*?)\s*\\((.*)\\)$/);
+    const match = value.match(/^(.*?)\s*\((.*)\)$/);
     return { name: (match?.[1] ?? value).trim(), description: (match?.[2] ?? "").trim() };
   });
   const storedFeatures = (initialEntry?.traits ?? []).filter((trait) => trait.name !== "Spellcasting").map((trait) => {
-    const match = trait.description.match(/^Level (\\d+):\s*/);
-    return { name: trait.name, description: trait.description.replace(/^Level \\d+:\s*/, ""), ...(match ? { level: match[1] } : {}) };
+    const match = trait.description.match(/^Level (\d+):\s*/);
+    return { name: trait.name, description: trait.description.replace(/^Level \d+:\s*/, ""), ...(match ? { level: match[1] } : {}) };
   });
   const spellcastingTrait = initialEntry?.traits?.find((trait) => trait.name === "Spellcasting");
   const [name, setName] = useState(initialEntry?.name ?? "");

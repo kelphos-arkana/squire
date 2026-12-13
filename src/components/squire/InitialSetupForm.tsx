@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ABILITIES, SKILLS, newCharacter, type AbilityKey, type Character } from "@/lib/character";
 import { allEntries, applyInitialSetup, homebrewStore, useHomebrew, type CatalogEntry } from "@/lib/catalog";
@@ -49,6 +49,12 @@ function ChoiceField({ label, options, value, onChange, allowEmpty, allowCustom 
 export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void; initialValues?: { name?: string; className?: string; race?: string; subrace?: string; level?: number; subclass?: string; classSkills?: string[]; equipmentSelections?: Record<string, string[]>; abilityChoices?: AbilityKey[]; hitPoints?: HitPointResult; spellSelections?: InitialSpellSelectionData[]; background?: string; alignment?: string; abilityScores?: Partial<Record<AbilityKey, number>>; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray"; abilityRollTotals?: number[] } }) {
   const homebrew = useHomebrew();
   const catalog = useMemo(() => allEntries(homebrew), [homebrew]);
+  const [srdNoticeAccepted, setSrdNoticeAccepted] = useState(false);
+  useEffect(() => {
+    if (!open) { setSrdNoticeAccepted(false); return; }
+    const timeout = window.setTimeout(() => setSrdNoticeAccepted(true), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [open]);
   const [name, setName] = useState(initialValues?.name ?? "");
   const [image, setImage] = useState("");
   const [race, setRace] = useState(initialValues?.race ?? "");
@@ -219,12 +225,22 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
   );
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <>
+    <Dialog open={open && !srdNoticeAccepted} onOpenChange={(next) => { if (!next) onOpenChange(false); }}>
+      <DialogContent onInteractOutside={(event) => event.preventDefault()} onEscapeKeyDown={(event) => event.preventDefault()} className="rounded-none border-2 border-foreground">
+        <DialogHeader>
+          <DialogTitle className="font-display text-3xl">About character options</DialogTitle>
+          <DialogDescription>The selectable options in character creation are those included in the D&amp;D 5e SRD. If you want to use an option that is not listed, create it as <strong>Custom (Name)</strong>. Custom options are saved in your shared catalog so you can reuse them with other characters.</DialogDescription>
+        </DialogHeader>
+        <p className="text-sm text-muted-foreground">This message will close automatically in 5 seconds.</p>
+        <button type="button" className="squire-btn squire-btn-primary min-h-12 justify-center" onClick={() => setSrdNoticeAccepted(true)}>Lo entiendo</button>
+      </DialogContent>
+    </Dialog>
+    <Dialog open={open && srdNoticeAccepted} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
         <DialogHeader>
           <DialogTitle className="font-display text-3xl">New character</DialogTitle>
           <DialogDescription>Set up your character's identity. You can change everything later on the character sheet.</DialogDescription>
-          <p className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">The selectable options below are those included in the D&amp;D 5e SRD. If you want to use an option that is not listed, create it as <strong>Custom (Name)</strong>. Custom options are saved in your shared catalog so you can reuse them with other characters.</p>
         </DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <TextField label="Character name" value={name} onChange={(v) => { setName(v); setError(""); }} />
@@ -413,5 +429,6 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
         </form>
       </DialogContent>
     </Dialog>
+    </>
   );
 }

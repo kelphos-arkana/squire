@@ -77,6 +77,8 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
   const [abilityMethod, setAbilityMethod] = useState<"manual" | "rolling" | "pointBuy" | "standardArray">(initialValues?.abilityMethod ?? "standardArray");
   const [abilityConfirmed, setAbilityConfirmed] = useState(Boolean(initialValues?.abilityScores && ABILITIES.every((ability) => Number(initialValues.abilityScores?.[ability.key]) > 0)));
   const [customForm, setCustomForm] = useState<CustomCategory | null>(null);
+  const [editingCustomEntry, setEditingCustomEntry] = useState<CatalogEntry | undefined>();
+  const [classToEdit, setClassToEdit] = useState("");
   // Keep the just-saved entries locally so the current form can immediately apply them.
   const [customEntries, setCustomEntries] = useState<Partial<Record<CustomCategory, CatalogEntry>>>({});
   const isCustom = (v: string) => v === "" || v.startsWith(CUSTOM);
@@ -148,19 +150,23 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
     });
   };
 
-  const openCustom = (cat: CustomCategory) => {
+  const openCustom = (cat: CustomCategory, existing?: CatalogEntry) => {
+    setEditingCustomEntry(existing);
     // Entering the editor marks the category as custom so the value reflects the editor's result.
     if (cat === "race") setRace(CUSTOM);
     if (cat === "subrace") setSubrace(CUSTOM);
     if (cat === "class") { setCls(CUSTOM); setSubclass(""); setClassSkills([]); }
     if (cat === "subclass") setSubclass(CUSTOM);
     if (cat === "background") setBackground(CUSTOM);
+    if (cat === "class" && existing) setCls(existing.name);
     setCustomForm(cat);
   };
   const customSaved = (entry: CatalogEntry | undefined, cat: CustomCategory) => {
     if (!entry) return;
     const saved = homebrewStore.upsert(entry);
     setCustomEntries((m) => ({ ...m, [cat]: saved }));
+    if (cat === "class") setCls(saved.name);
+    setEditingCustomEntry(undefined);
     setCustomForm(null);
   };
   const parentRaces = useMemo(() => [...races, ...customEntries.race?.name ? [customEntries.race.name] : []], [races, customEntries.race]);
@@ -200,7 +206,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
   if (customForm === "class") {
     return <Dialog open onOpenChange={(o) => !o && setCustomForm(null)}><DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
       <DialogHeader><DialogTitle className="font-display text-3xl">Define custom class</DialogTitle><DialogDescription>All fields are optional except the name. Configure progression, spellcasting and multiclassing as needed.</DialogDescription></DialogHeader>
-      <CustomClassForm onCancel={() => setCustomForm(null)} onSave={(e) => customSaved(e, "class")} />
+      <CustomClassForm initialEntry={editingCustomEntry} onCancel={() => { setCustomForm(null); setEditingCustomEntry(undefined); }} onSave={(e) => customSaved(e, "class")} />
     </DialogContent></Dialog>;
   }
   if (customForm === "subclass") {
@@ -265,6 +271,23 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
           <div className="flex flex-col gap-2">
             <ChoiceField label="Class" options={classes} value={cls} onChange={(v) => { setCls(v); setSubclass(""); setClassSkills([]); setStartingEquipmentSelections({}); setHitPoints(undefined); setHitPointsConfirmed(false); setSpellSelections([]); setSpellSelectionValid(false); }} allowEmpty />
             {editorButton("class", "class")}
+            {catalog.some((entry) => entry.category === "class" && entry.source === "homebrew") && (
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="min-w-0 flex-1">
+                  <label className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Edit a saved custom class</label>
+                  <select className="squire-input" value={classToEdit} onChange={(event) => setClassToEdit(event.target.value)}>
+                    <option value="">Choose a custom class…</option>
+                    {catalog.filter((entry) => entry.category === "class" && entry.source === "homebrew").map((entry) => (
+                      <option key={entry.id} value={entry.id}>{entry.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <button type="button" className="squire-btn" disabled={!classToEdit} onClick={() => {
+                  const existing = catalog.find((entry) => entry.id === classToEdit);
+                  if (existing) openCustom("class", existing);
+                }}>Edit selected class</button>
+              </div>
+            )}
           </div>
           <div className="flex min-w-0 flex-col gap-1">
             <label className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Class level</label>

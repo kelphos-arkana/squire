@@ -480,9 +480,9 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
           <DialogDescription>This entry will be saved to your shared Squire homebrew catalog and can be reused for other characters.</DialogDescription>
         </DialogHeader>
         {customCategory === "race" && <CustomRaceForm onCancel={() => setCustomCategory(null)} onSave={saveCustomEntry} />}
-        {customCategory === "subrace" && <CustomSubraceForm parentRaces={catalogEntries().filter((entry) => entry.category === "race").map((entry) => entry.name)} onCancel={() => setCustomCategory(null)} onSave={saveCustomEntry} />}
+        {customCategory === "subrace" && <CustomSubraceForm parentRaces={catalogEntries().filter((entry) => entry.category === "race").map((entry) => entry.name)} initialParent={draftRef.current.race} onCancel={() => setCustomCategory(null)} onSave={saveCustomEntry} />}
         {customCategory === "class" && <CustomClassForm onCancel={() => setCustomCategory(null)} onSave={saveCustomEntry} />}
-        {customCategory === "subclass" && <CustomSubclassForm parentClasses={catalogEntries().filter((entry) => entry.category === "class").map((entry) => entry.name)} onCancel={() => setCustomCategory(null)} onSave={saveCustomEntry} />}
+        {customCategory === "subclass" && <CustomSubclassForm parentClasses={catalogEntries().filter((entry) => entry.category === "class").map((entry) => entry.name)} initialParent={draftRef.current.className} onCancel={() => setCustomCategory(null)} onSave={saveCustomEntry} />}
         {customCategory === "background" && <CustomBackgroundForm onCancel={() => setCustomCategory(null)} onSave={saveCustomEntry} />}
       </DialogContent>
     </Dialog>

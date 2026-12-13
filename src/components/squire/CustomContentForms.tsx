@@ -1,11 +1,19 @@
 // Dedicated editors for custom (homebrew) race, subrace, class, subclass and background content.
 // Each produces a structured CatalogEntry that is saved to the shared homebrew catalog and can be reused by every character.
-import { useState, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { ABILITIES, SKILLS, type AbilityKey } from "@/lib/character";
 import type { CatalogEntry } from "@/lib/catalog";
 
 type Pair = { name: string; description: string; level?: string };
+
+function advanceOnEnter(event: KeyboardEvent<HTMLFormElement>) {
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement) || !["text", "number", "search", "email", "url", "tel"].includes(target.type) || event.key !== "Enter") return;
+  event.preventDefault();
+  const fields = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('input:not([type="checkbox"]):not([type="submit"]):not([type="button"]):not([type="file"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)'));
+  fields[fields.indexOf(target) + 1]?.focus();
+}
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -301,30 +309,43 @@ export function CustomSubraceForm({ onSave, onCancel, parentRaces, initialParent
   );
 }
 
-export function CustomClassForm({ onSave, onCancel }: { onSave: (e: CatalogEntry) => void; onCancel: () => void }) {
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [primaryAbility, setPrimaryAbility] = useState("");
-  const [hitDie, setHitDie] = useState("d8");
-  const [multiclassReq, setMulticlassReq] = useState("");
-  const [saves, setSaves] = useState<AbilityKey[]>([]);
+export function CustomClassForm({ onSave, onCancel, initialEntry }: { onSave: (e: CatalogEntry) => void; onCancel: () => void; initialEntry?: CatalogEntry }) {
+  const detail = (label: string) => initialEntry?.details?.find(([key]) => key === label)?.[1] ?? "";
+  const storedSkillChoices = initialEntry?.skillChoices ?? "";
+  const skillChoiceMatch = storedSkillChoices.match(/choose\\s+(?:any\\s+)?(\\d+)/i);
+  const storedSkillLabels = storedSkillChoices.includes(":") ? storedSkillChoices.slice(storedSkillChoices.indexOf(":") + 1).split(",").map((v) => v.trim()) : [];
+  const storedEquipment = (initialEntry?.items ?? []).map((value) => {
+    const match = value.match(/^(.*?)\\s*\\((.*)\\)$/);
+    return { name: (match?.[1] ?? value).trim(), description: (match?.[2] ?? "").trim() };
+  });
+  const storedFeatures = (initialEntry?.traits ?? []).filter((trait) => trait.name !== "Spellcasting").map((trait) => {
+    const match = trait.description.match(/^Level (\\d+):\\s*/);
+    return { name: trait.name, description: trait.description.replace(/^Level \\d+:\\s*/, ""), ...(match ? { level: match[1] } : {}) };
+  });
+  const spellcastingTrait = initialEntry?.traits?.find((trait) => trait.name === "Spellcasting");
+  const [name, setName] = useState(initialEntry?.name ?? "");
+  const [description, setDescription] = useState(initialEntry?.description ?? "");
+  const [primaryAbility, setPrimaryAbility] = useState(ABILITIES.find((a) => a.label === detail("Primary ability"))?.key ?? "");
+  const [hitDie, setHitDie] = useState(initialEntry?.hitDie ?? "d8");
+  const [multiclassReq, setMulticlassReq] = useState(detail("Multiclass prerequisites"));
+  const [saves, setSaves] = useState<AbilityKey[]>(initialEntry?.saves ?? []);
   const [armor, setArmor] = useState<string[]>([]);
-  const [weapons, setWeapons] = useState<string[]>([]);
-  const [tools, setTools] = useState<string[]>([]);
-  const [skillChoices, setSkillChoices] = useState<string[]>([]);
-  const [skillCount, setSkillCount] = useState("");
-  const [equipment, setEquipment] = useState<Pair[]>([]);
-  const [currency, setCurrency] = useState("");
-  const [features, setFeatures] = useState<Pair[]>([]);
-  const [hasSpellcasting, setHasSpellcasting] = useState(false);
-  const [spellAbility, setSpellAbility] = useState("");
-  const [spellNotes, setSpellNotes] = useState("");
-  const [multiclassProfs, setMulticlassProfs] = useState<string[]>([]);
+  const [weapons, setWeapons] = useState<string[]>((initialEntry?.armorWeapons ?? "").split("\n").filter(Boolean));
+  const [tools, setTools] = useState<string[]>((initialEntry?.tools ?? "").split("\n").filter(Boolean));
+  const [skillChoices, setSkillChoices] = useState<string[]>(storedSkillLabels.map((label) => SKILLS.find((s) => s.label.toLowerCase() === label.toLowerCase())?.key).filter((key): key is string => !!key));
+  const [skillCount, setSkillCount] = useState(skillChoiceMatch?.[1] ?? "");
+  const [equipment, setEquipment] = useState<Pair[]>(storedEquipment);
+  const [currency, setCurrency] = useState(detail("Starting currency"));
+  const [features, setFeatures] = useState<Pair[]>(storedFeatures);
+  const [hasSpellcasting, setHasSpellcasting] = useState(Boolean(initialEntry?.spellcasting || spellcastingTrait));
+  const [spellAbility, setSpellAbility] = useState(initialEntry?.spellcasting ?? "");
+  const [spellNotes, setSpellNotes] = useState(spellcastingTrait?.description ?? "");
+  const [multiclassProfs, setMulticlassProfs] = useState<string[]>(detail("Multiclass proficiencies").split(";").map((v) => v.trim()).filter(Boolean));
 
   const saveAbility = ABILITIES.find((a) => a.key === primaryAbility || a.label.toLowerCase() === spellAbility.toLowerCase())?.key;
   const skillChoicesText = [skillCount.trim() && `Choose ${skillCount.trim()}`, skillChoices.map((k) => SKILLS.find((s) => s.key === k)?.label).filter(Boolean).join(", ")].filter(Boolean).join(": ");
   const entry: CatalogEntry = {
-    id: `initial:class:${name.trim().toLowerCase()}`, source: "homebrew", category: "class", name: name.trim(), description,
+    id: initialEntry?.id ?? `initial:class:${name.trim().toLowerCase()}`, source: "homebrew", category: "class", name: name.trim(), description,
     ...(hitDie ? { hitDie } : {}), ...(hasSpellcasting && saveAbility ? { spellcasting: saveAbility } : {}),
     saves, ...(skillChoicesText ? { skillChoices: skillChoicesText } : {}),
     armorWeapons: [...nonEmpty(armor), ...nonEmpty(weapons)].join("\n"), tools: nonEmpty(tools).join("\n"),
@@ -341,7 +362,7 @@ export function CustomClassForm({ onSave, onCancel }: { onSave: (e: CatalogEntry
     ].filter((d): d is [string, string] => !!d),
   };
   return (
-    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave(entry); }}>
+    <form className="flex flex-col gap-4" onKeyDown={advanceOnEnter} onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave(entry); }}>
       <Text label="Class name (required)" value={name} onChange={setName} placeholder="e.g. Runecaster" />
       <Text label="Description" value={description} onChange={setDescription} multiline />
       <Collapsible title="General and initial proficiencies" defaultOpen>

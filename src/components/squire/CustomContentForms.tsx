@@ -1,6 +1,5 @@
 // Dedicated editors for custom (homebrew) race, subrace, class, subclass and background content.
-// Each produces a CatalogEntry that is applied to the character; nothing is saved to the global
-// homebrew catalog unless the user later chooses to from the catalog browser.
+// Each produces a structured CatalogEntry that is saved to the shared homebrew catalog and can be reused by every character.
 import { useState, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { ABILITIES, SKILLS, type AbilityKey } from "@/lib/character";

@@ -1,7 +1,7 @@
 import { useCallback, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ABILITIES, SKILLS, newCharacter, type AbilityKey, type Character } from "@/lib/character";
-import { applyInitialSetup, type CatalogEntry } from "@/lib/catalog";
+import { allEntries, applyInitialSetup, homebrewStore, useHomebrew, type CatalogEntry } from "@/lib/catalog";
 import { SRD, SUBCLASS_LEVELS } from "@/lib/srd";
 import { resizeImage } from "./CharacterForm";
 import { TextField } from "./fields";
@@ -12,8 +12,8 @@ import { InitialSpellSelection, applyInitialSpellSelection, type InitialSpellSel
 
 const CUSTOM = "custom:";
 const ALIGNMENTS = ["Lawful Good", "Neutral Good", "Chaotic Good", "Lawful Neutral", "True Neutral", "Chaotic Neutral", "Lawful Evil", "Neutral Evil", "Chaotic Evil", "Unaligned"];
-const of = (category: string, parent?: string) =>
-  SRD.filter((e) => e.category === category && (!parent || e.parent === parent)).map((e) => e.name).sort((a, b) => a.localeCompare(b));
+const of = (catalog: CatalogEntry[], category: string, parent?: string) =>
+  catalog.filter((e) => e.category === category && (!parent || e.parent === parent)).map((e) => e.name).sort((a, b) => a.localeCompare(b));
 const classSkillChoices = (entry: CatalogEntry | undefined) => {
   const raw = entry?.skillChoices ?? "";
   const match = raw.match(/choose\s+(?:any\s+)?(\d+)/i);
@@ -47,6 +47,8 @@ function ChoiceField({ label, options, value, onChange, allowEmpty, allowCustom 
 }
 
 export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }: { open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (c: Character) => void; initialValues?: { name?: string; className?: string; race?: string; subrace?: string; level?: number; subclass?: string; classSkills?: string[]; equipmentSelections?: Record<string, string[]>; abilityChoices?: AbilityKey[]; hitPoints?: HitPointResult; spellSelections?: InitialSpellSelectionData[]; background?: string; alignment?: string; abilityScores?: Partial<Record<AbilityKey, number>>; abilityMethod?: "manual" | "rolling" | "pointBuy" | "standardArray"; abilityRollTotals?: number[] } }) {
+  const homebrew = useHomebrew();
+  const catalog = useMemo(() => allEntries(homebrew), [homebrew]);
   const [name, setName] = useState(initialValues?.name ?? "");
   const [image, setImage] = useState("");
   const [race, setRace] = useState(initialValues?.race ?? "");
@@ -71,24 +73,24 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
   const [abilityMethod, setAbilityMethod] = useState<"manual" | "rolling" | "pointBuy" | "standardArray">(initialValues?.abilityMethod ?? "standardArray");
   const [abilityConfirmed, setAbilityConfirmed] = useState(Boolean(initialValues?.abilityScores && ABILITIES.every((ability) => Number(initialValues.abilityScores?.[ability.key]) > 0)));
   const [customForm, setCustomForm] = useState<CustomCategory | null>(null);
-  // Full custom entries produced by the dedicated editors (character-specific; never added to the global catalog).
+  // Keep the just-saved entries locally so the current form can immediately apply them.
   const [customEntries, setCustomEntries] = useState<Partial<Record<CustomCategory, CatalogEntry>>>({});
   const isCustom = (v: string) => v === "" || v.startsWith(CUSTOM);
 
-  const races = useMemo(() => of("race"), []);
-  const classes = useMemo(() => of("class"), []);
-  const backgrounds = useMemo(() => of("background"), []);
-  const subraces = useMemo(() => (isCustom(race) ? [] : of("subrace", race)), [race]);
-  const subclasses = useMemo(() => (isCustom(cls) ? [] : of("subclass", cls)), [cls]);
-  const primaryClassEntry = customEntries.class ?? SRD.find((e) => e.category === "class" && e.name === cls);
+  const races = useMemo(() => of(catalog, "race"), [catalog]);
+  const classes = useMemo(() => of(catalog, "class"), [catalog]);
+  const backgrounds = useMemo(() => of(catalog, "background"), [catalog]);
+  const subraces = useMemo(() => (isCustom(race) ? [] : of(catalog, "subrace", race)), [catalog, race]);
+  const subclasses = useMemo(() => (isCustom(cls) ? [] : of(catalog, "subclass", cls)), [catalog, cls]);
+  const primaryClassEntry = customEntries.class ?? catalog.find((e) => e.category === "class" && e.name === cls);
   const primarySkillChoice = classSkillChoices(primaryClassEntry);
   const startingEquipment = primaryClassEntry?.startingEquipment;
   const primarySkillCount = primarySkillChoice.count;
-  const isClassCustom = cls.startsWith(CUSTOM);
+  const isClassCustom = cls.startsWith(CUSTOM) || primaryClassEntry?.source === "homebrew";
   const subclassLevel = isClassCustom || customEntries.class ? 1 : SUBCLASS_LEVELS[cls] ?? 3;
   const canChooseSubclass = isClassCustom || !!customEntries.class || (Number.parseInt(level, 10) >= subclassLevel && subclasses.length > 0);
-  const raceAbilityEntry = race.startsWith(CUSTOM) ? customEntries.race : SRD.find((e) => e.category === "race" && e.name === race);
-  const subraceAbilityEntry = subrace.startsWith(CUSTOM) ? customEntries.subrace : SRD.find((e) => e.category === "subrace" && e.name === subrace);
+  const raceAbilityEntry = race.startsWith(CUSTOM) ? customEntries.race : catalog.find((e) => e.category === "race" && e.name === race);
+  const subraceAbilityEntry = subrace.startsWith(CUSTOM) ? customEntries.subrace : catalog.find((e) => e.category === "subrace" && e.name === subrace);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -115,7 +117,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
           subrace: isCustom(race) ? "" : subrace,
           className: cls,
           classLevel: level,
-          additionalClasses: additionalClasses.map((entry) => ({ ...entry, entry: SRD.find((e) => e.category === "class" && e.name === entry.name), subclassEntry: SRD.find((e) => e.category === "subclass" && e.name === entry.subclass) })),
+          additionalClasses: additionalClasses.map((entry) => ({ ...entry, entry: catalog.find((e) => e.category === "class" && e.name === entry.name), subclassEntry: catalog.find((e) => e.category === "subclass" && e.name === entry.subclass) })),
           classSkills,
           startingEquipmentSelections,
           hitPoints,
@@ -153,7 +155,8 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
   };
   const customSaved = (entry: CatalogEntry | undefined, cat: CustomCategory) => {
     if (!entry) return;
-    setCustomEntries((m) => ({ ...m, [cat]: entry }));
+    const saved = homebrewStore.upsert(entry);
+    setCustomEntries((m) => ({ ...m, [cat]: saved }));
     setCustomForm(null);
   };
   const parentRaces = useMemo(() => [...races, ...customEntries.race?.name ? [customEntries.race.name] : []], [races, customEntries.race]);
@@ -385,11 +388,11 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
           />
 
           {abilityConfirmed && cls && (() => {
-            const primaryEntry = customEntries.class ?? SRD.find((e) => e.category === "class" && e.name === cls);
+            const primaryEntry = customEntries.class ?? catalog.find((e) => e.category === "class" && e.name === cls);
             const allClasses = [
               { className: primaryEntry?.name ?? cls.replace(CUSTOM, ""), level: Number(level), hitDie: primaryEntry?.hitDie ?? "d8" },
               ...additionalClasses.filter((entry) => entry.name).map((entry) => {
-                const catalogEntry = SRD.find((e) => e.category === "class" && e.name === entry.name);
+                const catalogEntry = catalog.find((e) => e.category === "class" && e.name === entry.name);
                 return { className: entry.name, level: Number(entry.level), hitDie: catalogEntry?.hitDie ?? "d8" };
               }),
             ];

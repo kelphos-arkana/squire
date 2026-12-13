@@ -51,9 +51,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
   const catalog = useMemo(() => allEntries(homebrew), [homebrew]);
   const [srdNoticeAccepted, setSrdNoticeAccepted] = useState(false);
   useEffect(() => {
-    if (!open) { setSrdNoticeAccepted(false); return; }
-    const timeout = window.setTimeout(() => setSrdNoticeAccepted(true), 5000);
-    return () => window.clearTimeout(timeout);
+    if (!open) setSrdNoticeAccepted(false);
   }, [open]);
   const [name, setName] = useState(initialValues?.name ?? "");
   const [image, setImage] = useState("");
@@ -229,11 +227,12 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
     <Dialog open={open && !srdNoticeAccepted} onOpenChange={(next) => { if (!next) onOpenChange(false); }}>
       <DialogContent onInteractOutside={(event) => event.preventDefault()} onEscapeKeyDown={(event) => event.preventDefault()} className="rounded-none border-2 border-foreground">
         <DialogHeader>
-          <DialogTitle className="font-display text-3xl">About character options</DialogTitle>
-          <DialogDescription>The selectable options in character creation are those included in the D&amp;D 5e SRD. If you want to use an option that is not listed, create it as <strong>Custom (Name)</strong>. Custom options are saved in your shared catalog so you can reuse them with other characters.</DialogDescription>
+          <DialogTitle className="font-display text-3xl">Antes de crear tu personaje</DialogTitle>
+          <DialogDescription className="text-lg leading-relaxed">
+            Las opciones incluidas son las del D&amp;D 5e SRD. ¿No encuentras una raza, clase u otra opción? Puedes crearla como <strong>Custom</strong>. Se guardará para reutilizarla con otros personajes.
+          </DialogDescription>
         </DialogHeader>
-        <p className="text-sm text-muted-foreground">This message will close automatically in 5 seconds.</p>
-        <button type="button" className="squire-btn squire-btn-primary min-h-12 justify-center" onClick={() => setSrdNoticeAccepted(true)}>Lo entiendo</button>
+        <button type="button" className="squire-btn squire-btn-primary min-h-14 justify-center text-lg" onClick={() => setSrdNoticeAccepted(true)}>Lo entiendo</button>
       </DialogContent>
     </Dialog>
     <Dialog open={open && srdNoticeAccepted} onOpenChange={onOpenChange}>

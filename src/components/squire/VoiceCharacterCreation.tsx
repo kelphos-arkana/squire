@@ -453,18 +453,18 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
   return (
     <>
     <Dialog open={open && !srdNoticeAccepted} onOpenChange={(next) => { if (!next) close(); }}>
-      <DialogContent onInteractOutside={(event) => event.preventDefault()} onEscapeKeyDown={(event) => event.preventDefault()} className="rounded-none border-2 border-foreground">
+      <DialogContent onInteractOutside={(event) => event.preventDefault()} onEscapeKeyDown={(event) => event.preventDefault()} className="w-[calc(100vw-2rem)] max-w-2xl rounded-none border-4 border-foreground p-6 sm:p-8">
         <DialogHeader>
-          <DialogTitle className="font-display text-3xl">Antes de crear tu personaje</DialogTitle>
-          <DialogDescription className="text-lg leading-relaxed">
+          <DialogTitle className="font-display text-4xl sm:text-5xl leading-tight">Antes de crear tu personaje</DialogTitle>
+          <DialogDescription className="text-2xl sm:text-3xl font-medium leading-relaxed">
             Las opciones incluidas son las del D&amp;D 5e SRD. ¿No encuentras una raza, clase u otra opción? Puedes crearla como <strong>Custom</strong>. Se guardará para reutilizarla con otros personajes.
           </DialogDescription>
         </DialogHeader>
-        <p className="text-base">Di <strong>«Lo entiendo»</strong> o toca el botón para continuar.</p>
-        <button type="button" onClick={startListening} className="squire-btn min-h-14 justify-center text-lg" disabled={listening}>
+        <p className="text-xl sm:text-2xl font-medium leading-relaxed">Di <strong>«Lo entiendo»</strong> o toca el botón para continuar.</p>
+        <button type="button" onClick={startListening} className="squire-btn min-h-16 justify-center text-xl sm:text-2xl" disabled={listening}>
           <Mic aria-hidden className="size-5" /> {listening ? "Escuchando…" : "Decir «Lo entiendo»"}
         </button>
-        <button type="button" className="squire-btn squire-btn-primary min-h-14 justify-center text-lg" onClick={() => setSrdNoticeAccepted(true)}>Lo entiendo</button>
+        <button type="button" className="squire-btn squire-btn-primary min-h-16 justify-center text-xl sm:text-2xl" onClick={() => setSrdNoticeAccepted(true)}>Lo entiendo</button>
       </DialogContent>
     </Dialog>
     <Dialog open={open && srdNoticeAccepted} onOpenChange={(next) => { if (!next) close(); }}>

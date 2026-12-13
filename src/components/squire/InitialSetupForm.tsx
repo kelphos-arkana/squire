@@ -168,7 +168,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
   const spellClassChoices = useMemo(() => [
     { className: primaryClassEntry?.name ?? cls.replace(CUSTOM, ""), level: Number(level), spellcasting: primaryClassEntry?.spellcasting },
     ...additionalClasses.filter((entry) => entry.name).map((entry) => {
-      const catalogClass = SRD.find((item) => item.category === "class" && item.name === entry.name);
+      const catalogClass = catalog.find((item) => item.category === "class" && item.name === entry.name);
       return { className: entry.name, level: Number(entry.level), spellcasting: catalogClass?.spellcasting };
     }),
   ], [primaryClassEntry, cls, level, additionalClasses]);
@@ -280,7 +280,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
                   <label className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{entry.name} subclass (from level {SUBCLASS_LEVELS[entry.name]})</label>
                   <select className="squire-input" value={entry.subclass} onChange={(event) => setAdditionalClasses((items) => items.map((item, i) => i === index ? { ...item, subclass: event.target.value } : item))}>
                     <option value="">—</option>
-                    {of("subclass", entry.name).map((option) => <option key={option} value={option}>{option}</option>)}
+                    {of(catalog, "subclass", entry.name).map((option) => <option key={option} value={option}>{option}</option>)}
                   </select>
                 </div>
               )}

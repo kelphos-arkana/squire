@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Languages, Mic, Square } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { SRD, SUBCLASS_LEVELS } from "@/lib/srd";
+import { SUBCLASS_LEVELS } from "@/lib/srd";
 import { SKILLS } from "@/lib/character";
 import type { CatalogEntry } from "@/lib/catalog";
 import type { HitPointResult } from "./HitPointSetup";
@@ -315,7 +315,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       else finish(next);
       return;
     }
-    if (current === "level") { const level = parseSpokenScore(text); if (!Number.isInteger(level) || level < 1 || level > 20) { speak("Choose a class level from 1 to 20."); return; } const next = { ...draftRef.current, level, subclass: "" }; updateDraft(next); const subclassLevel = catalogEntries().find((entry) => entry.category === "class" && entry.name === next.className)?.source === "homebrew" ? 1 : SUBCLASS_LEVELS[next.className] ?? 3; prompt(nextStep("level")); return; }
+    if (current === "level") { const level = parseSpokenScore(text); if (!Number.isInteger(level) || level < 1 || level > 20) { speak("Choose a class level from 1 to 20."); return; } const next = { ...draftRef.current, level, subclass: "" }; updateDraft(next); prompt(nextStep("level")); return; }
     if (current === "class" || current === "race" || current === "subrace" || current === "background" || current === "alignment" || current === "subclass") {
       const choices = choicesFor(current, draftRef.current);
       const selected = (optionIndex >= 0 ? choices[optionIndex] : undefined) ?? choices.find((choice) => normalize(choice) === text)

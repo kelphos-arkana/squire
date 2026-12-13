@@ -183,7 +183,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
 
   if (customForm === "race") {
     return <Dialog open onOpenChange={(o) => !o && setCustomForm(null)}><DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
-      <DialogHeader><DialogTitle className="font-display text-3xl">Define custom race</DialogTitle><DialogDescription>All fields are optional except the name. This content is saved with this character only.</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle className="font-display text-3xl">Define custom race</DialogTitle><DialogDescription>All fields are optional except the name. This custom option is saved in your shared catalog and can be reused with other characters.</DialogDescription></DialogHeader>
       <CustomRaceForm onCancel={() => setCustomForm(null)} onSave={(e) => customSaved(e, "race")} />
     </DialogContent></Dialog>;
   }
@@ -224,6 +224,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
         <DialogHeader>
           <DialogTitle className="font-display text-3xl">New character</DialogTitle>
           <DialogDescription>Set up your character's identity. You can change everything later on the character sheet.</DialogDescription>
+          <p className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">The selectable options below are those included in the D&amp;D 5e SRD. If you want to use an option that is not listed, create it as <strong>Custom (Name)</strong>. Custom options are saved in your shared catalog so you can reuse them with other characters.</p>
         </DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <TextField label="Character name" value={name} onChange={(v) => { setName(v); setError(""); }} />

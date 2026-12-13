@@ -216,7 +216,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     }
     if (/^(help|ayuda)$/.test(text)) { speak("You can say your choice, Information, Options, Repeat, Go back, or Cancel creation."); return; }
 
-    const customMatch = text.match(/^(?:create|new|crear|nueva?) custom (race|subrace|class|subclass|background)$|^(?:crear|nueva?) (?:raza|subraza|clase|subclase|trasfondo) personalizada$/);
+    const customMatch = text.match(/^(?:create|new|crear|nueva?) custom (race|subrace|class|subclass|background)$|^(?:crear|nueva?) (raza|subraza|clase|subclase|trasfondo) personalizada$/);
     if (customMatch) {
       const aliases: Record<string, CustomCategory> = { race: "race", subrace: "subrace", class: "class", subclass: "subclass", background: "background", raza: "race", subraza: "subrace", clase: "class", subclase: "subclass", trasfondo: "background" };
       const category = aliases[customMatch[1] ?? customMatch[2] ?? ""];

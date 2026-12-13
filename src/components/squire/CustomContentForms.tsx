@@ -230,9 +230,9 @@ export function CustomRaceForm({ onSave, onCancel }: { onSave: (e: CatalogEntry)
   );
 }
 
-export function CustomSubraceForm({ onSave, onCancel, parentRaces }: { onSave: (e: CatalogEntry) => void; onCancel: () => void; parentRaces: string[] }) {
+export function CustomSubraceForm({ onSave, onCancel, parentRaces, initialParent = "" }: { onSave: (e: CatalogEntry) => void; onCancel: () => void; parentRaces: string[]; initialParent?: string }) {
   const [name, setName] = useState("");
-  const [parent, setParent] = useState("");
+  const [parent, setParent] = useState(initialParent);
   const [description, setDescription] = useState("");
   const [increases, setIncreases] = useState<Partial<Record<AbilityKey, string>>>({});
   const [movement, setMovement] = useState<string[]>([]);
@@ -409,9 +409,9 @@ export function CustomClassForm({ onSave, onCancel }: { onSave: (e: CatalogEntry
   );
 }
 
-export function CustomSubclassForm({ onSave, onCancel, parentClasses }: { onSave: (e: CatalogEntry) => void; onCancel: () => void; parentClasses: string[] }) {
+export function CustomSubclassForm({ onSave, onCancel, parentClasses, initialParent = "" }: { onSave: (e: CatalogEntry) => void; onCancel: () => void; parentClasses: string[]; initialParent?: string }) {
   const [name, setName] = useState("");
-  const [parent, setParent] = useState("");
+  const [parent, setParent] = useState(initialParent);
   const [description, setDescription] = useState("");
   const [level, setLevel] = useState("1");
   const [features, setFeatures] = useState<Pair[]>([]);

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Languages, Mic, Square } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { SRD, SUBCLASS_LEVELS } from "@/lib/srd";
+import { SUBCLASS_LEVELS } from "@/lib/srd";
 import { SKILLS } from "@/lib/character";
 import type { CatalogEntry } from "@/lib/catalog";
 import type { HitPointResult } from "./HitPointSetup";
@@ -9,9 +9,11 @@ import { allEntries, homebrewStore } from "@/lib/catalog";
 import { getSpellcastingProgress } from "@/lib/spell-progression";
 import { abilityModifier } from "@/lib/statistics";
 import type { InitialSpellSelectionData } from "./InitialSpellSelection";
+import { CustomRaceForm, CustomSubraceForm, CustomClassForm, CustomSubclassForm, CustomBackgroundForm } from "./CustomContentForms";
 
 type AbilityKey = "str" | "dex" | "con" | "int" | "wis" | "cha";
 type AbilityMethod = "manual" | "rolling" | "pointBuy" | "standardArray";
+type CustomCategory = "race" | "subrace" | "class" | "subclass" | "background";
 type Step = "name" | "class" | "race" | "subrace" | "background" | "alignment" | "level" | "subclass" | "skills" | "equipment" | "racialChoices" | "hitPointMethod" | "spellSelection" | "abilityMethod" | AbilityKey;
 export type VoiceCreationDraft = {
   name: string; className: string; race: string; subrace: string; background: string; alignment: string; level: number; subclass: string; classSkills: string[]; equipmentSelections: Record<string, string[]>; equipmentIndex: number; abilityChoices: AbilityKey[]; hitPoints?: HitPointResult; spellSelections: InitialSpellSelectionData[]; spellStage: "cantrips" | "main" | "prepared"; abilityAssigned: AbilityKey[];
@@ -49,19 +51,27 @@ const INFORMATION: Record<Step, string> = {
   cha: "Charisma measures confidence, presence and force of personality. Say a score between 3 and 20, or one of the available values for your chosen method.",
 };
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+const catalogEntries = () => allEntries(homebrewStore.list());
 const choicesFor = (step: Step, draft?: VoiceCreationDraft) => step === "class" || step === "race" || step === "background"
-  ? SRD.filter((entry) => entry.category === step).map((entry) => entry.name).sort((a, b) => a.localeCompare(b))
-  : step === "subrace" ? SRD.filter((entry) => entry.category === "subrace" && entry.parent === draft?.race).map((entry) => entry.name).sort()
-  : step === "subclass" ? SRD.filter((entry) => entry.category === "subclass" && entry.parent === draft?.className).map((entry) => entry.name).sort()
+  ? catalogEntries().filter((entry) => entry.category === step).map((entry) => entry.name).sort((a, b) => a.localeCompare(b))
+  : step === "subrace" ? catalogEntries().filter((entry) => entry.category === "subrace" && entry.parent === draft?.race).map((entry) => entry.name).sort()
+  : step === "subclass" ? catalogEntries().filter((entry) => entry.category === "subclass" && entry.parent === draft?.className).map((entry) => entry.name).sort()
   : step === "racialChoices" ? (() => { const bonus = draft ? racialChoiceInfo(draft) : undefined; return ["Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom", "Charisma"].filter((label) => !(bonus?.exclude ?? []).includes(({ Strength: "str", Dexterity: "dex", Constitution: "con", Intelligence: "int", Wisdom: "wis", Charisma: "cha" } as Record<string, AbilityKey>)[label])); })()
-  : step === "skills" ? (() => { const raw = SRD.find((entry) => entry.category === "class" && entry.name === draft?.className)?.skillChoices ?? ""; const listed = raw.includes(":") ? raw.slice(raw.indexOf(":") + 1).trim().split(",").map((name) => name.trim()) : []; return (listed.length ? listed.map((name) => SKILLS.find((skill) => skill.label.toLowerCase() === name.toLowerCase())?.label).filter((name): name is string => !!name) : SKILLS.map((skill) => skill.label)); })()
+  : step === "skills" ? (() => { const raw = catalogEntries().find((entry) => entry.category === "class" && entry.name === draft?.className)?.skillChoices ?? ""; const listed = raw.includes(":") ? raw.slice(raw.indexOf(":") + 1).trim().split(",").map((name) => name.trim()) : []; return (listed.length ? listed.map((name) => SKILLS.find((skill) => skill.label.toLowerCase() === name.toLowerCase())?.label).filter((name): name is string => !!name) : SKILLS.map((skill) => skill.label)); })()
   : step === "alignment" ? ALIGNMENTS : step === "abilityMethod" ? METHODS.map((method) => method.label) : [];
-const spellProgressFor = (draft: VoiceCreationDraft) => { const cls = SRD.find((entry) => entry.category === "class" && entry.name === draft.className); const ability = cls?.spellcasting ?? getSpellcastingProgress(draft.className, draft.level, 0).ability; const race = SRD.find((entry) => entry.category === "race" && entry.name === draft.race); const subrace = SRD.find((entry) => entry.category === "subrace" && entry.name === draft.subrace); const bonus = racialChoiceInfo(draft); const score = draft.abilityScores[ability] + (race?.abilityBonuses?.[ability] ?? 0) + (subrace?.abilityBonuses?.[ability] ?? 0) + (draft.abilityChoices.includes(ability) ? (bonus?.amount ?? 0) : 0); return getSpellcastingProgress(draft.className, draft.level, abilityModifier(score)); };
+const spellProgressFor = (draft: VoiceCreationDraft) => { const cls = catalogEntries().find((entry) => entry.category === "class" && entry.name === draft.className); const ability = cls?.spellcasting ?? getSpellcastingProgress(draft.className, draft.level, 0).ability; const race = catalogEntries().find((entry) => entry.category === "race" && entry.name === draft.race); const subrace = catalogEntries().find((entry) => entry.category === "subrace" && entry.name === draft.subrace); const bonus = racialChoiceInfo(draft); const score = draft.abilityScores[ability] + (race?.abilityBonuses?.[ability] ?? 0) + (subrace?.abilityBonuses?.[ability] ?? 0) + (draft.abilityChoices.includes(ability) ? (bonus?.amount ?? 0) : 0); return getSpellcastingProgress(draft.className, draft.level, abilityModifier(score)); };
 const spellCatalogFor = (draft: VoiceCreationDraft) => allEntries(homebrewStore.list()).filter((entry) => entry.category === "spell" && (entry.spell?.classes?.some((name) => name.toLowerCase() === draft.className.toLowerCase()) || (entry.source === "homebrew" && (entry.parent ?? "").toLowerCase() === draft.className.toLowerCase())));
-const racialChoiceInfo = (draft: VoiceCreationDraft) => { const race = SRD.find((entry) => entry.category === "race" && entry.name === draft.race); const subrace = SRD.find((entry) => entry.category === "subrace" && entry.name === draft.subrace); return race?.abilityBonusChoices ?? subrace?.abilityBonusChoices; };
+const racialChoiceInfo = (draft: VoiceCreationDraft) => { const race = catalogEntries().find((entry) => entry.category === "race" && entry.name === draft.race); const subrace = catalogEntries().find((entry) => entry.category === "subrace" && entry.name === draft.subrace); return race?.abilityBonusChoices ?? subrace?.abilityBonusChoices; };
 const SKILL_CHOICE_FALLBACK: Record<string, number> = { Barbarian: 2, Bard: 3, Cleric: 2, Druid: 2, Fighter: 2, Monk: 2, Paladin: 2, Ranger: 3, Rogue: 4, Sorcerer: 2, Warlock: 2, Wizard: 2 };
-const skillChoiceCount = (draft: VoiceCreationDraft) => { const raw = SRD.find((entry) => entry.category === "class" && entry.name === draft.className)?.skillChoices ?? ""; const match = raw.match(/(?:choose|select|pick)\s+(?:any\s+)?(\d+)/i) ?? raw.match(/any\s+(\d+)\s+skills?/i); return Number(match?.[1] ?? SKILL_CHOICE_FALLBACK[draft.className] ?? 0); };
-const equipmentChoicesFor = (draft: VoiceCreationDraft) => SRD.find((entry) => entry.category === "class" && entry.name === draft.className)?.startingEquipment?.choices ?? [];
+const skillChoiceCount = (draft: VoiceCreationDraft) => { const raw = catalogEntries().find((entry) => entry.category === "class" && entry.name === draft.className)?.skillChoices ?? ""; const match = raw.match(/(?:choose|select|pick)\s+(?:any\s+)?(\d+)/i) ?? raw.match(/any\s+(\d+)\s+skills?/i); return Number(match?.[1] ?? SKILL_CHOICE_FALLBACK[draft.className] ?? 0); };
+const equipmentChoicesFor = (draft: VoiceCreationDraft) => catalogEntries().find((entry) => entry.category === "class" && entry.name === draft.className)?.startingEquipment?.choices ?? [];
+const subclassLevelFor = (className: string) => {
+  const customLevels = catalogEntries().filter((entry) => entry.category === "subclass" && entry.parent === className)
+    .map((entry) => Number.parseInt(entry.details?.find(([label]) => label === "Subclass selection level")?.[1] ?? "1", 10))
+    .filter((level) => Number.isFinite(level) && level >= 1 && level <= 20);
+  if (customLevels.length) return Math.min(...customLevels);
+  return catalogEntries().find((entry) => entry.category === "class" && entry.name === className)?.source === "homebrew" ? 1 : SUBCLASS_LEVELS[className] ?? 3;
+};
 const currentEquipmentState = (draft: VoiceCreationDraft) => { const choice = equipmentChoicesFor(draft)[draft.equipmentIndex]; if (!choice) return null; const selected = draft.equipmentSelections[choice.id] ?? []; const option = choice.options?.find((item) => item.label === selected[0]); const pickFrom = option?.pickFrom ?? choice.pickFrom; const pickCount = option?.pickCount ?? choice.pickCount ?? 1; if (choice.options && !selected[0]) return { choice, selected, options: choice.options.map((item) => item.label), prompt: choice.prompt, offset: 0, needed: 1 }; if (pickFrom && selected.slice(choice.options ? 1 : 0).length < pickCount) return { choice, selected, options: pickFrom, prompt: "Choose " + (pickCount > 1 ? pickCount + " items" : "one item") + " for " + choice.prompt, offset: choice.options ? 1 : 0, needed: pickCount }; return { choice, selected, options: [], prompt: choice.prompt, offset: 0, needed: 0 }; };
 const costs: Record<number, number> = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
 const remainingAbilityOptions = (draft: VoiceCreationDraft, current: AbilityKey) => {
@@ -110,6 +120,7 @@ type SpeechWindow = Window & { SpeechRecognition?: new () => Recognition; webkit
 
 export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props) {
   const [step, setStep] = useState<Step>("name");
+  const [customCategory, setCustomCategory] = useState<CustomCategory | null>(null);
   const [draft, setDraft] = useState<VoiceCreationDraft>({
     name: "", className: "", race: "", subrace: "", background: "", alignment: "", level: 1, subclass: "", classSkills: [], equipmentSelections: {}, equipmentIndex: 0, abilityChoices: [], spellSelections: [], spellStage: "cantrips", abilityAssigned: [], abilityMethod: "standardArray",
     abilityScores: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 }, abilityRollTotals: [],
@@ -143,7 +154,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     window.speechSynthesis.speak(utterance);
   };
   const updateDraft = (next: VoiceCreationDraft) => { draftRef.current = next; setDraft(next); };
-  const dynamicSteps = (value = draftRef.current): Step[] => ["name", "class", "race", ...(choicesFor("subrace", value).length ? ["subrace" as Step] : []), "background", "alignment", "level", ...(value.level >= (SUBCLASS_LEVELS[value.className] ?? 3) && choicesFor("subclass", value).length ? ["subclass" as Step] : []), ...(skillChoiceCount(value) > 0 ? ["skills" as Step] : []), ...(equipmentChoicesFor(value).length ? ["equipment" as Step] : []), "abilityMethod", "str", "dex", "con", "int", "wis", "cha", ...(racialChoiceInfo(value)?.count ? ["racialChoices" as Step] : []), "hitPointMethod", ...(spellProgressFor(value).mode !== "none" ? ["spellSelection" as Step] : [])];
+  const dynamicSteps = (value = draftRef.current): Step[] => ["name", "class", "race", ...(choicesFor("subrace", value).length ? ["subrace" as Step] : []), "background", "alignment", "level", ...(value.level >= subclassLevelFor(value.className) && choicesFor("subclass", value).length ? ["subclass" as Step] : []), ...(skillChoiceCount(value) > 0 ? ["skills" as Step] : []), ...(equipmentChoicesFor(value).length ? ["equipment" as Step] : []), "abilityMethod", "str", "dex", "con", "int", "wis", "cha", ...(racialChoiceInfo(value)?.count ? ["racialChoices" as Step] : []), "hitPointMethod", ...(spellProgressFor(value).mode !== "none" ? ["spellSelection" as Step] : [])];
   const nextStep = (current: Step) => { const list = dynamicSteps(); return list[Math.min(list.length - 1, list.indexOf(current) + 1)]; };
   const previousStep = (current: Step) => { const list = dynamicSteps(); return list[Math.max(0, list.indexOf(current) - 1)]; };
   const prompt = (next: Step) => {
@@ -212,6 +223,19 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     }
     if (/^(help|ayuda)$/.test(text)) { speak("You can say your choice, Information, Options, Repeat, Go back, or Cancel creation."); return; }
 
+    const customMatch = text.match(/^(?:create|new|crear|nueva?) custom (race|subrace|class|subclass|background)$|^(?:crear|nueva?) (raza|subraza|clase|subclase|trasfondo) personalizada$/);
+    if (customMatch) {
+      const aliases: Record<string, CustomCategory> = { race: "race", subrace: "subrace", class: "class", subclass: "subclass", background: "background", raza: "race", subraza: "subrace", clase: "class", subclase: "subclass", trasfondo: "background" };
+      const category = aliases[customMatch[1] ?? customMatch[2] ?? ""];
+      if (category && stepRef.current === category) {
+        setCustomCategory(category);
+        speak("Opening the custom " + category + " editor.");
+      } else {
+        speak("You can create a custom entry for the current step by saying Create custom " + stepRef.current + ".");
+      }
+      return;
+    }
+
     const current = stepRef.current;
     const remainingSkillOptions = choicesFor("skills", draftRef.current).filter((skill) => !draftRef.current.classSkills.some((key) => SKILLS.find((entry) => entry.key === key)?.label === skill));
     const remainingRacialOptions = choicesFor("racialChoices", draftRef.current).filter((label) => !draftRef.current.abilityChoices.includes(({ Strength: "str", Dexterity: "dex", Constitution: "con", Intelligence: "int", Wisdom: "wis", Charisma: "cha" } as Record<string, AbilityKey>)[label]));
@@ -273,11 +297,11 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
           ? "rolling"
           : null;
       if (!method) { speak("Please choose Average or Roll hit dice."); return; }
-      const classEntry = SRD.find((entry) => entry.category === "class" && entry.name === draftRef.current.className);
+      const classEntry = catalogEntries().find((entry) => entry.category === "class" && entry.name === draftRef.current.className);
       const hitDie = classEntry?.hitDie ?? "d8";
       const dieSides = Math.max(2, Number.parseInt(hitDie.replace(/[^0-9]/g, ""), 10) || 8);
-      const raceEntry = SRD.find((entry) => entry.category === "race" && entry.name === draftRef.current.race);
-      const subraceEntry = SRD.find((entry) => entry.category === "subrace" && entry.name === draftRef.current.subrace);
+      const raceEntry = catalogEntries().find((entry) => entry.category === "race" && entry.name === draftRef.current.race);
+      const subraceEntry = catalogEntries().find((entry) => entry.category === "subrace" && entry.name === draftRef.current.subrace);
       const bonusInfo = racialChoiceInfo(draftRef.current);
       const conScore = draftRef.current.abilityScores.con
         + (raceEntry?.abilityBonuses?.con ?? 0)
@@ -311,7 +335,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
       else finish(next);
       return;
     }
-    if (current === "level") { const level = parseSpokenScore(text); if (!Number.isInteger(level) || level < 1 || level > 20) { speak("Choose a class level from 1 to 20."); return; } const next = { ...draftRef.current, level, subclass: "" }; updateDraft(next); const subclassLevel = SUBCLASS_LEVELS[next.className] ?? 3; prompt(nextStep("level")); return; }
+    if (current === "level") { const level = parseSpokenScore(text); if (!Number.isInteger(level) || level < 1 || level > 20) { speak("Choose a class level from 1 to 20."); return; } const next = { ...draftRef.current, level, subclass: "" }; updateDraft(next); prompt(nextStep("level")); return; }
     if (current === "class" || current === "race" || current === "subrace" || current === "background" || current === "alignment" || current === "subclass") {
       const choices = choicesFor(current, draftRef.current);
       const selected = (optionIndex >= 0 ? choices[optionIndex] : undefined) ?? choices.find((choice) => normalize(choice) === text)
@@ -374,6 +398,17 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
     prompt("class");
   };
 
+  const saveCustomEntry = (entry: CatalogEntry) => {
+    const category = customCategory;
+    if (!category) return;
+    homebrewStore.upsert(entry);
+    const key = category === "class" ? "className" : category;
+    const next = { ...draftRef.current, [key]: entry.name, ...(category === "class" ? { subclass: "" } : {}) };
+    updateDraft(next);
+    setCustomCategory(null);
+    prompt(nextStep(category));
+  };
+
   const startListening = () => {
     const Constructor = (window as SpeechWindow).SpeechRecognition ?? (window as SpeechWindow).webkitSpeechRecognition;
     if (!Constructor) { setError("Speech recognition is unavailable. Try the latest Chrome on Android."); return; }
@@ -420,6 +455,11 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
             {listening ? <Square aria-hidden className="size-6" /> : <Mic aria-hidden className="size-6" />}
             {listening ? "Listening" : "A la orden"}
           </button>
+          {(["class", "race", "subrace", "subclass", "background"] as const).includes(step as CustomCategory) && (
+            <button type="button" className="squire-btn self-start" onClick={() => setCustomCategory(step as CustomCategory)}>
+              Create custom {step}
+            </button>
+          )}
           {step === "name" && (
             <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
               <label htmlFor="voice-character-name" className="font-semibold">Or type the character name</label>
@@ -438,6 +478,19 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
             <Languages aria-hidden className="size-4" /> {language === "en-US" ? "English" : "Español"}
           </button>
         </div>
+      </DialogContent>
+    </Dialog>
+    <Dialog open={!!customCategory} onOpenChange={(nextOpen) => { if (!nextOpen) setCustomCategory(null); }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
+        <DialogHeader>
+          <DialogTitle className="font-display text-3xl">Create custom {customCategory ?? "content"}</DialogTitle>
+          <DialogDescription>This entry will be saved to your shared Squire homebrew catalog and can be reused for other characters.</DialogDescription>
+        </DialogHeader>
+        {customCategory === "race" && <CustomRaceForm onCancel={() => setCustomCategory(null)} onSave={saveCustomEntry} />}
+        {customCategory === "subrace" && <CustomSubraceForm parentRaces={catalogEntries().filter((entry) => entry.category === "race").map((entry) => entry.name)} initialParent={draftRef.current.race} onCancel={() => setCustomCategory(null)} onSave={saveCustomEntry} />}
+        {customCategory === "class" && <CustomClassForm onCancel={() => setCustomCategory(null)} onSave={saveCustomEntry} />}
+        {customCategory === "subclass" && <CustomSubclassForm parentClasses={catalogEntries().filter((entry) => entry.category === "class").map((entry) => entry.name)} initialParent={draftRef.current.className} onCancel={() => setCustomCategory(null)} onSave={saveCustomEntry} />}
+        {customCategory === "background" && <CustomBackgroundForm onCancel={() => setCustomCategory(null)} onSave={saveCustomEntry} />}
       </DialogContent>
     </Dialog>
   );

@@ -1,6 +1,5 @@
 // Dedicated editors for custom (homebrew) race, subrace, class, subclass and background content.
-// Each produces a CatalogEntry that is applied to the character; nothing is saved to the global
-// homebrew catalog unless the user later chooses to from the catalog browser.
+// Each produces a structured CatalogEntry that is saved to the shared homebrew catalog and can be reused by every character.
 import { useState, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { ABILITIES, SKILLS, type AbilityKey } from "@/lib/character";
@@ -231,9 +230,9 @@ export function CustomRaceForm({ onSave, onCancel }: { onSave: (e: CatalogEntry)
   );
 }
 
-export function CustomSubraceForm({ onSave, onCancel, parentRaces }: { onSave: (e: CatalogEntry) => void; onCancel: () => void; parentRaces: string[] }) {
+export function CustomSubraceForm({ onSave, onCancel, parentRaces, initialParent = "" }: { onSave: (e: CatalogEntry) => void; onCancel: () => void; parentRaces: string[]; initialParent?: string }) {
   const [name, setName] = useState("");
-  const [parent, setParent] = useState("");
+  const [parent, setParent] = useState(initialParent);
   const [description, setDescription] = useState("");
   const [increases, setIncreases] = useState<Partial<Record<AbilityKey, string>>>({});
   const [movement, setMovement] = useState<string[]>([]);
@@ -410,9 +409,9 @@ export function CustomClassForm({ onSave, onCancel }: { onSave: (e: CatalogEntry
   );
 }
 
-export function CustomSubclassForm({ onSave, onCancel, parentClasses }: { onSave: (e: CatalogEntry) => void; onCancel: () => void; parentClasses: string[] }) {
+export function CustomSubclassForm({ onSave, onCancel, parentClasses, initialParent = "" }: { onSave: (e: CatalogEntry) => void; onCancel: () => void; parentClasses: string[]; initialParent?: string }) {
   const [name, setName] = useState("");
-  const [parent, setParent] = useState("");
+  const [parent, setParent] = useState(initialParent);
   const [description, setDescription] = useState("");
   const [level, setLevel] = useState("1");
   const [features, setFeatures] = useState<Pair[]>([]);

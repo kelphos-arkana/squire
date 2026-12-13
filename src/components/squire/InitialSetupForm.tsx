@@ -2,7 +2,7 @@ import { useCallback, useId, useMemo, useRef, useState, type FormEvent } from "r
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ABILITIES, SKILLS, newCharacter, type AbilityKey, type Character } from "@/lib/character";
 import { allEntries, applyInitialSetup, homebrewStore, useHomebrew, type CatalogEntry } from "@/lib/catalog";
-import { SRD, SUBCLASS_LEVELS } from "@/lib/srd";
+import { SUBCLASS_LEVELS } from "@/lib/srd";
 import { resizeImage } from "./CharacterForm";
 import { TextField } from "./fields";
 import { CustomRaceForm, CustomSubraceForm, CustomClassForm, CustomSubclassForm, CustomBackgroundForm } from "./CustomContentForms";

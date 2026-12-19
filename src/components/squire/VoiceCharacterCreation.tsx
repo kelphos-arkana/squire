@@ -10,6 +10,7 @@ import { getSpellcastingProgress } from "@/lib/spell-progression";
 import { abilityModifier } from "@/lib/statistics";
 import type { InitialSpellSelectionData } from "./InitialSpellSelection";
 import { CustomRaceForm, CustomSubraceForm, CustomClassForm, CustomSubclassForm, CustomBackgroundForm } from "./CustomContentForms";
+import { CustomContentManager } from "./CustomContentManager";
 
 type AbilityKey = "str" | "dex" | "con" | "int" | "wis" | "cha";
 type AbilityMethod = "manual" | "rolling" | "pointBuy" | "standardArray";
@@ -125,6 +126,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
   }, [open]);
   const [step, setStep] = useState<Step>("name");
   const [customCategory, setCustomCategory] = useState<CustomCategory | null>(null);
+  const [customManagerOpen, setCustomManagerOpen] = useState(false);
   const [draft, setDraft] = useState<VoiceCreationDraft>({
     name: "", className: "", race: "", subrace: "", background: "", alignment: "", level: 1, subclass: "", classSkills: [], equipmentSelections: {}, equipmentIndex: 0, abilityChoices: [], spellSelections: [], spellStage: "cantrips", abilityAssigned: [], abilityMethod: "standardArray",
     abilityScores: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 }, abilityRollTotals: [],
@@ -413,7 +415,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
   const saveCustomEntry = (entry: CatalogEntry) => {
     const category = customCategory;
     if (!category) return;
-    homebrewStore.upsert(entry);
+    homebrewStore.upsert({ ...entry, category });
     const key = category === "class" ? "className" : category;
     const next = { ...draftRef.current, [key]: entry.name, ...(category === "class" ? { subclass: "" } : {}) };
     updateDraft(next);
@@ -501,6 +503,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
             <button type="button" className="squire-btn" onClick={() => step === "name" ? speak("Say the name you want for your character.") : ABILITIES.some((ability) => ability.key === step) ? prompt(step) : speak("Available options are: " + numberedOptions(options) + ". Say the option number or its name.")}>Options</button>
             <button type="button" className="squire-btn" onClick={() => prompt(step)}>Repeat</button>
           </div>
+          <button type="button" className="squire-btn self-start" onClick={() => setCustomManagerOpen(true)}>Manage saved custom content</button>
           <button type="button" className="squire-btn self-start" onClick={close}>Cancel creation</button>
           <button type="button" aria-label="Change voice language" className="squire-btn self-start" onClick={() => { const next = language === "en-US" ? "es-MX" : "en-US"; setLanguage(next); window.localStorage.setItem("squire.voice-language", next); }}>
             <Languages aria-hidden className="size-4" /> {language === "en-US" ? "English" : "Español"}
@@ -508,6 +511,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
         </div>
       </DialogContent>
     </Dialog>
+    <CustomContentManager open={customManagerOpen} onOpenChange={setCustomManagerOpen} />
     <Dialog open={!!customCategory} onOpenChange={(nextOpen) => { if (!nextOpen) setCustomCategory(null); }}>
       <DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
         <DialogHeader>

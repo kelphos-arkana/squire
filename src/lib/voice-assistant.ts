@@ -148,10 +148,10 @@ export function parseEquipmentCommand(character: Character, transcript: string):
   const catalog = [...SRD, ...homebrewStore.list()];
   const candidates = character.sheet.items.flatMap(item => {
     const entry = catalog.find(candidate =>
-      (item.origin?.entryId === candidate.id || compact(candidate.name) === compact(item.name)) &&
-      ["weapon", "armor", "shield"].includes(candidate.category),
+      (item.origin?.entryId === candidate.id || compact(candidate.name).replace(/\d+$/, "") === compact(item.name).replace(/\d+$/, "")) &&
+      (["weapon", "armor", "shield"].includes(candidate.category) || (candidate.category === "gear" && (candidate.details?.some(([label, value]) => label.toLowerCase() === "item type" && value.toLowerCase() === "ammo") || /arrow|crossbow bolt|blowgun needle|sling bullet/i.test(candidate.name)))),
     );
-    return entry ? [{ item, entry, names: [item.name, entry.name].map(compact) }] : [];
+    return entry ? [{ item, entry, names: [item.name, entry.name].map(name => compact(name).replace(/\d+$/, "")) }] : [];
   });
   const exact = candidates.filter(candidate => candidate.names.includes(requestedCompact));
   const matches = exact.length

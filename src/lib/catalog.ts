@@ -38,6 +38,8 @@ export interface CatalogEntry {
   languages?: string; tools?: string; armorWeapons?: string; items?: string[]; startingEquipment?: StartingEquipment;
   traits?: { name: string; description: string; level?: string }[];
   damage?: string | undefined; damageType?: string | undefined; damageParts?: { damage: string; damageType: string }[];
+  /** Initial stack size for custom ammunition items. */
+  ammoQuantity?: number;
   spell?: { level: string; rollMode: "attack" | "save" | "both" | "neither"; saveAbility: string; damage: string; damageType: string; classes?: string[]; damageAbilityModifier?: boolean };
   // homebrew free fields
   values?: string; effects?: string; related?: string; notes?: string;

@@ -4,7 +4,7 @@ import { uid, type AbilityKey, type Character } from "@/lib/character";
 import { SRD } from "@/lib/srd";
 import { rollDice } from "@/lib/actions";
 import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, totalHitDiceAvailable } from "@/lib/rest-rules";
-import { bowAmmoError, consumeBowArrow, equipmentCompatibilityError } from "@/lib/weapon-actions";
+import { ammoError, ammoTypeForWeapon, consumeWeaponAmmo, equipmentCompatibilityError, normalizeAmmoType } from "@/lib/weapon-actions";
 import { homebrewStore } from "@/lib/catalog";
 import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
 import { localizeVoiceMessage } from "@/lib/voice-localization";
@@ -383,11 +383,11 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           speak("This action does not use an attack roll. Nothing was rolled.");
           return;
         }
-        const ammoError = bowAmmoError(character, attack.id);
-        if (ammoError) { speak(ammoError); return; }
+        const requiredAmmoError = ammoError(character, attack.id);
+        if (requiredAmmoError) { speak(requiredAmmoError); return; }
         try {
           const result = rollDice(attack.attackDie?.trim() || "d20", [attack.bonus, attack.attackModifier ?? ""]);
-          const updatedCharacter = consumeBowArrow(character, attack.id);
+          const updatedCharacter = consumeWeaponAmmo(character, attack.id);
           if (updatedCharacter !== character) onChange(updatedCharacter);
           const natural = result.dice[0]?.values[0];
           const naturalText = natural === 20 ? " Natural 20." : natural === 1 ? " Natural 1." : "";
@@ -591,7 +591,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         return;
       }
       const catalogEntry = [...SRD, ...homebrewStore.list()].find(entry => entry.id === item.origin?.entryId || (["weapon", "armor", "shield"].includes(entry.category) && entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === item.name.toLowerCase().replace(/[^a-z0-9]/g, "")));
-      const isAmmunition = /^arrows?(?:\s*\(\d+\))?$/.test(item.name.trim().toLowerCase());
+      const isAmmunition = Boolean(catalogEntry?.category === "gear" && catalogEntry.details?.some(([label, value]) => label.toLowerCase() === "item type" && value.toLowerCase() === "ammo")) || item.name.toLowerCase().includes("arrow") || item.name.toLowerCase().includes("bolt");
       if (equipmentCommand.operation === "equip" && !isAmmunition) {
         const compatibilityError = equipmentCompatibilityError(character, item.id);
         if (compatibilityError) {
@@ -608,11 +608,20 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         } : entry,
       );
       onChange({ ...character, sheet: { ...character.sheet, items } });
-      const isBow = catalogEntry?.category === "weapon" && catalogEntry.name.toLowerCase().includes("bow") && !catalogEntry.name.toLowerCase().includes("crossbow");
-      const hasEquippedArrows = items.some(entry => entry.equipped && /^arrows?(?:\s*\(\d+\))?$/.test(entry.name.trim().toLowerCase()) && (Number.parseInt(entry.quantity, 10) || 0) > 0);
-      const hasArrows = items.some(entry => /^arrows?(?:\s*\(\d+\))?$/.test(entry.name.trim().toLowerCase()) && (Number.parseInt(entry.quantity, 10) || 0) > 0);
+      const requiredAmmo = equipmentCommand.operation === "equip" && catalogEntry?.category === "weapon" ? ammoTypeForWeapon(catalogEntry) : null;
+      const matchesAmmo = (entry: typeof items[number]) => {
+        const ammoCatalog = entry.origin ? homebrewStore.list().find(candidate => candidate.id === entry.origin?.entryId) : undefined;
+        const declaredType = ammoCatalog?.details?.find(([label]) => label.toLowerCase() === "ammo type")?.[1];
+        const legacyName = requiredAmmo?.toLowerCase() === "arrows" ? entry.name.toLowerCase().includes("arrow")
+          : requiredAmmo?.toLowerCase() === "bolts" ? entry.name.toLowerCase().includes("crossbow bolt")
+          : requiredAmmo?.toLowerCase() === "needles" ? entry.name.toLowerCase().includes("blowgun needle")
+          : requiredAmmo?.toLowerCase() === "sling bullets" ? entry.name.toLowerCase().includes("sling bullet") : false;
+        return Boolean(requiredAmmo && ((declaredType && normalizeAmmoType(declaredType) === normalizeAmmoType(requiredAmmo)) || legacyName));
+      };
+      const hasEquippedAmmo = requiredAmmo ? items.some(entry => entry.equipped && (Number.parseInt(entry.quantity, 10) || 0) > 0 && matchesAmmo(entry)) : true;
+      const hasAmmo = requiredAmmo ? items.some(entry => (Number.parseInt(entry.quantity, 10) || 0) > 0 && matchesAmmo(entry)) : true;
       const message = equipmentCommand.operation === "equip"
-        ? item.name + (catalogEntry?.category === "weapon" ? " equipped. It is now available in combat." : " equipped.") + (isBow && !hasEquippedArrows ? (hasArrows ? " Please equip arrows too." : " You have no Arrows.") : "")
+        ? item.name + (catalogEntry?.category === "weapon" ? " equipped. It is now available in combat." : " equipped.") + (requiredAmmo && !hasEquippedAmmo ? (hasAmmo ? " Please equip " + requiredAmmo + " too." : " You have no " + requiredAmmo + ".") : "")
         : item.name + " unequipped. It remains in your backpack.";
       setNotice(message);
       speak(message);
@@ -631,8 +640,8 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     }
     if (attackCommand) {
       const selectedAttack = character.sheet.attacks.find(entry => entry.id === attackCommand.attackId);
-      const ammoError = selectedAttack ? bowAmmoError(character, selectedAttack.id) : null;
-      if (ammoError) { speak(ammoError); return; }
+      const requiredAmmoError = selectedAttack ? ammoError(character, selectedAttack.id) : null;
+      if (requiredAmmoError) { speak(requiredAmmoError); return; }
       pendingAttackRef.current = attackCommand;
       const confirmation = `Please confirm: roll an attack with ${attackCommand.attackName}? Say yes to roll or no to cancel.`;
       setNotice(confirmation);
@@ -786,7 +795,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         language={voiceLanguage}
         onComplete={(entry) => {
           const saved = homebrewStore.upsert(entry);
-          const item = { id: uid(), name: saved.name, quantity: "1", notes: saved.description ?? "", origin: { source: "homebrew" as const, entryId: saved.id }, equipped: false };
+          const item = { id: uid(), name: saved.name, quantity: String(saved.ammoQuantity ?? 1), notes: saved.description ?? "", origin: { source: "homebrew" as const, entryId: saved.id }, equipped: false };
           onChange({ ...character, sheet: { ...character.sheet, items: [...character.sheet.items, item] } });
           speak(saved.name + (voiceLanguage === "es-MX" ? " añadido a la mochila." : " added to your backpack."));
         }}

@@ -47,6 +47,17 @@ export function localizeVoiceMessage(message: string, language: VoiceLanguage): 
     .replace(/gold pieces/g, "monedas de oro")
     .replace(/platinum pieces/g, "monedas de platino") + ".";
   if (message === "Your backpack is empty.") return "Tu mochila está vacía.";
+  const categoryMatch = message.match(/^Your (weapons|armor|shields|magic items|consumables|other equipment) in your backpack: (.+)\\.$/);
+  if (categoryMatch) {
+    const labels: Record<string, string> = { weapons: "armas", armor: "armaduras", shields: "escudos", "magic items": "objetos mágicos", consumables: "consumibles", "other equipment": "otros objetos de equipo" };
+    return "En tu mochila, " + labels[categoryMatch[1]] + ": " + categoryMatch[2] + ".";
+  }
+  const emptyCategoryMatch = message.match(/^You have no (weapons|armor|shields|magic items|consumables|other equipment) in your backpack\\.$/);
+  if (emptyCategoryMatch) {
+    const labels: Record<string, string> = { weapons: "armas", armor: "armaduras", shields: "escudos", "magic items": "objetos mágicos", consumables: "consumibles", "other equipment": "otros objetos de equipo" };
+    return "No llevas " + labels[emptyCategoryMatch[1]] + " en tu mochila.";
+  }
+  if (message === "Which category? Weapons, armor, shields, magic items, consumables, other equipment, or everything?") return "¿Qué categoría? Armas, armaduras, escudos, objetos mágicos, consumibles, otros objetos de equipo o todo.";
   const equippedMatch = message.match(/^You have the following items equipped: (.+)\.$/);
   if (equippedMatch) return "Llevas equipado: " + equippedMatch[1] + ".";
   if (message === "You have no items equipped.") return "No llevas ningún objeto equipado.";

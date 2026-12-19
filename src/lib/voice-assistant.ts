@@ -376,8 +376,8 @@ export function answerCharacterQuestion(character: Character, transcript: string
       : "Your backpack is empty." };
   }
 
-  const equippedSummaryQuestion = /\\b(what do i have|what have i got|whats|what is|show me|list|describe|que llevo|que tengo|que hay|muestrame|ensename|lista)\\b/.test(query)
-    && /\\b(equipped|worn|wearing|equipped items|gear|equipado|equipada|equipados|equipadas|puesto|puesta|puestos|puestas)\\b/.test(query);
+  const equippedSummaryQuestion = /\b(what do i have|what have i got|what am i wearing|what am i equipped with|whats|what is|show me|list|describe|que llevo|que tengo|que hay|muestrame|ensename|lista)\b/.test(query)
+    && /\b(equipped|worn|wearing|equipped items|gear|equipado|equipada|equipados|equipadas|puesto|puesta|puestos|puestas)\b/.test(query);
   if (equippedSummaryQuestion) {
     const equipped = sheet.items.filter((item) => item.name.trim() && item.equipped === true);
     return { text: equipped.length

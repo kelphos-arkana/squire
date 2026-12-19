@@ -4,7 +4,7 @@ import { uid, type AbilityKey, type Character } from "@/lib/character";
 import { SRD } from "@/lib/srd";
 import { rollDice } from "@/lib/actions";
 import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, totalHitDiceAvailable } from "@/lib/rest-rules";
-import { equipmentCompatibilityError } from "@/lib/weapon-actions";
+import { bowAmmoError, consumeBowArrow, equipmentCompatibilityError } from "@/lib/weapon-actions";
 import { homebrewStore } from "@/lib/catalog";
 import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
 import { localizeVoiceMessage } from "@/lib/voice-localization";
@@ -383,8 +383,12 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           speak("This action does not use an attack roll. Nothing was rolled.");
           return;
         }
+        const ammoError = bowAmmoError(character, attack.id);
+        if (ammoError) { speak(ammoError); return; }
         try {
           const result = rollDice(attack.attackDie?.trim() || "d20", [attack.bonus, attack.attackModifier ?? ""]);
+          const updatedCharacter = consumeBowArrow(character, attack.id);
+          if (updatedCharacter !== character) onChange(updatedCharacter);
           const natural = result.dice[0]?.values[0];
           const naturalText = natural === 20 ? " Natural 20." : natural === 1 ? " Natural 1." : "";
           lastAttackRef.current = attack.id;
@@ -571,6 +575,11 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     }
 
     const equipmentCommand = parseEquipmentCommand(character, transcript);
+    if (!equipmentCommand && /^(?:please\s+)?(?:equip|equipa|equipar)\s+(?:the\s+|my\s+)?(?:arrows?|ammunition|ammo|municion|municiones|flechas?)$/.test(normalizedTranscript)
+      && !character.sheet.items.some(item => /^arrows?(?:\s*\(\d+\))?$/.test(item.name.trim().toLowerCase()) && (Number.parseInt(item.quantity, 10) || 0) > 0)) {
+      speak("You have no Arrows.");
+      return;
+    }
     if (equipmentCommand) {
       const item = character.sheet.items.find(entry => entry.id === equipmentCommand.itemId);
       if (!item) {
@@ -582,7 +591,8 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         return;
       }
       const catalogEntry = [...SRD, ...homebrewStore.list()].find(entry => entry.id === item.origin?.entryId || (["weapon", "armor", "shield"].includes(entry.category) && entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === item.name.toLowerCase().replace(/[^a-z0-9]/g, "")));
-      if (equipmentCommand.operation === "equip") {
+      const isAmmunition = /^arrows?(?:\s*\(\d+\))?$/.test(item.name.trim().toLowerCase());
+      if (equipmentCommand.operation === "equip" && !isAmmunition) {
         const compatibilityError = equipmentCompatibilityError(character, item.id);
         if (compatibilityError) {
           setNotice(compatibilityError);
@@ -598,8 +608,11 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         } : entry,
       );
       onChange({ ...character, sheet: { ...character.sheet, items } });
+      const isBow = catalogEntry?.category === "weapon" && catalogEntry.name.toLowerCase().includes("bow") && !catalogEntry.name.toLowerCase().includes("crossbow");
+      const hasEquippedArrows = items.some(entry => entry.equipped && /^arrows?(?:\s*\(\d+\))?$/.test(entry.name.trim().toLowerCase()) && (Number.parseInt(entry.quantity, 10) || 0) > 0);
+      const hasArrows = items.some(entry => /^arrows?(?:\s*\(\d+\))?$/.test(entry.name.trim().toLowerCase()) && (Number.parseInt(entry.quantity, 10) || 0) > 0);
       const message = equipmentCommand.operation === "equip"
-        ? item.name + (catalogEntry?.category === "weapon" ? " equipped. It is now available in combat." : " equipped.")
+        ? item.name + (catalogEntry?.category === "weapon" ? " equipped. It is now available in combat." : " equipped.") + (isBow && !hasEquippedArrows ? (hasArrows ? " Please equip arrows too." : " You have no Arrows.") : "")
         : item.name + " unequipped. It remains in your backpack.";
       setNotice(message);
       speak(message);
@@ -617,6 +630,9 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       }
     }
     if (attackCommand) {
+      const selectedAttack = character.sheet.attacks.find(entry => entry.id === attackCommand.attackId);
+      const ammoError = selectedAttack ? bowAmmoError(character, selectedAttack.id) : null;
+      if (ammoError) { speak(ammoError); return; }
       pendingAttackRef.current = attackCommand;
       const confirmation = `Please confirm: roll an attack with ${attackCommand.attackName}? Say yes to roll or no to cancel.`;
       setNotice(confirmation);

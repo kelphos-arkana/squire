@@ -14,6 +14,8 @@ export function ManagedActions({
   onDelete,
   renderStatistics,
   getDamageAbilityModifier,
+  canAttack,
+  onAttackRoll,
 }: {
   actions: Action[];
   spell?: boolean;
@@ -22,6 +24,8 @@ export function ManagedActions({
   onDelete: (id: string) => void;
   renderStatistics?: (action: Action) => ReactNode;
   getDamageAbilityModifier?: (action: Action) => string;
+  canAttack?: (action: Action) => string | null;
+  onAttackRoll?: (action: Action) => void;
 }) {
   const [draft, setDraft] = useState<Action | null>(null);
   const [selected, setSelected] = useState<Action | null>(null);
@@ -143,7 +147,7 @@ export function ManagedActions({
         {notice}
       </p>
       {selected && (
-        <ActionDialog action={selected} spell={spell} damageAbilityModifier={getDamageAbilityModifier?.(selected) ?? ""} onClose={() => setSelected(null)} />
+        <ActionDialog action={selected} spell={spell} damageAbilityModifier={getDamageAbilityModifier?.(selected) ?? ""} canAttack={() => canAttack?.(selected) ?? null} onAttackRoll={() => onAttackRoll?.(selected)} onClose={() => setSelected(null)} />
       )}
       {deleting && (
         <Dialog

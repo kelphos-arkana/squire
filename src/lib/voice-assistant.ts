@@ -352,29 +352,69 @@ export function parseHitPointCommand(transcript: string): HitPointCommand | null
   return { operation: damageMatch ? "damage" : "heal", amount };
 }
 
+
+export type BackpackCategory = "weapon" | "armor" | "shield" | "magic" | "consumable" | "other" | "everything";
+
+export function isBackpackSummaryQuestion(transcript: string): boolean {
+  const query = normalize(transcript);
+  return /\b(what do i have|what have i got|whats in|what is in|show me|list|describe|que llevo|que tengo|que hay|muestrame|ensename|lista)\b/.test(query)
+    && /\b(backpack|bag|inventory|mochila|inventario)\b/.test(query);
+}
+
+export function parseBackpackCategory(transcript: string): BackpackCategory | null {
+  const query = normalize(transcript);
+  if (/\b(everything|all|all items|entire backpack|todo|toda la mochila|todo el inventario)\b/.test(query)) return "everything";
+  if (/\b(weapons?|armas?)\b/.test(query)) return "weapon";
+  if (/\b(armou?r|armou?rs|armaduras?)\b/.test(query)) return "armor";
+  if (/\b(shields?|escudos?)\b/.test(query)) return "shield";
+  if (/\b(magic items?|magical items?|objetos? magicos?)\b/.test(query)) return "magic";
+  if (/\b(consumables?|consumibles?|potions?|pociones?)\b/.test(query)) return "consumable";
+  if (/\b(other|equipment|gear|tools?|packs?|otros?|equipo|herramientas?)\b/.test(query)) return "other";
+  return null;
+}
+
+function backpackItemCategory(item: Item): Exclude<BackpackCategory, "everything"> {
+  const catalog = [...SRD, ...homebrewStore.list()];
+  const entry = catalog.find(candidate => candidate.id === item.origin?.entryId)
+    ?? catalog.find(candidate => normalize(candidate.name) === normalize(item.name)
+      && ["weapon", "armor", "shield", "gear", "tool", "pack", "otherEquipment"].includes(candidate.category));
+  if (entry?.category === "weapon" || entry?.category === "armor" || entry?.category === "shield") return entry.category;
+  const details = [entry?.description, entry?.effects, item.notes].filter(Boolean).join(" ");
+  if (/magic item\./i.test(details)) return "magic";
+  if (/consumable item\./i.test(details)) return "consumable";
+  if (entry?.category === "gear" && /potion|rations?|oil \(flask\)|torch|ammunition|arrows? \(|crossbow bolts|caltrops|ball bearings|acid \(vial\)|alchemist.?s? fire|holy water|poison|antitoxin/i.test(item.name)) return "consumable";
+  return "other";
+}
+
+export function answerBackpackCategory(character: Character, category: BackpackCategory): VoiceAnswer {
+  const items = character.sheet.items.filter(item => item.name.trim() && Number(item.quantity) > 0);
+  const currencyNames: Record<keyof typeof character.sheet.currency, string> = {
+    cp: "copper pieces", sp: "silver pieces", ep: "electrum pieces", gp: "gold pieces", pp: "platinum pieces",
+  };
+  if (category === "everything") {
+    const entries = items.map(item => `${item.quantity} ${item.name}`);
+    for (const denomination of Object.keys(currencyNames) as (keyof typeof character.sheet.currency)[]) {
+      const amount = Number(character.sheet.currency[denomination]);
+      if (Number.isFinite(amount) && amount > 0) entries.push(`${amount} ${currencyNames[denomination]}`);
+    }
+    return { text: entries.length ? `You have the following items in your backpack: ${entries.join(", ")}.` : "Your backpack is empty." };
+  }
+  const filtered = items.filter(item => backpackItemCategory(item) === category);
+  const labels: Record<Exclude<BackpackCategory, "everything">, string> = {
+    weapon: "weapons", armor: "armor", shield: "shields", magic: "magic items", consumable: "consumables", other: "other equipment",
+  };
+  return { text: filtered.length
+    ? `Your ${labels[category]} in your backpack: ${filtered.map(item => `${item.quantity} ${item.name}`).join(", ")}.`
+    : `You have no ${labels[category]} in your backpack.` };
+}
+
 export function answerCharacterQuestion(character: Character, transcript: string): VoiceAnswer {
   const query = normalize(transcript);
   const sheet = character.sheet;
 
   if (!query) return { error: "I didn't catch that. Please try again." };
 
-  const backpackSummaryQuestion = /\b(what do i have|what have i got|whats in|what is in|show me|list|describe|que llevo|que tengo|que hay|muestrame|ensename|lista)\b/.test(query)
-    && /\b(backpack|bag|inventory|mochila|inventario)\b/.test(query);
-  if (backpackSummaryQuestion) {
-    const entries = sheet.items
-      .filter((item) => item.name.trim() && Number(item.quantity) > 0)
-      .map((item) => `${item.quantity || "?"} ${item.name}`);
-    const currencyNames: Record<keyof typeof sheet.currency, string> = {
-      cp: "copper pieces", sp: "silver pieces", ep: "electrum pieces", gp: "gold pieces", pp: "platinum pieces",
-    };
-    for (const denomination of Object.keys(currencyNames) as (keyof typeof sheet.currency)[]) {
-      const amount = Number(sheet.currency[denomination]);
-      if (Number.isFinite(amount) && amount > 0) entries.push(`${amount} ${currencyNames[denomination]}`);
-    }
-    return { text: entries.length
-      ? `You have the following items in your backpack: ${entries.join(", ")}.`
-      : "Your backpack is empty." };
-  }
+  if (isBackpackSummaryQuestion(transcript)) return { text: "Which category? Weapons, armor, shields, magic items, consumables, other equipment, or everything?" };
 
   const equippedSummaryQuestion = /\b(what do i have|what have i got|what am i wearing|what am i equipped with|whats|what is|show me|list|describe|que llevo|que tengo|que hay|muestrame|ensename|lista)\b/.test(query)
     && /\b(equipped|worn|wearing|equipped items|gear|equipado|equipada|equipados|equipadas|puesto|puesta|puestos|puestas)\b/.test(query);

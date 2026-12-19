@@ -39,7 +39,7 @@ const exact: Record<string, string> = {
 
 export function localizeVoiceMessage(message: string, language: VoiceLanguage): string {
   if (language !== "es-MX") return message;
-  const backpackMatch = message.match(/^You have the following items in your backpack: (.+)\\.$/);
+  const backpackMatch = message.match(/^You have the following items in your backpack: (.+)\.$/);
   if (backpackMatch) return "Llevas en la mochila: " + backpackMatch[1]
     .replace(/copper pieces/g, "monedas de cobre")
     .replace(/silver pieces/g, "monedas de plata")

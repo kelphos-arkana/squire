@@ -123,7 +123,7 @@ export function ammoTypeForWeapon(weapon: (typeof SRD)[number] | undefined): str
   return "Ammo";
 }
 export function normalizeAmmoType(value: string): string {
-  const key = value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\\s+/g, " ").trim();
+  const key = value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
   if (["arrow", "arrows", "flecha", "flechas"].includes(key)) return "arrows";
   if (["bolt", "bolts", "saeta", "saetas", "virote", "virotes"].includes(key)) return "bolts";
   if (["dart", "darts", "dardo", "dardos"].includes(key)) return "darts";

@@ -17,7 +17,7 @@ import { abilityModifier } from "@/lib/statistics";
 import { LevelUpDialog } from "./LevelUpDialog";
 import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
 import { synchronizeEquipmentArmor, synchronizeWeaponActions } from "@/lib/weapon-actions";
-import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, hitDieSides, synchronizeClassResources, changeClassResource } from "@/lib/rest-rules";
+import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, hitDieSides, synchronizeClassResources, changeClassResource, spellRecoveryLimit, applySpellSlotRecovery } from "@/lib/rest-rules";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
@@ -30,6 +30,8 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
   const [restDialog, setRestDialog] = useState<"short" | "long" | null>(null);
   const [restClassId, setRestClassId] = useState(character.classes[0]?.id ?? "");
   const [restHitDice, setRestHitDice] = useState("1");
+  const [recoveryResourceId, setRecoveryResourceId] = useState<string | null>(null);
+  const [recoveryChoices, setRecoveryChoices] = useState<Record<number, number>>({});
   const announce = useAccessibilityAnnouncer();
   const totalLevel = Math.max(1, Math.min(20, Number.parseInt(character.level, 10) || 1));
   const currentXP = Math.max(0, Number.parseInt(s.xp, 10) || 0);
@@ -149,12 +151,46 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             <div className="flex flex-col gap-3">{(s.classResources ?? []).map((resource) => (
               <div key={resource.id} className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0"><strong>{resource.name}</strong><p className="text-sm text-muted-foreground">{resource.className} · Recovers on {resource.recharge} rest</p><span className="text-sm" aria-live="polite">{resource.current} of {resource.max} available</span></div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  {(resource.name === "Arcane Recovery" || resource.name === "Natural Recovery") && (
+                    <Button type="button" variant="outline" className="squire-btn min-h-11" disabled={resource.current < 1 || spellRecoveryLimit(character, resource.id) < 1 || !s.spellLevels.slice(1, 6).some((slot) => Number(slot.max) > Number(slot.current))} onClick={() => { setRecoveryResourceId(resource.id); setRecoveryChoices({}); }}>Recover spell slots</Button>
+                  )}
                   <Button type="button" variant="outline" className="squire-btn min-h-11 min-w-11" aria-label={`Use one ${resource.name}`} disabled={resource.current <= 0} onClick={() => onChange(changeClassResource(character, resource.id, -1))}>−</Button>
                   <Button type="button" variant="outline" className="squire-btn min-h-11 min-w-11" aria-label={`Restore one ${resource.name}`} disabled={resource.current >= resource.max} onClick={() => onChange(changeClassResource(character, resource.id, 1))}>+</Button>
                 </div>
               </div>))}</div>
           </fieldset>)}
+        <Dialog open={recoveryResourceId !== null} onOpenChange={(open) => { if (!open) setRecoveryResourceId(null); }}>
+          <DialogContent className="max-h-[85dvh] w-[calc(100%-1.5rem)] overflow-y-auto rounded-none border-2 border-foreground [&>button:last-child]:size-11 [&>button:last-child]:right-1 [&>button:last-child]:top-1">
+            <DialogTitle className="pr-10 font-display text-2xl">{recoveryResourceId ? (s.classResources ?? []).find((resource) => resource.id === recoveryResourceId)?.name : "Recover spell slots"}</DialogTitle>
+            <DialogDescription>Choose expended spell slots to recover. The combined spell-slot levels cannot exceed {recoveryResourceId ? spellRecoveryLimit(character, recoveryResourceId) : 0}. Slots of 6th level or higher cannot be recovered. This feature is used once until your next long rest.</DialogDescription>
+            <div className="flex flex-col gap-3">
+              {s.spellLevels.slice(1, 6).map((slot, offset) => {
+                const level = offset + 1;
+                const missing = Math.max(0, (Number(slot.max) || 0) - (Number(slot.current) || 0));
+                return <div key={level} className="flex items-center justify-between gap-3 border-b border-border pb-2">
+                  <div><strong>Level {level}</strong><p className="text-sm text-muted-foreground">{missing} expended · {slot.current}/{slot.max} available</p></div>
+                  <div className="flex items-center gap-2">
+                    <Button type="button" variant="outline" className="squire-btn min-h-10 min-w-10" aria-label={`Recover one fewer level ${level} slot`} disabled={(recoveryChoices[level] ?? 0) <= 0} onClick={() => setRecoveryChoices((current) => ({ ...current, [level]: Math.max(0, (current[level] ?? 0) - 1) }))}>−</Button>
+                    <span className="min-w-6 text-center" aria-live="polite">{recoveryChoices[level] ?? 0}</span>
+                    <Button type="button" variant="outline" className="squire-btn min-h-10 min-w-10" aria-label={`Recover one more level ${level} slot`} disabled={(recoveryChoices[level] ?? 0) >= missing || Object.entries(recoveryChoices).reduce((sum, [key, count]) => sum + Number(key) * count, 0) + level > (recoveryResourceId ? spellRecoveryLimit(character, recoveryResourceId) : 0)} onClick={() => setRecoveryChoices((current) => ({ ...current, [level]: (current[level] ?? 0) + 1 }))}>+</Button>
+                  </div>
+                </div>;
+              })}
+            </div>
+            <p className="text-sm" aria-live="polite">Selected: {Object.entries(recoveryChoices).reduce((sum, [level, count]) => sum + Number(level) * count, 0)} of {recoveryResourceId ? spellRecoveryLimit(character, recoveryResourceId) : 0} spell-slot levels.</p>
+            <Button type="button" className="squire-btn squire-btn-primary min-h-14 w-full" disabled={!recoveryResourceId || !Object.values(recoveryChoices).some((count) => count > 0)} onClick={() => {
+              try {
+                const next = applySpellSlotRecovery(character, recoveryResourceId, recoveryChoices);
+                onChange(next);
+                announce("Spell slots recovered. " + Object.entries(recoveryChoices).filter(([, count]) => count > 0).map(([level, count]) => count + " level " + level).join(", ") + ". Recovery feature used.");
+                setRecoveryResourceId(null);
+                setRecoveryChoices({});
+              } catch (error) { announce(error instanceof Error ? error.message : "Spell slots could not be recovered."); }
+            }}>Apply spell slot recovery</Button>
+            <Button type="button" variant="outline" className="squire-btn min-h-12 w-full" onClick={() => setRecoveryResourceId(null)}>Cancel</Button>
+          </DialogContent>
+        </Dialog>
         <div className="mt-3 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2" aria-label="Rest options">
           <Button type="button" variant="outline" className="squire-btn min-h-14" onClick={() => { setRestClassId(character.classes[0]?.id ?? ""); setRestHitDice("1"); setRestDialog("short"); }}>Short Rest</Button>
           <Button type="button" variant="outline" className="squire-btn min-h-14" onClick={() => setRestDialog("long")}>Long Rest</Button>

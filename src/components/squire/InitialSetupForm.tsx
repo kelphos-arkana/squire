@@ -214,7 +214,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
   if (customForm === "subrace") {
     return <Dialog open {...customDialogProps}><DialogContent {...customDialogContentProps} className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
       <DialogHeader><DialogTitle className="font-display text-3xl">Define custom subrace</DialogTitle><DialogDescription>All fields are optional except the name. It complements the chosen race; both sets of benefits coexist.</DialogDescription></DialogHeader>
-      <CustomSubraceForm parentRaces={parentRaces} onCancel={() => setCustomForm(null)} onSave={(e) => customSaved(e, "subrace")} />
+      <CustomSubraceForm parentRaces={parentRaces} onCancel={requestCloseCustom} onSave={(e) => customSaved(e, "subrace")} />
     </DialogContent></Dialog>;
   }
   if (customForm === "class") {
@@ -226,13 +226,13 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
   if (customForm === "subclass") {
     return <Dialog open {...customDialogProps}><DialogContent {...customDialogContentProps} className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
       <DialogHeader><DialogTitle className="font-display text-3xl">Define custom subclass</DialogTitle><DialogDescription>All fields are optional except the name. It complements the chosen class.</DialogDescription></DialogHeader>
-      <CustomSubclassForm parentClasses={parentClasses} onCancel={() => setCustomForm(null)} onSave={(e) => customSaved(e, "subclass")} />
+      <CustomSubclassForm parentClasses={parentClasses} onCancel={requestCloseCustom} onSave={(e) => customSaved(e, "subclass")} />
     </DialogContent></Dialog>;
   }
   if (customForm === "background") {
     return <Dialog open {...customDialogProps}><DialogContent {...customDialogContentProps} className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
       <DialogHeader><DialogTitle className="font-display text-3xl">Define custom background</DialogTitle><DialogDescription>All fields are optional except the name.</DialogDescription></DialogHeader>
-      <CustomBackgroundForm onCancel={() => setCustomForm(null)} onSave={(e) => customSaved(e, "background")} />
+      <CustomBackgroundForm onCancel={requestCloseCustom} onSave={(e) => customSaved(e, "background")} />
     </DialogContent></Dialog>;
   }
 

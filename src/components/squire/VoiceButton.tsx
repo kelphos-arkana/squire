@@ -4,7 +4,7 @@ import { uid, type AbilityKey, type Character } from "@/lib/character";
 import { SRD } from "@/lib/srd";
 import { rollDice } from "@/lib/actions";
 import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, totalHitDiceAvailable } from "@/lib/rest-rules";
-import { equipmentCompatibilityError } from "@/lib/weapon-actions";
+import { bowAmmoError, consumeBowArrow, equipmentCompatibilityError } from "@/lib/weapon-actions";
 import { homebrewStore } from "@/lib/catalog";
 import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
 import { localizeVoiceMessage } from "@/lib/voice-localization";
@@ -383,8 +383,12 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           speak("This action does not use an attack roll. Nothing was rolled.");
           return;
         }
+        const ammoError = bowAmmoError(character, attack.id);
+        if (ammoError) { speak(ammoError); return; }
         try {
           const result = rollDice(attack.attackDie?.trim() || "d20", [attack.bonus, attack.attackModifier ?? ""]);
+          const updatedCharacter = consumeBowArrow(character, attack.id);
+          if (updatedCharacter !== character) onChange(updatedCharacter);
           const natural = result.dice[0]?.values[0];
           const naturalText = natural === 20 ? " Natural 20." : natural === 1 ? " Natural 1." : "";
           lastAttackRef.current = attack.id;

@@ -368,7 +368,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             const validQuantity = Number.isSafeInteger(quantity) && quantity >= 0;
             const currentLabel = item.quantity || "1";
             const catalogEntry = [...SRD, ...homebrewStore.list()].find(entry => entry.id === item.origin?.entryId);
-            const isAmmo = catalogEntry?.category === "gear" && (catalogEntry.details?.some(([label, value]) => label.toLowerCase() === "item type" && value.toLowerCase() === "ammo") || /arrow|crossbow bolt|blowgun needle|sling bullet/i.test(catalogEntry.name));
+            const isAmmo = (catalogEntry?.category === "gear" && (catalogEntry.details?.some(([label, value]) => label.toLowerCase() === "item type" && value.toLowerCase() === "ammo") || /arrow|crossbow bolt|blowgun needle|sling bullet/i.test(catalogEntry.name))) || /arrow|crossbow bolt|blowgun needle|sling bullet/i.test(item.name);
             return (
               <>
                 {isAmmo && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={!validQuantity || quantity <= 0} onClick={() => set({ items: s.items.map(entry => entry.id === item.id ? { ...entry, equipped: true } : entry) })}>Equip</Button>}

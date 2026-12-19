@@ -17,6 +17,8 @@ import { abilityModifier } from "@/lib/statistics";
 import { LevelUpDialog } from "./LevelUpDialog";
 import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
 import { synchronizeEquipmentArmor, synchronizeWeaponActions } from "@/lib/weapon-actions";
+import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable } from "@/lib/rest-rules";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
 
@@ -25,6 +27,9 @@ const XP_THRESHOLDS = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 6400
 export function CharacterSheet({ character, onChange }: { character: Character; onChange: (c: Character) => void }) {
   const s = character.sheet;
   const [levelUpOpen, setLevelUpOpen] = useState(false);
+  const [restDialog, setRestDialog] = useState<"short" | "long" | null>(null);
+  const [restClassId, setRestClassId] = useState(character.classes[0]?.id ?? "");
+  const [restHitDice, setRestHitDice] = useState("1");
   const announce = useAccessibilityAnnouncer();
   const totalLevel = Math.max(1, Math.min(20, Number.parseInt(character.level, 10) || 1));
   const currentXP = Math.max(0, Number.parseInt(s.xp, 10) || 0);
@@ -124,6 +129,70 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
           {txt("passivePerception", "Passive perception")}
           <div className="flex items-end"><CheckField label="Inspiration" checked={s.inspiration} onChange={(inspiration) => set({ inspiration })} /></div>
         </Grid>
+        <div className="mt-3 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2" aria-label="Rest options">
+          <Button type="button" variant="outline" className="squire-btn min-h-14" onClick={() => { setRestClassId(character.classes[0]?.id ?? ""); setRestHitDice("1"); setRestDialog("short"); }}>Short Rest</Button>
+          <Button type="button" variant="outline" className="squire-btn min-h-14" onClick={() => setRestDialog("long")}>Long Rest</Button>
+        </div>
+        <Dialog open={restDialog !== null} onOpenChange={(open) => { if (!open) setRestDialog(null); }}>
+          <DialogContent className="max-h-[85dvh] w-[calc(100%-1.5rem)] overflow-y-auto rounded-none border-2 border-foreground [&>button:last-child]:size-11 [&>button:last-child]:right-1 [&>button:last-child]:top-1">
+            <DialogTitle className="pr-10 font-display text-2xl">{restDialog === "short" ? "Short Rest" : "Long Rest"}</DialogTitle>
+            {restDialog === "short" ? (
+              <>
+                <DialogDescription>Choose which Hit Dice to spend. Each die restores hit points based on its roll plus your Constitution modifier.</DialogDescription>
+                {character.classes.length > 1 && (
+                  <label className="flex flex-col gap-2 text-sm font-semibold">Class
+                    <select className="squire-input min-h-12 w-full" value={restClassId} onChange={(event) => { setRestClassId(event.target.value); setRestHitDice("1"); }}>
+                      {character.classes.map((entry) => <option key={entry.id} value={entry.id}>{entry.name} — {classHitDiceAvailable(character, entry)} available</option>)}
+                    </select>
+                  </label>
+                )}
+                {(() => {
+                  const selectedClass = character.classes.find((entry) => entry.id === restClassId) ?? character.classes[0];
+                  const available = selectedClass ? classHitDiceAvailable(character, selectedClass) : 0;
+                  return (
+                    <>
+                      <p className="text-sm text-muted-foreground">{selectedClass ? selectedClass.name + ": " + available + " Hit Dice available." : "No class Hit Dice are available."}</p>
+                      {available < 1 && (
+                        <Button type="button" className="squire-btn squire-btn-primary min-h-14 w-full" onClick={() => {
+                          onChange(applyShortRestResources(character));
+                          announce("Short rest complete. No Hit Dice were spent.");
+                          setRestDialog(null);
+                        }}>Complete Short Rest</Button>
+                      )}
+                      <label className="flex flex-col gap-2 text-sm font-semibold">Hit Dice to spend
+                        <input className="squire-input min-h-12 w-full" type="number" min="1" max={available} step="1" value={restHitDice} onChange={(event) => setRestHitDice(event.target.value)} disabled={available < 1} />
+                      </label>
+                      <Button type="button" className="squire-btn squire-btn-primary min-h-14 w-full" disabled={!selectedClass || available < 1 || !Number.isInteger(Number(restHitDice)) || Number(restHitDice) < 1 || Number(restHitDice) > available} onClick={() => {
+                        try {
+                          const result = applyShortRestHealing(character, selectedClass!.id, Number(restHitDice));
+                          onChange(applyShortRestResources(result.character));
+                          announce("Short rest complete. Restored " + result.healing + " hit points. " + result.remaining + " Hit Dice remain for " + selectedClass!.name + ".");
+                          setRestDialog(null);
+                        } catch (error) {
+                          announce(error instanceof Error ? error.message : "The short rest could not be completed.");
+                        }
+                      }}>Confirm Short Rest</Button>
+                    </>
+                  );
+                })()}
+              </>
+            ) : (
+              <>
+                <DialogDescription>A long rest restores hit points, spell slots, and other currently supported long-rest resources. It also restores spent Hit Dice according to the current rest rules. Continue?</DialogDescription>
+                <Button type="button" className="squire-btn squire-btn-primary min-h-14 w-full" onClick={() => {
+                  try {
+                    onChange(applyLongRest(character));
+                    announce("Long rest complete. Hit points, spell slots, and supported rest resources have been restored.");
+                    setRestDialog(null);
+                  } catch (error) {
+                    announce(error instanceof Error ? error.message : "The long rest could not be completed.");
+                  }
+                }}>Confirm Long Rest</Button>
+              </>
+            )}
+            <Button type="button" variant="outline" className="squire-btn min-h-12 w-full" onClick={() => setRestDialog(null)}>Cancel</Button>
+          </DialogContent>
+        </Dialog>
         <div className="mt-4">{txt("conditions", "Conditions and status effects", { multiline: true })}</div>
         <fieldset className="mt-4 border border-foreground p-3">
           <legend className="px-1 font-display text-lg font-semibold">Death saving throws</legend>

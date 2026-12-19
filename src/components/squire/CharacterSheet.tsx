@@ -333,7 +333,9 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
                     const entry = getEquippedCatalogEntry(item);
                     const category = entry?.details?.find(([label]) => label.toLowerCase() === "category")?.[1];
                     const armorClass = entry?.details?.find(([label]) => label.toLowerCase() === "armor class")?.[1];
-                    const descriptor = entry?.category === "armor" ? `${category ?? "Armor"} · AC ${armorClass ?? "—"}` : entry?.category === "shield" ? `Shield · +${armorClass?.replace(/^\+/, "") ?? "2"} AC` : null;
+                    const ammoType = entry?.details?.find(([label]) => label.toLowerCase() === "ammo type")?.[1];
+                    const isAmmo = entry?.category === "gear" && entry.details?.some(([label, value]) => label.toLowerCase() === "item type" && value.toLowerCase() === "ammo");
+                    const descriptor = entry?.category === "armor" ? `${category ?? "Armor"} · AC ${armorClass ?? "—"}` : entry?.category === "shield" ? `Shield · +${armorClass?.replace(/^\+/, "") ?? "2"} AC` : isAmmo ? `Ammo · ${ammoType ?? "Ammunition"}` : entry?.category === "weapon" ? entry.details?.find(([label]) => label.toLowerCase() === "ammo")?.[1] ? `Uses ${entry.details.find(([label]) => label.toLowerCase() === "ammo")?.[1]}` : null : null;
                     return descriptor ? <span className="ml-2 text-sm text-muted-foreground">{descriptor}</span> : null;
                   })()}
                   {Number(item.quantity) > 1 && <span className="ml-2 text-muted-foreground">× {item.quantity}</span>}

@@ -15,6 +15,15 @@ function resourceDefinitions(entry: ClassEntry, character: Character): ClassReso
  if (name === "fighter") { add("Second Wind", 1, "short"); if (level >= 2) add("Action Surge", level >= 17 ? 2 : 1, "short"); if (level >= 9) add("Indomitable", level >= 17 ? 3 : level >= 13 ? 2 : 1, "long"); }
  if (name === "bard") { const cha = Number.parseInt(character.sheet.abilities.cha.mod, 10) || 0; add("Bardic Inspiration", Math.max(1, cha), level >= 5 ? "short" : "long"); }
  if (name === "wizard" && level >= 1) add("Arcane Recovery", 1, "long");
+ // Barbarian Rage uses per long rest (2014 PHB progression).
+ if (name === "barbarian" && level >= 1 && level < 20) {
+  const rages = level >= 17 ? 6 : level >= 12 ? 5 : level >= 6 ? 4 : level >= 3 ? 3 : 2;
+  add("Rage", rages, "long");
+ }
+ // Sorcerer Font of Magic: sorcery points equal to sorcerer level, restored on a long rest.
+ if (name === "sorcerer" && level >= 2) add("Sorcery Points", level, "long");
+ // Rogue Stroke of Luck: one use, regained after a short or long rest.
+ if (name === "rogue" && level >= 20) add("Stroke of Luck", 1, "short");
  return defs.map((d) => ({ ...d, id: entry.id + ":" + d.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), classId: entry.id, className: entry.name, current: d.max }));
 }
 export function synchronizeClassResources(character: Character): Character {

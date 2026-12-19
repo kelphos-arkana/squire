@@ -7,7 +7,7 @@ import { equipmentCompatibilityError } from "@/lib/weapon-actions";
 import { homebrewStore } from "@/lib/catalog";
 import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
 import { localizeVoiceMessage } from "@/lib/voice-localization";
-import { answerCharacterQuestion, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 const LABELS: Record<VoiceState, string> = {
@@ -49,6 +49,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const stateRef = useRef<VoiceState>("idle");
   const pendingRef = useRef<InventoryCommand | null>(null);
+  const pendingBackpackCategoryRef = useRef(false);
   const pendingHpRef = useRef<HitPointCommand | null>(null);
   const pendingAttackRef = useRef<AttackCommand | null>(null);
   const pendingSpellRef = useRef<SpellCommand | null>(null);
@@ -87,6 +88,19 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     setError("");
     setHeardTranscript(transcript);
     setNotice(`You said: “${transcript}”`);
+
+    if (pendingBackpackCategoryRef.current) {
+      const selectedCategory = parseBackpackCategory(transcript);
+      if (!selectedCategory) {
+        speak("Please choose weapons, armor, shields, magic items, consumables, other equipment, or everything.");
+        return;
+      }
+      pendingBackpackCategoryRef.current = false;
+      const categoryAnswer = answerBackpackCategory(character, selectedCategory);
+      setNotice(categoryAnswer.text);
+      speak(categoryAnswer.text);
+      return;
+    }
     
     if (/^(?:please\s+)?(?:new item|i got a new item|i have a new item|create (?:a )?new item|crear (?:un )?objeto nuevo|nuevo objeto|tengo un objeto nuevo)$/i.test(transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim())) {
       setCustomItemOpen(true);
@@ -552,6 +566,24 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       const confirmation = `Please confirm: ${command.operation} ${command.quantity} ${command.itemName} ${command.operation === "add" ? "to" : "from"} your backpack. Say yes to confirm or no to cancel.`;
       setNotice(confirmation);
       speak(confirmation);
+      return;
+    }
+
+    const requestedCategory = parseBackpackCategory(transcript);
+    const categoryQuestion = /\\b(what|which|show|list|do i have|have|carry|got|que|cuales|muestra|lista|llevo|tengo|hay)\\b/.test(transcript.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase());
+    if (requestedCategory && categoryQuestion) {
+      const categoryAnswer = answerBackpackCategory(character, requestedCategory);
+      setNotice(categoryAnswer.text);
+      speak(categoryAnswer.text);
+      return;
+    }
+    if (isBackpackSummaryQuestion(transcript)) {
+      pendingBackpackCategoryRef.current = true;
+      const prompt = voiceLanguage === "es-MX"
+        ? "¿Qué categoría? Armas, armaduras, escudos, objetos mágicos, consumibles, otros objetos de equipo o todo."
+        : "Which category? Weapons, armor, shields, magic items, consumables, other equipment, or everything?";
+      setNotice(prompt);
+      speak(prompt);
       return;
     }
 

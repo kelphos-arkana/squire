@@ -122,6 +122,16 @@ export function ammoTypeForWeapon(weapon: (typeof SRD)[number] | undefined): str
   if (name.includes("bow")) return "Arrows";
   return "Ammo";
 }
+export function normalizeAmmoType(value: string): string {
+  const key = value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\\s+/g, " ").trim();
+  if (["arrow", "arrows", "flecha", "flechas"].includes(key)) return "arrows";
+  if (["bolt", "bolts", "saeta", "saetas", "virote", "virotes"].includes(key)) return "bolts";
+  if (["dart", "darts", "dardo", "dardos"].includes(key)) return "darts";
+  if (["needle", "needles", "aguja", "agujas"].includes(key)) return "needles";
+  if (["sling bullet", "sling bullets", "bala de honda", "balas de honda"].includes(key)) return "sling bullets";
+  if (["stone", "stones", "piedra", "piedras"].includes(key)) return "stones";
+  return key;
+}
 function ammoEntryType(entry: (typeof SRD)[number] | undefined): string | null {
   if (!entry || entry.category !== "gear") return null;
   if (entry.details?.some(([label, value]) => label.toLowerCase() === "item type" && value.toLowerCase() === "ammo")) {
@@ -148,7 +158,7 @@ export function ammoStatus(character: Character, attackId: string) {
       requiredType.toLowerCase() === "bolts" && item.name.toLowerCase().includes("crossbow bolt") ||
       requiredType.toLowerCase() === "needles" && item.name.toLowerCase().includes("blowgun needle") ||
       requiredType.toLowerCase() === "sling bullets" && item.name.toLowerCase().includes("sling bullet");
-    return type?.toLowerCase() === requiredType.toLowerCase() || legacyNameMatch
+    return (type ? normalizeAmmoType(type) === normalizeAmmoType(requiredType) : false) || legacyNameMatch
       ? [{ item, quantity: Number.parseInt(item.quantity, 10) || 0, equipped: item.equipped === true }]
       : [];
   });

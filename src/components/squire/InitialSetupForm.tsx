@@ -169,6 +169,20 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
     setEditingCustomEntry(undefined);
     setCustomForm(null);
   };
+
+  const requestCloseCustom = () => {
+    const confirmed = window.confirm("Discard this customisation and return to character creation? Any unsaved changes will be lost.");
+    if (!confirmed) return;
+    setCustomForm(null);
+    setEditingCustomEntry(undefined);
+  };
+  const customDialogProps = {
+    onOpenChange: (next: boolean) => { if (!next) requestCloseCustom(); },
+  };
+  const customDialogContentProps = {
+    onInteractOutside: (event: { preventDefault: () => void }) => { event.preventDefault(); requestCloseCustom(); },
+    onEscapeKeyDown: (event: { preventDefault: () => void }) => { event.preventDefault(); requestCloseCustom(); },
+  };
   const parentRaces = useMemo(() => [...races, ...customEntries.race?.name ? [customEntries.race.name] : []], [races, customEntries.race]);
   const parentClasses = useMemo(() => [...classes, ...customEntries.class?.name ? [customEntries.class.name] : []], [classes, customEntries.class]);
   const handleSpellSelectionChange = useCallback((selections: InitialSpellSelectionData[], valid: boolean) => {
@@ -192,31 +206,31 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
   const spellSelectionKey = spellClassChoices.map((entry) => entry.className + ":" + entry.level).join("|") + ":" + ABILITIES.map((ability) => finalAbilityScores[ability.key]).join(",");
 
   if (customForm === "race") {
-    return <Dialog open onOpenChange={(o) => !o && setCustomForm(null)}><DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
+    return <Dialog open {...customDialogProps}><DialogContent {...customDialogContentProps} className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
       <DialogHeader><DialogTitle className="font-display text-3xl">Define custom race</DialogTitle><DialogDescription>All fields are optional except the name. This custom option is saved in your shared catalog and can be reused with other characters.</DialogDescription></DialogHeader>
-      <CustomRaceForm onCancel={() => setCustomForm(null)} onSave={(e) => customSaved(e, "race")} />
+      <CustomRaceForm onCancel={requestCloseCustom} onSave={(e) => customSaved(e, "race")} />
     </DialogContent></Dialog>;
   }
   if (customForm === "subrace") {
-    return <Dialog open onOpenChange={(o) => !o && setCustomForm(null)}><DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
+    return <Dialog open {...customDialogProps}><DialogContent {...customDialogContentProps} className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
       <DialogHeader><DialogTitle className="font-display text-3xl">Define custom subrace</DialogTitle><DialogDescription>All fields are optional except the name. It complements the chosen race; both sets of benefits coexist.</DialogDescription></DialogHeader>
       <CustomSubraceForm parentRaces={parentRaces} onCancel={() => setCustomForm(null)} onSave={(e) => customSaved(e, "subrace")} />
     </DialogContent></Dialog>;
   }
   if (customForm === "class") {
-    return <Dialog open onOpenChange={(o) => !o && setCustomForm(null)}><DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
+    return <Dialog open {...customDialogProps}><DialogContent {...customDialogContentProps} className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
       <DialogHeader><DialogTitle className="font-display text-3xl">Define custom class</DialogTitle><DialogDescription>All fields are optional except the name. Configure progression, spellcasting and multiclassing as needed.</DialogDescription></DialogHeader>
-      <CustomClassForm initialEntry={editingCustomEntry} onCancel={() => { setCustomForm(null); setEditingCustomEntry(undefined); }} onSave={(e) => customSaved(e, "class")} />
+      <CustomClassForm initialEntry={editingCustomEntry} onCancel={requestCloseCustom} onSave={(e) => customSaved(e, "class")} />
     </DialogContent></Dialog>;
   }
   if (customForm === "subclass") {
-    return <Dialog open onOpenChange={(o) => !o && setCustomForm(null)}><DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
+    return <Dialog open {...customDialogProps}><DialogContent {...customDialogContentProps} className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
       <DialogHeader><DialogTitle className="font-display text-3xl">Define custom subclass</DialogTitle><DialogDescription>All fields are optional except the name. It complements the chosen class.</DialogDescription></DialogHeader>
       <CustomSubclassForm parentClasses={parentClasses} onCancel={() => setCustomForm(null)} onSave={(e) => customSaved(e, "subclass")} />
     </DialogContent></Dialog>;
   }
   if (customForm === "background") {
-    return <Dialog open onOpenChange={(o) => !o && setCustomForm(null)}><DialogContent className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
+    return <Dialog open {...customDialogProps}><DialogContent {...customDialogContentProps} className="max-h-[90vh] overflow-y-auto rounded-none border-2 border-foreground">
       <DialogHeader><DialogTitle className="font-display text-3xl">Define custom background</DialogTitle><DialogDescription>All fields are optional except the name.</DialogDescription></DialogHeader>
       <CustomBackgroundForm onCancel={() => setCustomForm(null)} onSave={(e) => customSaved(e, "background")} />
     </DialogContent></Dialog>;

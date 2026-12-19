@@ -630,6 +630,9 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       }
     }
     if (attackCommand) {
+      const selectedAttack = character.sheet.attacks.find(entry => entry.id === attackCommand.attackId);
+      const ammoError = selectedAttack ? bowAmmoError(character, selectedAttack.id) : null;
+      if (ammoError) { speak(ammoError); return; }
       pendingAttackRef.current = attackCommand;
       const confirmation = `Please confirm: roll an attack with ${attackCommand.attackName}? Say yes to roll or no to cancel.`;
       setNotice(confirmation);

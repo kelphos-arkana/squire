@@ -575,6 +575,11 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     }
 
     const equipmentCommand = parseEquipmentCommand(character, transcript);
+    if (!equipmentCommand && /^(?:please\s+)?(?:equip|equipa|equipar)\s+(?:the\s+|my\s+)?(?:arrows?|ammunition|ammo|municion|municiones|flechas?)$/.test(normalizedTranscript)
+      && !character.sheet.items.some(item => /^arrows?(?:\s*\(\d+\))?$/.test(item.name.trim().toLowerCase()) && (Number.parseInt(item.quantity, 10) || 0) > 0)) {
+      speak("You have no Arrows.");
+      return;
+    }
     if (equipmentCommand) {
       const item = character.sheet.items.find(entry => entry.id === equipmentCommand.itemId);
       if (!item) {
@@ -586,7 +591,8 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         return;
       }
       const catalogEntry = [...SRD, ...homebrewStore.list()].find(entry => entry.id === item.origin?.entryId || (["weapon", "armor", "shield"].includes(entry.category) && entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === item.name.toLowerCase().replace(/[^a-z0-9]/g, "")));
-      if (equipmentCommand.operation === "equip") {
+      const isAmmunition = /^arrows?(?:\s*\(\d+\))?$/.test(item.name.trim().toLowerCase());
+      if (equipmentCommand.operation === "equip" && !isAmmunition) {
         const compatibilityError = equipmentCompatibilityError(character, item.id);
         if (compatibilityError) {
           setNotice(compatibilityError);

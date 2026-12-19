@@ -24,6 +24,7 @@ const exact: Record<string, string> = {
   "Cancelled. The spell was not cast.": "Cancelado. No se lanzó el conjuro.",
   "Cancelled. Your backpack was not changed.": "Cancelado. Tu mochila no cambió.",
   "Please say yes to confirm or no to cancel.": "Di sí para confirmar o no para cancelar.",
+  "Please choose weapons, armor, shields, magic items, consumables, other equipment, or everything.": "Elige armas, armaduras, escudos, objetos mágicos, consumibles, otros objetos de equipo o todo.",
   "Please say yes to roll the attack or no to cancel.": "Di sí para tirar el ataque o no para cancelar.",
   "Speech output is not available in this browser.": "Este navegador no permite respuestas habladas.",
   "I didn't hear anything. Please try again.": "No escuché nada. Inténtalo de nuevo, por favor.",

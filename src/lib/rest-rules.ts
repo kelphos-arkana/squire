@@ -62,3 +62,37 @@ export function applyShortRestResources(character: Character): Character {
  const synced = synchronizeClassResources(character), hasWarlock = synced.classes.some((entry) => entry.name.toLowerCase() === "warlock");
  return { ...synced, sheet: { ...synced.sheet, ...(hasWarlock && synced.sheet.pactSlots ? { pactSlots: { ...synced.sheet.pactSlots, current: synced.sheet.pactSlots.max } } : {}), classResources: (synced.sheet.classResources ?? []).map((r) => r.recharge === "short" ? { ...r, current: r.max } : r) } };
 }
+
+
+/** Maximum combined spell-slot levels recoverable with Arcane/Natural Recovery. */
+export function spellRecoveryLimit(character: Character, resourceId: string): number {
+ const resource = (character.sheet.classResources ?? []).find((item) => item.id === resourceId);
+ if (!resource || resource.current < 1) return 0;
+ const entry = character.classes.find((item) => item.id === resource.classId);
+ if (!entry) return 0;
+ const className = entry.name.trim().toLowerCase();
+ if (resource.name === "Arcane Recovery" && className === "wizard") return Math.ceil(Math.max(0, Number.parseInt(entry.level, 10) || 0) / 2);
+ if (resource.name === "Natural Recovery" && className === "druid" && (entry.subclass ?? "").trim().toLowerCase() === "circle of the land") return Math.ceil(Math.max(0, Number.parseInt(entry.level, 10) || 0) / 2);
+ return 0;
+}
+
+/** Apply a chosen set of expended spell slots, consuming the matching recovery feature. */
+export function applySpellSlotRecovery(character: Character, resourceId: string, choices: Record<number, number>): Character {
+ const limit = spellRecoveryLimit(character, resourceId);
+ if (limit < 1) throw new Error("This recovery feature is not available.");
+ let totalLevels = 0;
+ const nextLevels = character.sheet.spellLevels.map((slot, index) => {
+  if (index < 1 || index > 5) return slot;
+  const count = choices[index] ?? 0;
+  if (!Number.isInteger(count) || count < 0) throw new Error("Choose a valid number of spell slots.");
+  const maximum = Math.max(0, Number.parseInt(slot.max, 10) || 0);
+  const current = Math.max(0, Number.parseInt(slot.current, 10) || 0);
+  if (count > maximum - current) throw new Error("You cannot recover more slots than you have expended.");
+  totalLevels += count * index;
+  return count ? { ...slot, current: String(current + count) } : slot;
+ });
+ if (totalLevels < 1) throw new Error("Choose at least one expended spell slot to recover.");
+ if (totalLevels > limit) throw new Error(`You can recover up to ${limit} spell-slot levels, but selected ${totalLevels}.`);
+ const resources = (character.sheet.classResources ?? []).map((resource) => resource.id === resourceId ? { ...resource, current: resource.current - 1 } : resource);
+ return { ...character, sheet: { ...character.sheet, spellLevels: nextLevels, classResources: resources } };
+}

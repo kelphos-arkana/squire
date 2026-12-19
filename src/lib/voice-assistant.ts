@@ -357,19 +357,19 @@ export type BackpackCategory = "weapon" | "armor" | "shield" | "magic" | "consum
 
 export function isBackpackSummaryQuestion(transcript: string): boolean {
   const query = normalize(transcript);
-  return /\\b(what do i have|what have i got|whats in|what is in|show me|list|describe|que llevo|que tengo|que hay|muestrame|ensename|lista)\\b/.test(query)
-    && /\\b(backpack|bag|inventory|mochila|inventario)\\b/.test(query);
+  return /\b(what do i have|what have i got|whats in|what is in|show me|list|describe|que llevo|que tengo|que hay|muestrame|ensename|lista)\b/.test(query)
+    && /\b(backpack|bag|inventory|mochila|inventario)\b/.test(query);
 }
 
 export function parseBackpackCategory(transcript: string): BackpackCategory | null {
   const query = normalize(transcript);
-  if (/\\b(everything|all|all items|entire backpack|todo|toda la mochila|todo el inventario)\\b/.test(query)) return "everything";
-  if (/\\b(weapons?|armas?)\\b/.test(query)) return "weapon";
-  if (/\\b(armou?r|armou?rs|armaduras?)\\b/.test(query)) return "armor";
-  if (/\\b(shields?|escudos?)\\b/.test(query)) return "shield";
-  if (/\\b(magic items?|magical items?|objetos? magicos?)\\b/.test(query)) return "magic";
-  if (/\\b(consumables?|consumibles?|potions?|pociones?)\\b/.test(query)) return "consumable";
-  if (/\\b(other|equipment|gear|tools?|packs?|otros?|equipo|herramientas?)\\b/.test(query)) return "other";
+  if (/\b(everything|all|all items|entire backpack|todo|toda la mochila|todo el inventario)\b/.test(query)) return "everything";
+  if (/\b(weapons?|armas?)\b/.test(query)) return "weapon";
+  if (/\b(armou?r|armou?rs|armaduras?)\b/.test(query)) return "armor";
+  if (/\b(shields?|escudos?)\b/.test(query)) return "shield";
+  if (/\b(magic items?|magical items?|objetos? magicos?)\b/.test(query)) return "magic";
+  if (/\b(consumables?|consumibles?|potions?|pociones?)\b/.test(query)) return "consumable";
+  if (/\b(other|equipment|gear|tools?|packs?|otros?|equipo|herramientas?)\b/.test(query)) return "other";
   return null;
 }
 
@@ -380,9 +380,9 @@ function backpackItemCategory(item: Item): Exclude<BackpackCategory, "everything
       && ["weapon", "armor", "shield", "gear", "tool", "pack", "otherEquipment"].includes(candidate.category));
   if (entry?.category === "weapon" || entry?.category === "armor" || entry?.category === "shield") return entry.category;
   const details = [entry?.description, entry?.effects, item.notes].filter(Boolean).join(" ");
-  if (/magic item\\./i.test(details)) return "magic";
-  if (/consumable item\\./i.test(details)) return "consumable";
-  if (entry?.category === "gear" && /potion|rations?|oil \\(flask\\)|torch|ammunition|arrows? \\(|crossbow bolts|caltrops|ball bearings|acid \\(vial\\)|alchemist.?s? fire|holy water|poison|antitoxin/i.test(item.name)) return "consumable";
+  if (/magic item\./i.test(details)) return "magic";
+  if (/consumable item\./i.test(details)) return "consumable";
+  if (entry?.category === "gear" && /potion|rations?|oil \(flask\)|torch|ammunition|arrows? \(|crossbow bolts|caltrops|ball bearings|acid \(vial\)|alchemist.?s? fire|holy water|poison|antitoxin/i.test(item.name)) return "consumable";
   return "other";
 }
 

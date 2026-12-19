@@ -376,6 +376,15 @@ export function answerCharacterQuestion(character: Character, transcript: string
       : "Your backpack is empty." };
   }
 
+  const equippedSummaryQuestion = /\\b(what do i have|what have i got|whats|what is|show me|list|describe|que llevo|que tengo|que hay|muestrame|ensename|lista)\\b/.test(query)
+    && /\\b(equipped|worn|wearing|equipped items|gear|equipado|equipada|equipados|equipadas|puesto|puesta|puestos|puestas)\\b/.test(query);
+  if (equippedSummaryQuestion) {
+    const equipped = sheet.items.filter((item) => item.name.trim() && item.equipped === true);
+    return { text: equipped.length
+      ? `You have the following items equipped: ${equipped.map((item) => item.name).join(", ")}.`
+      : "You have no items equipped." };
+  }
+
   if (/\b(help|what can you do|commands|ayuda|que puedes hacer)\b/.test(query)) {
     return { text: "You can ask about your hit points, armor class, level, inventory, or spell slots. You can also say take five damage or heal five hit points. For example: how many arrows do I have?" };
   }

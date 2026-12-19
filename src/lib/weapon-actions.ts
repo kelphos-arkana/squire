@@ -38,7 +38,7 @@ export function equipmentCompatibilityError(character: Character, itemId: string
   const catalog = [...SRD, ...homebrewStore.list()];
   const compact = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
   const entry = catalog.find(candidate => candidate.id === target.origin?.entryId) ?? catalog.find(candidate => ["weapon", "armor", "shield"].includes(candidate.category) && compact(candidate.name) === compact(target.name));
-  const isAmmo = entry?.category === "gear" && entry.details?.some(([label, value]) => label.toLowerCase() === "item type" && value.toLowerCase() === "ammo");
+  const isAmmo = entry?.category === "gear" && (entry.details?.some(([label, value]) => label.toLowerCase() === "item type" && value.toLowerCase() === "ammo") || /arrow|crossbow bolt|blowgun needle|sling bullet/i.test(entry.name));
   if (isAmmo) return null;
   if (!entry || !["weapon", "armor", "shield"].includes(entry.category)) return "This item cannot be equipped automatically yet.";
 

@@ -107,6 +107,34 @@ export function synchronizeEquipmentArmor(character: Character): Character {
   return synchronize({ ...character, statistics: { ...character.statistics, armor: nextArmor } });
 }
 
+export function bowAmmoStatus(character: Character, attackId: string) {
+  const attack = character.sheet.attacks.find((entry) => entry.id === attackId);
+  const weaponItem = attack?.sourceItemId ? character.sheet.items.find((item) => item.id === attack.sourceItemId) : undefined;
+  const catalog = [...SRD, ...homebrewStore.list()];
+  const weapon = weaponItem ? catalog.find((entry) => entry.id === weaponItem.origin?.entryId) ??
+    catalog.find((entry) => entry.category === "weapon" && entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === weaponItem.name.toLowerCase().replace(/[^a-z0-9]/g, "")) : undefined;
+  const name = weapon?.name.toLowerCase() ?? "";
+  const properties = weapon?.details?.find(([label]) => label.toLowerCase() === "properties")?.[1]?.toLowerCase() ?? "";
+  const isBow = weapon?.category === "weapon" && name.includes("bow") && !name.includes("crossbow") && properties.includes("ammunition");
+  if (!isBow) return { isBow: false as const, ammoItem: undefined, quantity: 0 };
+  const ammoItem = character.sheet.items.find((item) => /^arrows?(?:\s*\(\d+\))?$/.test(item.name.trim().toLowerCase()) && item.equipped === true);
+  return { isBow: true as const, ammoItem, quantity: Number.parseInt(ammoItem?.quantity ?? "0", 10) || 0 };
+}
+export function bowAmmoError(character: Character, attackId: string): string | null {
+  const status = bowAmmoStatus(character, attackId);
+  if (!status.isBow) return null;
+  if (!status.ammoItem || status.quantity < 1) {
+    const available = character.sheet.items.some((item) => /^arrows?(?:\s*\(\d+\))?$/.test(item.name.trim().toLowerCase()) && (Number.parseInt(item.quantity, 10) || 0) > 0);
+    return available ? "Equip arrows before attacking with your bow." : "You have no Arrows.";
+  }
+  return null;
+}
+export function consumeBowArrow(character: Character, attackId: string): Character {
+  const status = bowAmmoStatus(character, attackId);
+  if (!status.isBow || !status.ammoItem || status.quantity < 1) return character;
+  return { ...character, sheet: { ...character.sheet, items: character.sheet.items.map((item) =>
+    item.id === status.ammoItem!.id ? { ...item, quantity: String(status.quantity - 1) } : item) } };
+}
 export function synchronizeWeaponActions(character: Character): Character {
   if (character.system !== "dnd5e") return character;
   const entries = [...SRD, ...homebrewStore.list()];

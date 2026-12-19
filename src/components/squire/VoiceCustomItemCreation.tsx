@@ -26,7 +26,7 @@ const DAMAGE_TYPES = ["Slashing", "Piercing", "Bludgeoning", "Fire", "Cold", "Li
 const DAMAGE_TYPE_ES = ["Cortante", "Perforante", "Contundente", "Fuego", "Frío", "Relámpago", "Veneno", "Ácido", "Necrótico", "Radiante", "Psíquico", "Trueno", "Fuerza"];
 const prompts: Record<Step, string> = {
   name: "What is the item's name?",
-  type: "What type of item is it? Weapon, armor, shield, magic item, consumable, or other.",
+  type: "What type of item is it? Melee weapon, ranged weapon, ammo, armor, shield, magic item, consumable, or other.",
   ammoType: "What ammunition does it use? Arrows, bolts, darts, sling bullets, needles, or another type.",
   quantity: "How many units of ammunition do you have?",
   damageCount: "How many damage dice? Choose one to ten.", damageDie: "Choose d4, d6, d8, d10, or d12.", damageType: "Choose the damage type from the list.", addDamage: "Add another damage type? Say yes or no.",
@@ -36,7 +36,7 @@ const prompts: Record<Step, string> = {
 };
 const spanishPrompts: Record<Step, string> = {
   name: "¿Cómo se llama el objeto?",
-  type: "¿Qué tipo de objeto es? Arma, armadura, escudo, objeto mágico, consumible u otro.",
+  type: "¿Qué tipo de objeto es? Arma cuerpo a cuerpo, arma a distancia, munición, armadura, escudo, objeto mágico, consumible u otro.",
   ammoType: "¿Qué tipo de munición utiliza? Flechas, saetas, dardos, balas de honda, agujas u otro tipo.",
   quantity: "¿Cuántas unidades de munición tienes?",
   damageCount: "¿Cuántos dados de daño? Elige del uno al diez.", damageDie: "Elige d4, d6, d8, d10 o d12.", damageType: "Elige el tipo de daño de la lista.", addDamage: "¿Agregar otro tipo de daño? Di sí o no.",
@@ -114,8 +114,8 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
     window.speechSynthesis.cancel();
     const message = step === "review"
       ? (spanish
-        ? `Revisa el objeto. Nombre: ${draft.name}. Tipo: ${TYPES.find(type => type.value === draft.kind)?.label}. Daño: ${draft.damage || "ninguno"} ${draft.damageType}. Clase de armadura: ${draft.armorClass || "no aplica"}. Efecto: ${draft.effect || "ninguno"}. Pulsa confirmar para añadirlo.`
-        : `Review the item. Name: ${draft.name}. Type: ${TYPES.find(type => type.value === draft.kind)?.label}. Damage: ${draft.damage || "none"} ${draft.damageType}. Armor class: ${draft.armorClass || "not applicable"}. Effect: ${draft.effect || "none"}. Choose confirm to add it.`)
+        ? `Revisa el objeto. Nombre: ${draft.name}. Tipo: ${TYPES.find(type => type.value === draft.kind)?.label}. Munición: ${draft.ammoType}. Cantidad: ${draft.quantity}. Daño: ${draft.damage || "ninguno"} ${draft.damageType}. Clase de armadura: ${draft.armorClass || "no aplica"}. Efecto: ${draft.effect || "ninguno"}. Pulsa confirmar para añadirlo.`
+        : `Review the item. Name: ${draft.name}. Type: ${TYPES.find(type => type.value === draft.kind)?.label}. Ammo: ${draft.ammoType}. Quantity: ${draft.quantity}. Damage: ${draft.damage || "none"} ${draft.damageType}. Armor class: ${draft.armorClass || "not applicable"}. Effect: ${draft.effect || "none"}. Choose confirm to add it.`)
       : prompt;
     const utterance = new SpeechSynthesisUtterance(message);
     utterance.lang = language;
@@ -133,12 +133,12 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
     }
     if (step === "type") {
       const v = normalize(value);
-      const found = TYPES.find(type => normalize(type.value) === v || normalize(type.label) === v || (type.value === "weapon" && /weapon|arma/.test(v)) || (type.value === "armor" && /armor|armadura/.test(v)) || (type.value === "shield" && /shield|escudo/.test(v)) || (type.value === "magic" && /magic|magico|mágico/.test(v)) || (type.value === "consumable" && /consumable|consumible/.test(v)) || (type.value === "other" && /other|otro/.test(v)));
+      const found = TYPES.find(type => normalize(type.value) === v || normalize(type.label) === v) ?? TYPES.find(type => (type.value === "weapon" && /^(weapon|arma|melee weapon|arma cuerpo a cuerpo)$/.test(v)) || (type.value === "rangedWeapon" && /^(ranged|ranged weapon|arma a distancia)$/.test(v)) || (type.value === "ammo" && /^(ammo|ammunition|municion)$/.test(v)) || (type.value === "armor" && /armor|armadura/.test(v)) || (type.value === "shield" && /shield|escudo/.test(v)) || (type.value === "magic" && /magic|magico/.test(v)) || (type.value === "consumable" && /consumable|consumible/.test(v)) || (type.value === "other" && /other|otro/.test(v)));
       if (!found) { setError("Choose melee weapon, ranged weapon, ammo, armor, shield, magic item, consumable, or other."); return; }
       update({ kind: found.value }); setAnswer("");
       setStep(found.value === "armor" || found.value === "shield" ? "armorClass" : found.value === "ammo" || found.value === "rangedWeapon" ? "ammoType" : "damageCount"); return;
     }
-    if (step === "ammoType") { if (!value) { setError("Provide an ammunition type."); return; } update({ ammoType: value }); setAnswer(""); setStep(draft.kind === "ammo" ? "quantity" : "damageCount"); return; }
+    if (step === "ammoType") { if (!value) { setError("Provide an ammunition type."); return; } update({ ammoType: value }); setAnswer(draft.kind === "ammo" ? draft.quantity : ""); setStep(draft.kind === "ammo" ? "quantity" : "damageCount"); return; }
     if (step === "quantity") { const n = Number.parseInt(value, 10); if (!Number.isInteger(n) || n < 1 || n > 9999) { setError("Enter a quantity from 1 to 9999."); return; } update({ quantity: String(n) }); setAnswer(""); setStep("effect"); return; }
     if (step === "armorClass") {
       if (/^(skip|none|no|omitir|ninguno|ninguna)$/i.test(value) && draft.kind === "armor") { setError("Custom armor needs an AC value to calculate your armor class."); return; }
@@ -199,7 +199,7 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
             {step === "type" ? (
               <div className="grid grid-cols-2 gap-2">{TYPES.map(type => <Button key={type.value} type="button" variant={draft.kind === type.value ? "default" : "outline"} onClick={() => { update({ kind: type.value }); setAnswer(type.label); }}>{type.label}</Button>)}</div>
             ) : step === "ammoType" ? (
-              <><div className="grid grid-cols-2 gap-2">{(spanish ? ["Flechas", "Saetas", "Dardos", "Balas de honda", "Agujas", "Piedras"] : ["Arrows", "Bolts", "Darts", "Sling bullets", "Needles", "Stones"]).map(value => <Button key={value} type="button" variant="outline" onClick={() => { update({ ammoType: value }); setAnswer(value); setStep(draft.kind === "ammo" ? "quantity" : "damageCount"); }}>{value}</Button>)}</div><input value={answer} onChange={event => setAnswer(event.target.value)} placeholder={spanish ? "Otro tipo de munición" : "Other ammunition type"} className="squire-input w-full" /></>
+              <><div className="grid grid-cols-2 gap-2">{(spanish ? ["Flechas", "Saetas", "Dardos", "Balas de honda", "Agujas", "Piedras"] : ["Arrows", "Bolts", "Darts", "Sling bullets", "Needles", "Stones"]).map(value => <Button key={value} type="button" variant="outline" onClick={() => { update({ ammoType: value }); setAnswer(draft.kind === "ammo" ? draft.quantity : ""); setStep(draft.kind === "ammo" ? "quantity" : "damageCount"); }}>{value}</Button>)}</div><input value={answer} onChange={event => setAnswer(event.target.value)} placeholder={spanish ? "Otro tipo de munición" : "Other ammunition type"} className="squire-input w-full" /></>
             ) : step === "quantity" ? (
               <input autoFocus inputMode="numeric" value={answer} onChange={event => setAnswer(event.target.value)} placeholder={spanish ? "Cantidad" : "Quantity"} className="squire-input w-full" />
             ) : step === "damageCount" ? (

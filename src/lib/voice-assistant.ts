@@ -358,8 +358,8 @@ export function answerCharacterQuestion(character: Character, transcript: string
 
   if (!query) return { error: "I didn't catch that. Please try again." };
 
-  const backpackSummaryQuestion = /\\b(what do i have|what have i got|whats in|what is in|show me|list|describe|que llevo|que tengo|que hay|muestrame|ensename|lista)\\b/.test(query)
-    && /\\b(backpack|bag|inventory|mochila|inventario)\\b/.test(query);
+  const backpackSummaryQuestion = /\b(what do i have|what have i got|whats in|what is in|show me|list|describe|que llevo|que tengo|que hay|muestrame|ensename|lista)\b/.test(query)
+    && /\b(backpack|bag|inventory|mochila|inventario)\b/.test(query);
   if (backpackSummaryQuestion) {
     const entries = sheet.items
       .filter((item) => item.name.trim() && Number(item.quantity) > 0)

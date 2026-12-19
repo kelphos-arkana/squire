@@ -38,6 +38,15 @@ const exact: Record<string, string> = {
 };
 
 export function localizeVoiceMessage(message: string, language: VoiceLanguage): string {
+  const backpackMatch = message.match(/^You have the following items in your backpack: (.+)\\.$/);
+  if (backpackMatch) return "Llevas en la mochila: " + backpackMatch[1]
+    .replace(/copper pieces/g, "monedas de cobre")
+    .replace(/silver pieces/g, "monedas de plata")
+    .replace(/electrum pieces/g, "monedas de electro")
+    .replace(/gold pieces/g, "monedas de oro")
+    .replace(/platinum pieces/g, "monedas de platino") + ".";
+  if (message === "Your backpack is empty.") return "Tu mochila está vacía.";
+
   if (language !== "es-MX") return message;
   if (exact[message]) return exact[message];
 

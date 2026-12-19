@@ -423,8 +423,8 @@ export function answerCharacterQuestion(character: Character, transcript: string
     const equipped = sheet.items.filter(item => item.name.trim() && item.equipped === true && backpackItemCategory(item) === wanted);
     const label = wanted === "shield" ? "shield" : "armor";
     return { text: equipped.length
-      ? \`Your equipped \${label} is: \${equipped.map(item => item.name).join(", ")}.\`
-      : \`You have no \${label} equipped.\` };
+      ? `Your equipped ${label} is: ${equipped.map(item => item.name).join(", ")}.`
+      : `You have no ${label} equipped.` };
   }
 
   const asksMagicItems = /\b(magic items?|objetos magicos?|items? magicos?)\b/.test(query)
@@ -432,7 +432,7 @@ export function answerCharacterQuestion(character: Character, transcript: string
   if (asksMagicItems) {
     const magic = sheet.items.filter(item => item.name.trim() && Number(item.quantity) > 0 && backpackItemCategory(item) === "magic");
     return { text: magic.length
-      ? \`Your magic items are: \${magic.map(item => \`\${item.quantity} \${item.name}\`).join(", ")}.\`
+      ? `Your magic items are: ${magic.map(item => `${item.quantity} ${item.name}`).join(", ")}.`
       : "You have no magic items in your backpack." };
   }
 
@@ -441,10 +441,10 @@ export function answerCharacterQuestion(character: Character, transcript: string
     const requested = query.match(/(?:potion|potions|pocion|pociones)(?:\s+(?:of|de)\s+(.+))?$/)?.[1];
     const potions = sheet.items.filter(item => item.name.trim() && Number(item.quantity) > 0
       && /potion|pocion/i.test(item.name)
-      && (!requested || normalize(item.name).includes(requested)));
+);
     return { text: potions.length
-      ? \`You have \${potions.map(item => \`\${item.quantity} \${item.name}\`).join(", ")} in your backpack.\`
-      : requested ? \`You don't have a \${requested} potion in your backpack.\` : "You have no potions in your backpack." };
+      ? `You have ${potions.map(item => `${item.quantity} ${item.name}`).join(", ")} in your backpack.`
+      : "You have no potions in your backpack." };
   }
 
   const equippedSummaryQuestion = /\b(what do i have|what have i got|what am i wearing|what am i equipped with|whats|what is|show me|list|describe|que llevo|que tengo|que hay|muestrame|ensename|lista)\b/.test(query)

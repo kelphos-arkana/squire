@@ -92,7 +92,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     setNotice(`You said: “${transcript}”`);
 
 
-    const normalizedTranscript = transcript.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
+    const normalizedTranscript = transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
     const pendingRest = pendingRestRef.current;
     if (pendingRest) {
       if (/^(no|nope|cancel|cancelar)$/.test(normalizedTranscript)) {
@@ -110,7 +110,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         return;
       }
       if (pendingRest.step === "count") {
-        const count = Number(normalizedTranscript.match(/^(\\d+)$/)?.[1]);
+        const count = Number(normalizedTranscript.match(/^(\d+)$/)?.[1]);
         const entry = character.classes.find((item) => item.id === pendingRest.classId);
         if (!entry || !Number.isInteger(count) || count < 1 || count > classHitDiceAvailable(character, entry)) {
           speak("Please say a valid number of Hit Dice you have available, or say cancel."); return;

@@ -9,6 +9,7 @@ import { CustomRaceForm, CustomSubraceForm, CustomClassForm, CustomSubclassForm,
 import { AbilityScoreSetup } from "./AbilityScoreSetup";
 import { HitPointSetup, type HitPointResult } from "./HitPointSetup";
 import { InitialSpellSelection, applyInitialSpellSelection, type InitialSpellSelectionData } from "./InitialSpellSelection";
+import { CustomContentManager } from "./CustomContentManager";
 
 const CUSTOM = "custom:";
 const ALIGNMENTS = ["Lawful Good", "Neutral Good", "Chaotic Good", "Lawful Neutral", "True Neutral", "Chaotic Neutral", "Lawful Evil", "Neutral Evil", "Chaotic Evil", "Unaligned"];
@@ -79,6 +80,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
   const [customForm, setCustomForm] = useState<CustomCategory | null>(null);
   const [editingCustomEntry, setEditingCustomEntry] = useState<CatalogEntry | undefined>();
   const [classToEdit, setClassToEdit] = useState("");
+  const [customManagerOpen, setCustomManagerOpen] = useState(false);
   // Keep the just-saved entries locally so the current form can immediately apply them.
   const [customEntries, setCustomEntries] = useState<Partial<Record<CustomCategory, CatalogEntry>>>({});
   const isCustom = (v: string) => v === "" || v.startsWith(CUSTOM);
@@ -163,7 +165,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
   };
   const customSaved = (entry: CatalogEntry | undefined, cat: CustomCategory) => {
     if (!entry) return;
-    const saved = homebrewStore.upsert(entry);
+    const saved = homebrewStore.upsert({ ...entry, category: cat });
     setCustomEntries((m) => ({ ...m, [cat]: saved }));
     if (cat === "class") setCls(saved.name);
     setEditingCustomEntry(undefined);
@@ -244,6 +246,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
 
   return (
     <>
+    <CustomContentManager open={customManagerOpen} onOpenChange={setCustomManagerOpen} />
     <Dialog open={open && !srdNoticeAccepted} onOpenChange={(next) => { if (!next) onOpenChange(false); }}>
       <DialogContent onInteractOutside={(event) => event.preventDefault()} onEscapeKeyDown={(event) => event.preventDefault()} className="w-[calc(100vw-2rem)] max-w-2xl rounded-none border-4 border-foreground p-6 sm:p-8">
         <DialogHeader>
@@ -261,6 +264,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
           <DialogTitle className="font-display text-3xl">New character</DialogTitle>
           <DialogDescription>Set up your character's identity. You can change everything later on the character sheet.</DialogDescription>
         </DialogHeader>
+        <button type="button" className="squire-btn self-start" onClick={() => setCustomManagerOpen(true)}>Manage saved custom content</button>
         <form
           onSubmit={submit}
           onKeyDown={(event) => {

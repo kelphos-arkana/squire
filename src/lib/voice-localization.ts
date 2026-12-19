@@ -2,6 +2,8 @@ type VoiceLanguage = "en-US" | "es-MX";
 
 const exact: Record<string, string> = {
   "I didn't catch that. Please try again.": "No te entendí. Inténtalo de nuevo, por favor.",
+  "You can ask about your hit points, armor class, level, inventory, or spell slots. You can also say take five damage or heal five hit points. For example: how many arrows do I have?": "Puedes preguntar por tus puntos de golpe, clase de armadura, nivel, inventario o espacios de conjuro. También puedes decir «recibe cinco puntos de daño» o «cura cinco puntos de golpe». Por ejemplo: «¿Cuántas flechas tengo?».",
+  "I don't know how to answer that yet. Try asking about hit points, armor class, level, inventory, or spell slots.": "Todavía no sé responder eso. Prueba preguntar por tus puntos de golpe, clase de armadura, nivel, inventario o espacios de conjuro.",
   "You have no attacks recorded in your combat list yet.": "Todavía no tienes ataques registrados en tu lista de combate.",
   "I couldn't identify that item in your backpack. Please say its name.": "No pude identificar ese objeto en tu mochila. Di su nombre, por favor.",
   "I couldn't identify that attack. Please say its name as it appears in your combat list.": "No pude identificar ese ataque. Di su nombre tal como aparece en tu lista de combate.",
@@ -34,6 +36,9 @@ export function localizeVoiceMessage(message: string, language: VoiceLanguage): 
     [/^Please confirm: apply (\d+) damage to your character\? Say yes to confirm or no to cancel\.$/, (amount) => "Confirma: ¿aplico " + amount + " puntos de daño a tu personaje? Di sí para confirmar o no para cancelar."],
     [/^Please confirm: restore (\d+) hit points\? Say yes to confirm or no to cancel\.$/, (amount) => "Confirma: ¿recuperas " + amount + " puntos de golpe? Di sí para confirmar o no para cancelar."],
     [/^Please confirm: (add|remove) (\d+) (.+?) (to|from) your backpack\. Say yes to confirm or no to cancel\.$/, (op, amount, item) => "Confirma: ¿" + (op === "add" ? "añado " : "quito ") + amount + " " + item + (op === "add" ? " a" : " de") + " tu mochila? Di sí para confirmar o no para cancelar."],
+    [/^You have (.+?) of (.+?) level (\d+) spell slots remaining\.$/, (current, max, level) => "Te quedan " + current + " de " + max + " espacios de conjuro de nivel " + level + "."],
+    [/^Your spell slots are: (.+)\.$/, (slots) => "Tus espacios de conjuro son: " + slots.replace(/level /g, "nivel ").replace(/ of /g, " de ") + "."],
+    [/^You have no spell slots recorded\.$/, () => "No tienes espacios de conjuro registrados."],
     [/^You have (.+?) (.+?) in your backpack\.$/, (quantity, item) => "Tienes " + quantity + " " + item + " en tu mochila."],
     [/^(.+?) has (.+?) hit points out of (.+?)(, plus (.+?) temporary hit points)?\.$/, (name, current, maximum, _extra, temporary) => name + " tiene " + current + " puntos de golpe de un máximo de " + maximum + (temporary ? ", además de " + temporary + " puntos de golpe temporales" : "") + "."],
     [/^(.+?)'s armor class is (.+?)\.$/, (name, ac) => "La clase de armadura de " + name + " es " + ac + "."],
@@ -47,6 +52,8 @@ export function localizeVoiceMessage(message: string, language: VoiceLanguage): 
     [/^Removed (\d+) (.+?)\. Your new quantity is (.+?)\.$/, (amount, item, quantity) => "Quité " + amount + " " + item + ". Ahora tienes " + quantity + "."],
     [/^Applied (\d+) damage\. You now have (\d+) hit points and (\d+) temporary hit points\.$/, (damage, hp, temp) => "Apliqué " + damage + " puntos de daño. Ahora tienes " + hp + " puntos de golpe y " + temp + " puntos temporales."],
     [/^Restored (\d+) hit points\. You now have (\d+) of (\d+) hit points\.$/, (healed, hp, max) => "Recuperaste " + healed + " puntos de golpe. Ahora tienes " + hp + " de " + max + "."],
+    [/^You have no attacks recorded in your combat list yet\.$/, () => "Todavía no tienes ataques registrados en tu lista de combate."],
+    [/^Your recorded attacks are: (.+)\.$/, (attacks) => "Tus ataques registrados son: " + attacks.replace(/bonus /g, "bonificador ").replace(/damage /g, "daño ") + "."],
     [/^Opening all sections\.$/, () => "Abriendo todas las secciones."],
     [/^Closing all sections\.$/, () => "Cerrando todas las secciones."],
     [/^Opening (.+?)\.$/, (section) => "Abriendo " + section + "."],

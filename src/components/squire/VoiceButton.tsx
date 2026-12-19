@@ -4,7 +4,7 @@ import { uid, type AbilityKey, type Character } from "@/lib/character";
 import { SRD } from "@/lib/srd";
 import { rollDice } from "@/lib/actions";
 import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, totalHitDiceAvailable } from "@/lib/rest-rules";
-import { ammoError, ammoTypeForWeapon, consumeWeaponAmmo, equipmentCompatibilityError } from "@/lib/weapon-actions";
+import { ammoError, ammoTypeForWeapon, consumeWeaponAmmo, equipmentCompatibilityError, normalizeAmmoType } from "@/lib/weapon-actions";
 import { homebrewStore } from "@/lib/catalog";
 import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
 import { localizeVoiceMessage } from "@/lib/voice-localization";
@@ -616,7 +616,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           : requiredAmmo?.toLowerCase() === "bolts" ? entry.name.toLowerCase().includes("crossbow bolt")
           : requiredAmmo?.toLowerCase() === "needles" ? entry.name.toLowerCase().includes("blowgun needle")
           : requiredAmmo?.toLowerCase() === "sling bullets" ? entry.name.toLowerCase().includes("sling bullet") : false;
-        return Boolean(requiredAmmo && (declaredType?.toLowerCase() === requiredAmmo.toLowerCase() || legacyName));
+        return Boolean(requiredAmmo && ((declaredType && normalizeAmmoType(declaredType) === normalizeAmmoType(requiredAmmo)) || legacyName));
       };
       const hasEquippedAmmo = requiredAmmo ? items.some(entry => entry.equipped && (Number.parseInt(entry.quantity, 10) || 0) > 0 && matchesAmmo(entry)) : true;
       const hasAmmo = requiredAmmo ? items.some(entry => (Number.parseInt(entry.quantity, 10) || 0) > 0 && matchesAmmo(entry)) : true;
@@ -640,8 +640,8 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     }
     if (attackCommand) {
       const selectedAttack = character.sheet.attacks.find(entry => entry.id === attackCommand.attackId);
-      const ammoError = selectedAttack ? bowAmmoError(character, selectedAttack.id) : null;
-      if (ammoError) { speak(ammoError); return; }
+      const requiredAmmoError = selectedAttack ? ammoError(character, selectedAttack.id) : null;
+      if (requiredAmmoError) { speak(requiredAmmoError); return; }
       pendingAttackRef.current = attackCommand;
       const confirmation = `Please confirm: roll an attack with ${attackCommand.attackName}? Say yes to roll or no to cancel.`;
       setNotice(confirmation);

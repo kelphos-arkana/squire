@@ -16,7 +16,7 @@ import { getSpellcastingProgress } from "@/lib/spell-progression";
 import { abilityModifier } from "@/lib/statistics";
 import { LevelUpDialog } from "./LevelUpDialog";
 import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
-import { ammoError, consumeWeaponAmmo, synchronizeEquipmentArmor, synchronizeWeaponActions } from "@/lib/weapon-actions";
+import { ammoError, consumeWeaponAmmo, equipmentCompatibilityError, synchronizeEquipmentArmor, synchronizeWeaponActions } from "@/lib/weapon-actions";
 import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, hitDieSides, synchronizeClassResources, changeClassResource, spellRecoveryLimit, applySpellSlotRecovery } from "@/lib/rest-rules";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
@@ -39,7 +39,19 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
   const isEquipped = (item: (typeof s.items)[number]) => item.equipped === true;
   const equippedItems = s.items.filter(isEquipped);
   const equipmentCatalog = [...SRD, ...homebrewStore.list()];
-  const getEquippedCatalogEntry = (item: (typeof s.items)[number]) => equipmentCatalog.find(entry => entry.id === item.origin?.entryId) ?? equipmentCatalog.find(entry => ["armor", "shield", "weapon"].includes(entry.category) && entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === item.name.toLowerCase().replace(/[^a-z0-9]/g, ""));
+  const getItemCatalogEntry = (item: (typeof s.items)[number]) => equipmentCatalog.find(entry => entry.id === item.origin?.entryId) ?? equipmentCatalog.find(entry => entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === item.name.toLowerCase().replace(/[^a-z0-9]/g, ""));
+  const getEquippedCatalogEntry = getItemCatalogEntry;
+  const isEquippableItem = (item: (typeof s.items)[number]) => {
+    const entry = getItemCatalogEntry(item);
+    const isAmmo = entry?.category === "gear" && (entry.details?.some(([label, value]) => label.toLowerCase() === "item type" && value.toLowerCase() === "ammo") || /arrow|crossbow bolt|blowgun needle|sling bullet/i.test(entry.name)) || /arrow|crossbow bolt|blowgun needle|sling bullet/i.test(item.name);
+    return Boolean(entry && ["weapon", "armor", "shield"].includes(entry.category)) || Boolean(isAmmo);
+  };
+  const equipBackpackItem = (item: (typeof s.items)[number]) => {
+    const error = equipmentCompatibilityError(character, item.id);
+    if (error) { announce(error); return; }
+    set({ items: s.items.map(entry => entry.id === item.id ? { ...entry, equipped: true } : entry) });
+    announce(`${item.name || "Item"} equipped.`);
+  };
   const backpackItems = s.items.filter((item) => !isEquipped(item));
   const damageSpells = s.spellLevels.flatMap((level, index) =>
     level.spells
@@ -367,11 +379,10 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             const quantity = quantityText === "" ? 1 : Number(quantityText);
             const validQuantity = Number.isSafeInteger(quantity) && quantity >= 0;
             const currentLabel = item.quantity || "1";
-            const catalogEntry = [...SRD, ...homebrewStore.list()].find(entry => entry.id === item.origin?.entryId);
-            const isAmmo = (catalogEntry?.category === "gear" && (catalogEntry.details?.some(([label, value]) => label.toLowerCase() === "item type" && value.toLowerCase() === "ammo") || /arrow|crossbow bolt|blowgun needle|sling bullet/i.test(catalogEntry.name))) || /arrow|crossbow bolt|blowgun needle|sling bullet/i.test(item.name);
+            const canEquip = isEquippableItem(item);
             return (
               <>
-                {isAmmo && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={!validQuantity || quantity <= 0} onClick={() => set({ items: s.items.map(entry => entry.id === item.id ? { ...entry, equipped: true } : entry) })}>Equip</Button>}
+                {canEquip && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={!validQuantity || quantity <= 0} onClick={() => equipBackpackItem(item)}>Equip</Button>}
                 <button type="button" className="squire-btn !min-h-0 size-9 px-0 text-base leading-none" disabled={!validQuantity || quantity <= 0}
                   aria-label={`Decrease ${item.name || "item"} quantity (currently ${currentLabel})`}
                   onClick={() => set({ items: s.items.map((entry) => entry.id === item.id ? { ...entry, quantity: String(Math.max(0, quantity - 1)) } : entry) })}>

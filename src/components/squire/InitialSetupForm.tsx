@@ -246,6 +246,7 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
 
   return (
     <>
+    <CustomContentManager open={customManagerOpen} onOpenChange={setCustomManagerOpen} />
     <Dialog open={open && !srdNoticeAccepted} onOpenChange={(next) => { if (!next) onOpenChange(false); }}>
       <DialogContent onInteractOutside={(event) => event.preventDefault()} onEscapeKeyDown={(event) => event.preventDefault()} className="w-[calc(100vw-2rem)] max-w-2xl rounded-none border-4 border-foreground p-6 sm:p-8">
         <DialogHeader>

@@ -1,68 +1,52 @@
-import type { Character, ClassEntry } from "./character";
+import type { Character, ClassEntry, ClassResource } from "./character";
 import { rollDice } from "./actions";
-
-const HIT_DIE_BY_CLASS: Record<string, number> = {
-  barbarian: 12, fighter: 10, paladin: 10, ranger: 10,
-  bard: 8, cleric: 8, druid: 8, monk: 8, rogue: 8, warlock: 8,
-  sorcerer: 6, wizard: 6,
-};
-
-export function hitDieSides(entry: ClassEntry): number {
-  const match = entry.hitDie?.match(/d(\d+)/i);
-  return Number(match?.[1]) || HIT_DIE_BY_CLASS[entry.name.toLowerCase()] || 8;
+const HIT_DIE_BY_CLASS: Record<string, number> = { barbarian: 12, fighter: 10, paladin: 10, ranger: 10, bard: 8, cleric: 8, druid: 8, monk: 8, rogue: 8, warlock: 8, sorcerer: 6, wizard: 6 };
+export function hitDieSides(entry: ClassEntry): number { const match = entry.hitDie?.match(/d(\d+)/i); return Number(match?.[1]) || HIT_DIE_BY_CLASS[entry.name.toLowerCase()] || 8; }
+export function classHitDiceAvailable(character: Character, entry: ClassEntry): number { const stored = character.sheet.hitDiceRemaining?.[entry.id]; return Number.isInteger(stored) ? Math.max(0, stored) : Math.max(0, Number.parseInt(entry.level, 10) || 0); }
+export function totalHitDiceAvailable(character: Character): number { return character.classes.reduce((sum, entry) => sum + classHitDiceAvailable(character, entry), 0); }
+function resourceDefinitions(entry: ClassEntry, character: Character): ClassResource[] {
+ const level = Math.max(0, Number.parseInt(entry.level, 10) || 0), name = entry.name.trim().toLowerCase();
+ const defs: { name: string; max: number; recharge: "short" | "long" }[] = [];
+ const add = (resource: string, max: number, recharge: "short" | "long") => { if (max > 0) defs.push({ name: resource, max, recharge }); };
+ if (name === "monk") add("Ki Points", level, "short");
+ if (name === "druid" && level >= 2) add("Wild Shape", 2, "short");
+ if (name === "cleric" && level >= 2) add("Channel Divinity", level >= 6 ? 2 : 1, "short");
+ if (name === "paladin" && level >= 3) add("Channel Divinity", 1, "short");
+ if (name === "fighter") { add("Second Wind", 1, "short"); if (level >= 2) add("Action Surge", level >= 17 ? 2 : 1, "short"); if (level >= 9) add("Indomitable", level >= 17 ? 3 : level >= 13 ? 2 : 1, "long"); }
+ if (name === "bard") { const cha = Number.parseInt(character.sheet.abilities.cha.mod, 10) || 0; add("Bardic Inspiration", Math.max(1, cha), level >= 5 ? "short" : "long"); }
+ if (name === "wizard" && level >= 1) add("Arcane Recovery", 1, "long");
+ return defs.map((d) => ({ ...d, id: entry.id + ":" + d.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), classId: entry.id, className: entry.name, current: d.max }));
 }
-
-export function classHitDiceAvailable(character: Character, entry: ClassEntry): number {
-  const stored = character.sheet.hitDiceRemaining?.[entry.id];
-  return Number.isInteger(stored) ? Math.max(0, stored) : Math.max(0, Number.parseInt(entry.level, 10) || 0);
+export function synchronizeClassResources(character: Character): Character {
+ const old = character.sheet.classResources ?? [];
+ const next = character.classes.flatMap((entry) => resourceDefinitions(entry, character).map((definition) => {
+  const previous = old.find((r) => r.id === definition.id);
+  return { ...definition, current: previous ? Math.min(definition.max, Math.max(0, previous.current)) : definition.max };
+ }));
+ return JSON.stringify(old) === JSON.stringify(next) ? character : { ...character, sheet: { ...character.sheet, classResources: next } };
 }
-
-export function totalHitDiceAvailable(character: Character): number {
-  return character.classes.reduce((sum, entry) => sum + classHitDiceAvailable(character, entry), 0);
+export function changeClassResource(character: Character, resourceId: string, delta: number): Character {
+ const synced = synchronizeClassResources(character);
+ const resources = (synced.sheet.classResources ?? []).map((r) => r.id === resourceId ? { ...r, current: Math.max(0, Math.min(r.max, r.current + delta)) } : r);
+ return { ...synced, sheet: { ...synced.sheet, classResources: resources } };
 }
-
 export function applyShortRestHealing(character: Character, classId: string, count: number) {
-  const entry = character.classes.find((item) => item.id === classId);
-  if (!entry) throw new Error("Class not found.");
-  const available = classHitDiceAvailable(character, entry);
-  if (!Number.isInteger(count) || count < 1 || count > available) throw new Error("Invalid number of Hit Dice.");
-  const sides = hitDieSides(entry);
-  const con = Number.parseInt(character.sheet.abilities.con.mod, 10) || 0;
-  const rolls = rollDice(`${count}d${sides}`);
-  const healing = rolls.dice.flatMap((die) => die.values).reduce((sum, value) => sum + Math.max(0, value + con), 0);
-  const current = Number.parseInt(character.sheet.hpCurrent, 10);
-  const maximum = Number.parseInt(character.sheet.hpMax, 10);
-  if (!Number.isFinite(current) || !Number.isFinite(maximum) || maximum < 1) throw new Error("Hit point values are invalid.");
-  const nextCurrent = Math.min(maximum, current + healing);
-  const hitDiceRemaining = { ...character.sheet.hitDiceRemaining, [entry.id]: available - count };
-  return {
-    character: { ...character, sheet: { ...character.sheet, hpCurrent: String(nextCurrent), hitDiceRemaining } },
-    healing: nextCurrent - current, rolled: rolls.dice.flatMap((die) => die.values), sides, con,
-    remaining: available - count,
-  };
+ const entry = character.classes.find((item) => item.id === classId); if (!entry) throw new Error("Class not found.");
+ const available = classHitDiceAvailable(character, entry); if (!Number.isInteger(count) || count < 1 || count > available) throw new Error("Invalid number of Hit Dice.");
+ const sides = hitDieSides(entry), con = Number.parseInt(character.sheet.abilities.con.mod, 10) || 0, rolls = rollDice(`${count}d${sides}`);
+ const healing = rolls.dice.flatMap((die) => die.values).reduce((sum, value) => sum + Math.max(0, value + con), 0);
+ const current = Number.parseInt(character.sheet.hpCurrent, 10), maximum = Number.parseInt(character.sheet.hpMax, 10);
+ if (!Number.isFinite(current) || !Number.isFinite(maximum) || maximum < 1) throw new Error("Hit point values are invalid.");
+ const nextCurrent = Math.min(maximum, current + healing), remaining = available - count;
+ return { character: { ...character, sheet: { ...character.sheet, hpCurrent: String(nextCurrent), hitDiceRemaining: { ...character.sheet.hitDiceRemaining, [entry.id]: remaining } } }, healing: nextCurrent - current, rolled: rolls.dice.flatMap((die) => die.values), sides, con, remaining };
 }
-
 export function applyLongRest(character: Character): Character {
-  const maximumHp = Number.parseInt(character.sheet.hpMax, 10);
-  if (!Number.isFinite(maximumHp) || maximumHp < 1) throw new Error("Hit point maximum is invalid.");
-  // Squire's long-rest action restores the full Hit Dice pool for every class.
-  const nextRemaining = Object.fromEntries(
-    character.classes.map((entry) => [entry.id, Math.max(0, Number.parseInt(entry.level, 10) || 0)]),
-  );
-  return {
-    ...character,
-    sheet: {
-      ...character.sheet, hpCurrent: String(maximumHp),
-      spellLevels: character.sheet.spellLevels.map((level, index) => index === 0 ? level : { ...level, current: level.max }),
-      ...(character.sheet.pactSlots ? { pactSlots: { ...character.sheet.pactSlots, current: character.sheet.pactSlots.max } } : {}),
-      hitDiceRemaining: nextRemaining, deathSuccesses: 0, deathFailures: 0,
-    },
-  };
+ const maximumHp = Number.parseInt(character.sheet.hpMax, 10); if (!Number.isFinite(maximumHp) || maximumHp < 1) throw new Error("Hit point maximum is invalid.");
+ const nextRemaining = Object.fromEntries(character.classes.map((entry) => [entry.id, Math.max(0, Number.parseInt(entry.level, 10) || 0)]));
+ const synced = synchronizeClassResources(character);
+ return { ...synced, sheet: { ...synced.sheet, hpCurrent: String(maximumHp), spellLevels: synced.sheet.spellLevels.map((level, index) => index === 0 ? level : { ...level, current: level.max }), ...(synced.sheet.pactSlots ? { pactSlots: { ...synced.sheet.pactSlots, current: synced.sheet.pactSlots.max } } : {}), hitDiceRemaining: nextRemaining, classResources: (synced.sheet.classResources ?? []).map((r) => ({ ...r, current: r.max })), deathSuccesses: 0, deathFailures: 0 } };
 }
-
 export function applyShortRestResources(character: Character): Character {
-  const hasWarlock = character.classes.some((entry) => entry.name.toLowerCase() === "warlock");
-  return hasWarlock && character.sheet.pactSlots
-    ? { ...character, sheet: { ...character.sheet, pactSlots: { ...character.sheet.pactSlots, current: character.sheet.pactSlots.max } } }
-    : character;
+ const synced = synchronizeClassResources(character), hasWarlock = synced.classes.some((entry) => entry.name.toLowerCase() === "warlock");
+ return { ...synced, sheet: { ...synced.sheet, ...(hasWarlock && synced.sheet.pactSlots ? { pactSlots: { ...synced.sheet.pactSlots, current: synced.sheet.pactSlots.max } } : {}), classResources: (synced.sheet.classResources ?? []).map((r) => r.recharge === "short" ? { ...r, current: r.max } : r) } };
 }

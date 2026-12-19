@@ -247,7 +247,24 @@ export function InitialSetupForm({ open, onOpenChange, onSubmit, initialValues }
           <DialogTitle className="font-display text-3xl">New character</DialogTitle>
           <DialogDescription>Set up your character's identity. You can change everything later on the character sheet.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <form
+          onSubmit={submit}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || event.defaultPrevented) return;
+            const target = event.target;
+            if (!(target instanceof HTMLElement) || !target.matches("input, select")) return;
+            if (target instanceof HTMLInputElement && ["file", "checkbox", "radio", "submit", "button"].includes(target.type)) return;
+            event.preventDefault();
+            const fields = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+              'input:not([type="hidden"]):not([type="file"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]), select, textarea, button[type="button"]'
+            )).filter((field) => !field.hasAttribute("disabled") && field.getClientRects().length > 0);
+            const currentIndex = fields.indexOf(target);
+            const next = currentIndex >= 0 ? fields.slice(currentIndex + 1).find((field) => !field.closest("[data-radix-popper-content-wrapper]")) : undefined;
+            next?.focus();
+          }}
+          className="flex flex-col gap-4"
+          noValidate
+        >
           <TextField label="Character name" value={name} onChange={(v) => { setName(v); setError(""); }} />
           {error && <p role="alert" className="font-semibold text-destructive">⚠ {error}</p>}
 

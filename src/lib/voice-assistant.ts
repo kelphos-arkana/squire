@@ -358,6 +358,24 @@ export function answerCharacterQuestion(character: Character, transcript: string
 
   if (!query) return { error: "I didn't catch that. Please try again." };
 
+  const backpackSummaryQuestion = /\\b(what do i have|what have i got|whats in|what is in|show me|list|describe|que llevo|que tengo|que hay|muestrame|ensename|lista)\\b/.test(query)
+    && /\\b(backpack|bag|inventory|mochila|inventario)\\b/.test(query);
+  if (backpackSummaryQuestion) {
+    const entries = sheet.items
+      .filter((item) => item.name.trim() && Number(item.quantity) > 0)
+      .map((item) => `${item.quantity || "?"} ${item.name}`);
+    const currencyNames: Record<keyof typeof sheet.currency, string> = {
+      cp: "copper pieces", sp: "silver pieces", ep: "electrum pieces", gp: "gold pieces", pp: "platinum pieces",
+    };
+    for (const denomination of Object.keys(currencyNames) as (keyof typeof sheet.currency)[]) {
+      const amount = Number(sheet.currency[denomination]);
+      if (Number.isFinite(amount) && amount > 0) entries.push(`${amount} ${currencyNames[denomination]}`);
+    }
+    return { text: entries.length
+      ? `You have the following items in your backpack: ${entries.join(", ")}.`
+      : "Your backpack is empty." };
+  }
+
   if (/\b(help|what can you do|commands|ayuda|que puedes hacer)\b/.test(query)) {
     return { text: "You can ask about your hit points, armor class, level, inventory, or spell slots. You can also say take five damage or heal five hit points. For example: how many arrows do I have?" };
   }

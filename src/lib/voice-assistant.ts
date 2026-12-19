@@ -99,9 +99,9 @@ export function parseInventoryCommand(character: Character, transcript: string):
   query = query.replace(/^(astrid|ast rid|addstrid)\s+/, "add three ");
   query = query.replace(/^(ad|at|addd)\s+/, "add ");
 
-  const match = query.match(/^(?:(?:i\s+)?(?:add|got|get|receive|received|found|picked up|gain|gained|agrega|agregar|anade|anadir|obtuve|obtener|consegui|conseguir|recibi|recibir|me dieron|me regalaron|me encontre|anadi|mete|meter|pon|poner)\s+(?:me\s+)?|(?:i\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar|me tome|me comi|me bebi|tome|tomar|consumi|consumir|pierdo|perdi)\s+)(\d+|[a-z]+)\s+(.+?)\s*$/);
+  const match = query.match(/^(?:(?:i\\s+|he\\s+)?(?:add|got|get|receive|received|found|picked up|gain|gained|agrega|agregar|anade|anadir|obtuve|obtener|consegui|conseguir|recibi|recibir|me dieron|me regalaron|me encontre|anadi|mete|meter|pon|poner)\\s+(?:me\\s+)?|(?:i\\s+|me\\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar|me tome|me comi|me bebi|tome|tomar|consumi|consumir|pierdo|perdi)\\s+)(\\d+|[a-z]+)\\s+(.+?)\\s*$/);
   if (!match) return null;
-  const isRemoval = /^(?:i\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar|me tome|me comi|me bebi|tome|tomar|consumi|consumir|pierdo|perdi)\s+/.test(query);
+  const isRemoval = /^(?:i\\s+|me\\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar|me tome|me comi|me bebi|tome|tomar|consumi|consumir|pierdo|perdi)\\s+/.test(query);
   const operation = isRemoval ? "remove" : "add";
   const quantity = /^(?:a|an)$/.test(match[1]) ? 1 : /^\d+$/.test(match[1]) ? Number(match[1]) : spokenNumbers[match[1]];
   if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 9999) return null;

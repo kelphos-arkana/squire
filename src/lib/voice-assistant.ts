@@ -153,7 +153,6 @@ export function parseEquipmentCommand(character: Character, transcript: string):
     );
     return entry ? [{ item, entry, names: [item.name, entry.name].map(compact) }] : [];
   });
-  const requestedCompact = compact(requested);
   const exact = candidates.filter(candidate => candidate.names.includes(requestedCompact));
   const matches = exact.length
     ? exact

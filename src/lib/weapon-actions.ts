@@ -38,6 +38,8 @@ export function equipmentCompatibilityError(character: Character, itemId: string
   const catalog = [...SRD, ...homebrewStore.list()];
   const compact = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
   const entry = catalog.find(candidate => candidate.id === target.origin?.entryId) ?? catalog.find(candidate => ["weapon", "armor", "shield"].includes(candidate.category) && compact(candidate.name) === compact(target.name));
+  const isAmmo = entry?.category === "gear" && entry.details?.some(([label, value]) => label.toLowerCase() === "item type" && value.toLowerCase() === "ammo");
+  if (isAmmo) return null;
   if (!entry || !["weapon", "armor", "shield"].includes(entry.category)) return "This item cannot be equipped automatically yet.";
 
   if (entry.category === "armor") {
@@ -107,34 +109,66 @@ export function synchronizeEquipmentArmor(character: Character): Character {
   return synchronize({ ...character, statistics: { ...character.statistics, armor: nextArmor } });
 }
 
-export function bowAmmoStatus(character: Character, attackId: string) {
-  const attack = character.sheet.attacks.find((entry) => entry.id === attackId);
-  const weaponItem = attack?.sourceItemId ? character.sheet.items.find((item) => item.id === attack.sourceItemId) : undefined;
-  const catalog = [...SRD, ...homebrewStore.list()];
-  const weapon = weaponItem ? catalog.find((entry) => entry.id === weaponItem.origin?.entryId) ??
-    catalog.find((entry) => entry.category === "weapon" && entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === weaponItem.name.toLowerCase().replace(/[^a-z0-9]/g, "")) : undefined;
-  const name = weapon?.name.toLowerCase() ?? "";
-  const properties = weapon?.details?.find(([label]) => label.toLowerCase() === "properties")?.[1]?.toLowerCase() ?? "";
-  const isBow = weapon?.category === "weapon" && name.includes("bow") && !name.includes("crossbow") && properties.includes("ammunition");
-  if (!isBow) return { isBow: false as const, ammoItem: undefined, quantity: 0 };
-  const ammoItem = character.sheet.items.find((item) => /^arrows?(?:\s*\(\d+\))?$/.test(item.name.trim().toLowerCase()) && item.equipped === true);
-  return { isBow: true as const, ammoItem, quantity: Number.parseInt(ammoItem?.quantity ?? "0", 10) || 0 };
+export function ammoTypeForWeapon(weapon: (typeof SRD)[number] | undefined): string | null {
+  if (!weapon || weapon.category !== "weapon") return null;
+  const explicit = weapon.details?.find(([label]) => label.toLowerCase() === "ammo")?.[1]?.trim();
+  if (explicit) return explicit;
+  const properties = weapon.details?.find(([label]) => label.toLowerCase() === "properties")?.[1]?.toLowerCase() ?? "";
+  if (!properties.includes("ammunition")) return null;
+  const name = weapon.name.toLowerCase();
+  if (name.includes("crossbow")) return "Bolts";
+  if (name.includes("blowgun")) return "Needles";
+  if (name.includes("sling")) return "Sling bullets";
+  if (name.includes("bow")) return "Arrows";
+  return "Ammo";
 }
-export function bowAmmoError(character: Character, attackId: string): string | null {
-  const status = bowAmmoStatus(character, attackId);
-  if (!status.isBow) return null;
-  if (!status.ammoItem || status.quantity < 1) {
-    const available = character.sheet.items.some((item) => /^arrows?(?:\s*\(\d+\))?$/.test(item.name.trim().toLowerCase()) && (Number.parseInt(item.quantity, 10) || 0) > 0);
-    return available ? "Equip arrows before attacking with your bow." : "You have no Arrows.";
+function ammoEntryType(entry: (typeof SRD)[number] | undefined): string | null {
+  if (!entry || entry.category !== "gear") return null;
+  if (entry.details?.some(([label, value]) => label.toLowerCase() === "item type" && value.toLowerCase() === "ammo")) {
+    return entry.details.find(([label]) => label.toLowerCase() === "ammo type")?.[1]?.trim() ?? null;
   }
+  const name = entry.name.toLowerCase();
+  if (name.includes("arrow")) return "Arrows";
+  if (name.includes("crossbow bolt")) return "Bolts";
+  if (name.includes("blowgun needle")) return "Needles";
+  if (name.includes("sling bullet")) return "Sling bullets";
   return null;
 }
-export function consumeBowArrow(character: Character, attackId: string): Character {
-  const status = bowAmmoStatus(character, attackId);
-  if (!status.isBow || !status.ammoItem || status.quantity < 1) return character;
-  return { ...character, sheet: { ...character.sheet, items: character.sheet.items.map((item) =>
-    item.id === status.ammoItem!.id ? { ...item, quantity: String(status.quantity - 1) } : item) } };
+export function ammoStatus(character: Character, attackId: string) {
+  const attack = character.sheet.attacks.find(entry => entry.id === attackId);
+  const weaponItem = attack?.sourceItemId ? character.sheet.items.find(item => item.id === attack.sourceItemId) : undefined;
+  const catalog = [...SRD, ...homebrewStore.list()];
+  const weapon = weaponItem ? catalog.find(entry => entry.id === weaponItem.origin?.entryId) ?? catalog.find(entry => entry.category === "weapon" && entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === weaponItem.name.toLowerCase().replace(/[^a-z0-9]/g, "")) : undefined;
+  const requiredType = ammoTypeForWeapon(weapon);
+  if (!requiredType) return { requiredType: null, ammoItem: undefined, quantity: 0, available: false };
+  const matches = character.sheet.items.flatMap(item => {
+    const entry = catalog.find(candidate => candidate.id === item.origin?.entryId) ?? catalog.find(candidate => candidate.category === "gear" && candidate.name.toLowerCase() === item.name.toLowerCase());
+    const type = ammoEntryType(entry);
+    const legacyNameMatch = requiredType.toLowerCase() === "arrows" && item.name.toLowerCase().includes("arrow") ||
+      requiredType.toLowerCase() === "bolts" && item.name.toLowerCase().includes("crossbow bolt") ||
+      requiredType.toLowerCase() === "needles" && item.name.toLowerCase().includes("blowgun needle") ||
+      requiredType.toLowerCase() === "sling bullets" && item.name.toLowerCase().includes("sling bullet");
+    return type?.toLowerCase() === requiredType.toLowerCase() || legacyNameMatch
+      ? [{ item, quantity: Number.parseInt(item.quantity, 10) || 0, equipped: item.equipped === true }]
+      : [];
+  });
+  const ammoItem = matches.find(match => match.equipped && match.quantity > 0)?.item;
+  return { requiredType, ammoItem, quantity: Number.parseInt(ammoItem?.quantity ?? "0", 10) || 0, available: matches.some(match => match.quantity > 0) };
 }
+export function ammoError(character: Character, attackId: string): string | null {
+  const status = ammoStatus(character, attackId);
+  if (!status.requiredType) return null;
+  if (!status.ammoItem) return status.available ? "Equip " + status.requiredType + " before attacking with this weapon." : "You have no " + status.requiredType + ".";
+  return null;
+}
+export function consumeWeaponAmmo(character: Character, attackId: string): Character {
+  const status = ammoStatus(character, attackId);
+  if (!status.requiredType || !status.ammoItem || status.quantity < 1) return character;
+  return { ...character, sheet: { ...character.sheet, items: character.sheet.items.map(item => item.id === status.ammoItem!.id ? { ...item, quantity: String(status.quantity - 1) } : item) } };
+}
+export const bowAmmoStatus = ammoStatus;
+export const bowAmmoError = ammoError;
+export const consumeBowArrow = consumeWeaponAmmo;
 export function synchronizeWeaponActions(character: Character): Character {
   if (character.system !== "dnd5e") return character;
   const entries = [...SRD, ...homebrewStore.list()];

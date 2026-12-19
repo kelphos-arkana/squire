@@ -9,11 +9,15 @@ export function ActionDialog({
   spell,
   onClose,
   damageAbilityModifier = "",
+  canAttack,
+  onAttackRoll,
 }: {
   action: Action;
   spell: boolean;
   onClose: () => void;
   damageAbilityModifier?: string;
+  canAttack?: () => string | null;
+  onAttackRoll?: () => void;
 }) {
   const [attack, setAttack] = useState<DiceResult | null>(null);
   const [attackRolls, setAttackRolls] = useState<DiceResult[]>([]);
@@ -26,6 +30,8 @@ export function ActionDialog({
 
   const executeAttack = (mode: "normal" | "advantage" | "disadvantage") => {
     setError("");
+    const blocked = canAttack?.();
+    if (blocked) { setError(blocked); return; }
     try {
       const count = mode === "normal" ? 1 : 2;
       const rolls = Array.from({ length: count }, () => rollDice(action.attackDie, [action.bonus, action.attackModifier]));
@@ -40,6 +46,7 @@ export function ActionDialog({
       setAttackMode(mode);
       setAttack(rolls[chosen] ?? null);
       setDamageResults([]);
+      onAttackRoll?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to roll these dice.");
     }

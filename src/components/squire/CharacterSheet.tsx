@@ -16,7 +16,7 @@ import { getSpellcastingProgress } from "@/lib/spell-progression";
 import { abilityModifier } from "@/lib/statistics";
 import { LevelUpDialog } from "./LevelUpDialog";
 import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
-import { synchronizeEquipmentArmor, synchronizeWeaponActions } from "@/lib/weapon-actions";
+import { bowAmmoError, consumeBowArrow, synchronizeEquipmentArmor, synchronizeWeaponActions } from "@/lib/weapon-actions";
 import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, hitDieSides, synchronizeClassResources, changeClassResource, spellRecoveryLimit, applySpellSlotRecovery } from "@/lib/rest-rules";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
@@ -291,6 +291,11 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
 
       <Section title="Combat">
         <ManagedActions actions={s.attacks.map(fromAttack)}
+          canAttack={(action) => bowAmmoError(character, action.id)}
+          onAttackRoll={(action) => {
+            const next = consumeBowArrow(character, action.id);
+            if (next !== character) onChange(next);
+          }}
           renderStatistics={(a) => <ActionStatistics character={character} onChange={onChange} id={a.id} name={a.name} />}
           getDamageAbilityModifier={(a) => {
             const ability = character.statistics?.links?.[a.id]?.ability;

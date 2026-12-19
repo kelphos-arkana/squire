@@ -6,6 +6,7 @@ import { rollDice } from "@/lib/actions";
 import { equipmentCompatibilityError } from "@/lib/weapon-actions";
 import { homebrewStore } from "@/lib/catalog";
 import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
+import { localizeVoiceMessage } from "@/lib/voice-localization";
 import { answerCharacterQuestion, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
@@ -61,13 +62,14 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   };
 
   const speak = (message: string) => {
+    const spokenMessage = localizeVoiceMessage(message, voiceLanguage);
     if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
-      setNotice(message);
+      setNotice(spokenMessage);
       updateState("idle");
       return;
     }
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(message);
+    const utterance = new SpeechSynthesisUtterance(spokenMessage);
     utterance.lang = voiceLanguage;
     utterance.rate = 1;
     utterance.onend = () => updateState("idle");

@@ -99,9 +99,9 @@ export function parseInventoryCommand(character: Character, transcript: string):
   query = query.replace(/^(astrid|ast rid|addstrid)\s+/, "add three ");
   query = query.replace(/^(ad|at|addd)\s+/, "add ");
 
-  const match = query.match(/^(?:(?:i\\s+|he\\s+)?(?:add|got|get|receive|received|found|picked up|gain|gained|agrega|agregar|anade|anadir|obtuve|obtener|consegui|conseguir|recibi|recibir|me dieron|me regalaron|me encontre|anadi|mete|meter|pon|poner)\\s+(?:me\\s+)?|(?:i\\s+|me\\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar|me tome|me comi|me bebi|tome|tomar|consumi|consumir|pierdo|perdi)\\s+)(\\d+|[a-z]+)\\s+(.+?)\\s*$/);
+  const match = query.match(/^(?:(?:i\s+|he\s+)?(?:add|got|get|receive|received|found|picked up|gain|gained|agrega|agregar|anade|anadir|obtuve|obtener|consegui|conseguir|recibi|recibir|me dieron|me regalaron|me encontre|anadi|mete|meter|pon|poner)\s+(?:me\s+)?|(?:i\s+|me\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar|me tome|me comi|me bebi|tome|tomar|consumi|consumir|pierdo|perdi)\s+)(\d+|[a-z]+)\s+(.+?)\s*$/);
   if (!match) return null;
-  const isRemoval = /^(?:i\\s+|me\\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar|me tome|me comi|me bebi|tome|tomar|consumi|consumir|pierdo|perdi)\\s+/.test(query);
+  const isRemoval = /^(?:i\s+|me\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar|me tome|me comi|me bebi|tome|tomar|consumi|consumir|pierdo|perdi)\s+/.test(query);
   const operation = isRemoval ? "remove" : "add";
   const quantity = /^(?:a|an)$/.test(match[1]) ? 1 : /^\d+$/.test(match[1]) ? Number(match[1]) : spokenNumbers[match[1]];
   if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 9999) return null;
@@ -131,7 +131,7 @@ export function parseInventoryCommand(character: Character, transcript: string):
 
 export function parseEquipmentCommand(character: Character, transcript: string): EquipmentCommand | null {
   const query = normalize(transcript);
-  const match = query.match(/^(?:please\s+)?(equip|unequip|wield|draw|stow|store|sheathe|equipa|equipar|desequipa|desequipar|put away|take off|remove from hand|guarda|guardar|quita|quitar)\s+(?:the\s+|my\s+|a\s+|an\s+)?(.+?)$/);
+  const match = query.match(/^(?:please\s+)?(equip|unequip|wield|draw|stow|store|sheathe|equipa|equipar|ponte|pon|desequipa|desequipar|desenfunda|guarda|guardar|quita|quitar)\s+(?:the\s+|my\s+|a\s+|an\s+|la\s+|el\s+|mi\s+)?(.+?)$/);
   if (!match) return null;
   const operation = /^(unequip|stow|store|sheathe|desequipa|desequipar|put away|take off|remove from hand|guarda|guardar|quita|quitar)$/.test(match[1]) ? "unequip" : "equip";
   const requested = match[2]
@@ -343,7 +343,7 @@ export function parseAttackCommand(character: Character, transcript: string): At
 }
 export function parseHitPointCommand(transcript: string): HitPointCommand | null {
   const query = normalize(transcript);
-  const damageMatch = query.match(/^(?:i\\s+)?(?:take|receive|suffer|recibo|recibir|recibi|sufro|sufrir|me hicieron)\\s+(\\d+|[a-z]+)\\s+(?:(?:hit|health)\\s+points?\\s+of\\s+|(?:puntos?\\s+de\\s+)?)?(?:damage|dano)$/);
+  const damageMatch = query.match(/^(?:i\s+)?(?:take|receive|suffer|recibo|recibir|recibi|sufro|sufrir|me hicieron)\s+(\d+|[a-z]+)\s+(?:(?:hit|health)\s+points?\s+of\s+|(?:puntos?\s+de\s+)?)?(?:damage|dano)$/);
   const healMatch = query.match(/^(?:i\s+)?(?:heal|restore|recover|curame|cura|curar|sana|sanar|recupera|recuperar)\s+(\d+|[a-z]+)\s+(?:hit points?|hp|health|puntos? de golpe|puntos? de vida|vida|salud)$/);
   const match = damageMatch ?? healMatch;
   if (!match) return null;

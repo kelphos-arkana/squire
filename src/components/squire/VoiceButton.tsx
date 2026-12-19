@@ -570,7 +570,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     }
 
     const requestedCategory = parseBackpackCategory(transcript);
-    const categoryQuestion = /\\b(what|which|show|list|do i have|have|carry|got|que|cuales|muestra|lista|llevo|tengo|hay)\\b/.test(transcript.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase());
+    const categoryQuestion = /\b(what|which|show|list|do i have|have|carry|got|que|cuales|muestra|lista|llevo|tengo|hay)\b/.test(transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
     if (requestedCategory && categoryQuestion) {
       const categoryAnswer = answerBackpackCategory(character, requestedCategory);
       setNotice(categoryAnswer.text);

@@ -99,7 +99,7 @@ export function parseInventoryCommand(character: Character, transcript: string):
   query = query.replace(/^(astrid|ast rid|addstrid)\s+/, "add three ");
   query = query.replace(/^(ad|at|addd)\s+/, "add ");
 
-  const match = query.match(/^(?:(?:i\s+)?(?:add|got|get|receive|received|found|picked up|gain|gained|agrega|agregar|anade|obtuve|obtener|consegui|conseguir|recibi|recibir)\s+(?:me\s+)?|(?:i\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar|me tome|me comi|me bebi|tome|tomar|consumi|consumir|pierdo|perdi)\s+)(\d+|[a-z]+)\s+(.+?)\s*$/);
+  const match = query.match(/^(?:(?:i\s+)?(?:add|got|get|receive|received|found|picked up|gain|gained|agrega|agregar|anade|anadir|obtuve|obtener|consegui|conseguir|recibi|recibir|me dieron|me regalaron|me encontre|anadi|mete|meter|pon|poner)\s+(?:me\s+)?|(?:i\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar|me tome|me comi|me bebi|tome|tomar|consumi|consumir|pierdo|perdi)\s+)(\d+|[a-z]+)\s+(.+?)\s*$/);
   if (!match) return null;
   const isRemoval = /^(?:i\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar|me tome|me comi|me bebi|tome|tomar|consumi|consumir|pierdo|perdi)\s+/.test(query);
   const operation = isRemoval ? "remove" : "add";
@@ -244,7 +244,7 @@ const spokenLevel = (value: string): number | null => {
 
 export function parseSpellCommand(character: Character, transcript: string): SpellCommand | null {
   const query = normalize(transcript);
-  const castMatch = query.match(/^(?:please\s+)?(?:cast|use|lanza el hechizo|lanza|conjura|conjurar)\s+(.+?)\s*$/);
+  const castMatch = query.match(/^(?:please\s+)?(?:cast|use|lanza el hechizo|lanza el conjuro|lanza|conjura|conjurar|hechiza)\s+(.+?)\s*$/);
   if (!castMatch) return null;
 
   let requested = castMatch[1];
@@ -309,7 +309,7 @@ export function parseAttackCommand(character: Character, transcript: string): At
 
   // Numbered attacks provide an alternative for players who cannot easily pronounce weapon names.
   const numberedMatch = query.match(/^(?:please\s+)?(?:attack with|make an attack with|attack|use|ataco con|atacar con|ataca con|golpea con|haz un ataque con)\s+(?:number|numero|no)\s+([a-z0-9]+)$/)
-    ?? query.match(/^(?:please\s+)?(?:attack with|make an attack with|attack|use|ataco con|atacar con|ataca con)\s+([0-9]+)$/);
+    ?? query.match(/^(?:please\s+)?(?:attack with|make an attack with|attack|use|ataco con|atacar con|ataca con|golpea con|haz un ataque con)\s+([0-9]+)$/);
   if (numberedMatch) {
     const spokenIndex = spokenLevel(numberedMatch[1]);
     if (spokenIndex === null || spokenIndex < 1 || spokenIndex > attacks.length) return null;
@@ -317,7 +317,7 @@ export function parseAttackCommand(character: Character, transcript: string): At
     return found ? { attackId: found.id, attackName: found.name } : null;
   }
 
-  const match = query.match(/^(?:please\s+)?(?:attack with|make an attack with|use|ataco con|atacar con|ataca con)\s+(.+?)\s*$/);
+  const match = query.match(/^(?:please\s+)?(?:attack with|make an attack with|use|ataco con|atacar con|ataca con|golpea con|haz un ataque con)\s+(.+?)\s*$/);
   if (!match) return null;
   const requested = match[1].replace(/^(?:my|the|a|an|mi|la|el)\s+/, "").trim();
   if (!requested) return null;

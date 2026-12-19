@@ -416,6 +416,35 @@ export function answerCharacterQuestion(character: Character, transcript: string
 
   if (isBackpackSummaryQuestion(transcript)) return { text: "Which category? Weapons, armor, shields, magic items, consumables, other equipment, or everything?" };
 
+  const asksEquippedArmor = /\b(armor|armour|armadura)\b/.test(query) && /\b(wearing|equipped|wear|llevo|llevas|puesto|puesta|equipada|equipado|uso|usando)\b/.test(query);
+  const asksEquippedShield = /\b(shield|escudo)\b/.test(query) && /\b(wearing|equipped|wear|llevo|llevas|puesto|puesta|equipada|equipado|uso|usando)\b/.test(query);
+  if (asksEquippedArmor || asksEquippedShield) {
+    const wanted = asksEquippedShield ? "shield" : "armor";
+    const equipped = sheet.items.filter(item => item.name.trim() && item.equipped === true && backpackItemCategory(item) === wanted);
+    const label = wanted === "shield" ? "shield" : "armor";
+    return { text: equipped.length
+      ? `Your equipped ${label} is: ${equipped.map(item => item.name).join(", ")}.`
+      : `You have no ${label} equipped.` };
+  }
+
+  const asksMagicItems = /\b(magic items?|objetos magicos?|items? magicos?)\b/.test(query)
+    && /\b(what|which|show|list|have|got|tengo|llevo|que|cuales|muestrame|lista)\b/.test(query);
+  if (asksMagicItems) {
+    const magic = sheet.items.filter(item => item.name.trim() && Number(item.quantity) > 0 && backpackItemCategory(item) === "magic");
+    return { text: magic.length
+      ? `Your magic items are: ${magic.map(item => `${item.quantity} ${item.name}`).join(", ")}.`
+      : "You have no magic items in your backpack." };
+  }
+
+  const asksPotion = /\b(potion|potions|pocion|pociones)\b/.test(query);
+  if (asksPotion && /\b(do i have|have i got|how many|any|tengo|hay|me queda|me quedan|cuantas|cuantos)\b/.test(query)) {
+    const potions = sheet.items.filter(item => item.name.trim() && Number(item.quantity) > 0
+      && /potion|pocion/i.test(item.name));
+    return { text: potions.length
+      ? `You have ${potions.map(item => `${item.quantity} ${item.name}`).join(", ")} in your backpack.`
+      : "You have no potions in your backpack." };
+  }
+
   const equippedSummaryQuestion = /\b(what do i have|what have i got|what am i wearing|what am i equipped with|whats|what is|show me|list|describe|que llevo|que tengo|que hay|muestrame|ensename|lista)\b/.test(query)
     && /\b(equipped|worn|wearing|equipped items|gear|equipado|equipada|equipados|equipadas|puesto|puesta|puestos|puestas)\b/.test(query);
   if (equippedSummaryQuestion) {

@@ -82,6 +82,14 @@ export function localizeVoiceMessage(message: string, language: VoiceLanguage): 
   }
 
   const patterns: Array<[RegExp, (...groups: string[]) => string]> = [
+    [/^You have (\d+) (.+?) Hit Dice available\. How many do you want to roll(?: for healing)?\?$/, (count, cls) => `Tienes ${count} Dados de Golpe de ${cls} disponibles. ¿Cuántos quieres tirar para curarte?`],
+    [/^Please confirm: roll (\d+) (.+?) Hit Dice for healing\? Say yes to confirm or no to cancel\.$/, (count, cls) => `Confirma: ¿tiro ${count} Dados de Golpe de ${cls} para curarte? Di sí para confirmar o no para cancelar.`],
+    [/^Short rest complete\. You recovered (\d+) hit points\. You have (\d+) (.+?) Hit Dice remaining\. Warlock Pact Magic slots have been restored when applicable\.$/, (healing, remaining, cls) => `Descanso corto completado. Recuperaste ${healing} puntos de golpe. Te quedan ${remaining} Dados de Golpe de ${cls}. Los espacios de magia de pacto del Brujo se recuperaron si correspondía.`],
+    [/^Long rest complete\. Your hit points, spell slots, and Pact Magic slots are restored\. You also recovered the Hit Dice allowed by the rules\.$/, () => "Descanso largo completado. Recuperaste todos tus puntos de golpe y todos tus espacios de conjuro. También recuperaste los Dados de Golpe que permiten las reglas."],
+    [/^Which class Hit Die do you want to use\? (.+)\.$/, (classes) => "¿Qué Dado de Golpe de clase quieres usar? " + classes + "."],
+    [/^Please confirm: take a long rest\? This restores hit points, spell slots, Pact Magic slots, and some spent Hit Dice\. Say yes to confirm or no to cancel\.$/, () => "Confirma: ¿tomamos un descanso largo? Recuperarás puntos de golpe, espacios de conjuro, espacios de magia de pacto y algunos Dados de Golpe gastados. Di sí para confirmar o no para cancelar."],
+    [/^You have no Hit Dice available to spend\. Short-rest class resources have been restored when applicable\.$/, () => "No tienes Dados de Golpe disponibles. Se recuperaron los recursos de clase que correspondan a un descanso corto."],
+
     [/^Please confirm: roll an attack with (.+)\? Say yes to roll or no to cancel\.$/, (name) => "Confirma: ¿hacemos una tirada de ataque con " + name + "? Di sí para tirar o no para cancelar."],
     [/^Please confirm: cast (.+?)\?(.*) Say yes to cast or no to cancel\.$/, (name, detail) => "Confirma: ¿lanzamos " + name + "?" + detail + " Di sí para lanzarlo o no para cancelar."],
     [/^Please confirm: apply (\d+) damage to your character\? Say yes to confirm or no to cancel\.$/, (amount) => "Confirma: ¿aplico " + amount + " puntos de daño a tu personaje? Di sí para confirmar o no para cancelar."],

@@ -3,6 +3,7 @@ import { Ear, Languages, Loader2, Mic, Square } from "lucide-react";
 import { uid, type AbilityKey, type Character } from "@/lib/character";
 import { SRD } from "@/lib/srd";
 import { rollDice } from "@/lib/actions";
+import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, totalHitDiceAvailable } from "@/lib/rest-rules";
 import { equipmentCompatibilityError } from "@/lib/weapon-actions";
 import { homebrewStore } from "@/lib/catalog";
 import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
@@ -56,6 +57,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const pendingWeaponAbilityRef = useRef<{ itemId: string; itemName: string } | null>(null);
   const lastAttackRef = useRef<string | null>(null);
   const lastSpellRef = useRef<string | null>(null);
+  const pendingRestRef = useRef<{ type: "short" | "long"; step: "class" | "count" | "confirm"; classId?: string; count?: number } | null>(null);
 
   const updateState = (next: VoiceState) => {
     stateRef.current = next;
@@ -88,6 +90,84 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     setError("");
     setHeardTranscript(transcript);
     setNotice(`You said: “${transcript}”`);
+
+
+    const normalizedTranscript = transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const pendingRest = pendingRestRef.current;
+    if (pendingRest) {
+      if (/^(no|nope|cancel|cancelar)$/.test(normalizedTranscript)) {
+        pendingRestRef.current = null;
+        speak("Cancelled. Your character was not changed.");
+        return;
+      }
+      if (pendingRest.step === "class") {
+        const chosen = character.classes.find((entry) => normalizedTranscript.includes(entry.name.toLowerCase()));
+        if (!chosen) { speak("Please say one of your class names, or say cancel."); return; }
+        const available = classHitDiceAvailable(character, chosen);
+        if (available < 1) { pendingRestRef.current = null; speak("You have no Hit Dice remaining for that class."); return; }
+        pendingRestRef.current = { ...pendingRest, step: "count", classId: chosen.id };
+        speak(`You have ${available} ${chosen.name} Hit Dice available. How many do you want to roll?`);
+        return;
+      }
+      if (pendingRest.step === "count") {
+        const count = Number(normalizedTranscript.match(/^(\d+)$/)?.[1]);
+        const entry = character.classes.find((item) => item.id === pendingRest.classId);
+        if (!entry || !Number.isInteger(count) || count < 1 || count > classHitDiceAvailable(character, entry)) {
+          speak("Please say a valid number of Hit Dice you have available, or say cancel."); return;
+        }
+        pendingRestRef.current = { ...pendingRest, step: "confirm", count };
+        speak(`Please confirm: roll ${count} ${entry.name} Hit Dice for healing? Say yes to confirm or no to cancel.`);
+        return;
+      }
+      if (/^(yes|yeah|confirm|correct|si|sí|confirmo|correcto)$/.test(normalizedTranscript) && pendingRest.type === "long") {
+        pendingRestRef.current = null;
+        try {
+          onChange(applyLongRest(character));
+          const message = "Long rest complete. Your hit points, spell slots, and Pact Magic slots are restored. You also recovered the Hit Dice allowed by the rules.";
+          setNotice(message); speak(message);
+        } catch { speak("I couldn't complete the long rest because your hit point maximum is invalid. Nothing was changed."); }
+        return;
+      }
+      if (/^(yes|yeah|confirm|correct|si|sí|confirmo|correcto)$/.test(normalizedTranscript)) {
+        pendingRestRef.current = null;
+        const entry = character.classes.find((item) => item.id === pendingRest.classId);
+        if (!entry || !pendingRest.count) { speak("I couldn't complete that rest. Nothing was changed."); return; }
+        try {
+          const result = applyShortRestHealing(character, entry.id, pendingRest.count);
+          onChange(applyShortRestResources(result.character));
+          const message = `Short rest complete. You recovered ${result.healing} hit points. You have ${result.remaining} ${entry.name} Hit Dice remaining. Warlock Pact Magic slots have been restored when applicable.`;
+          setNotice(message); speak(message);
+        } catch { speak("I couldn't complete the short rest because your hit point or Hit Die values are invalid. Nothing was changed."); }
+        return;
+      }
+      speak("Please say yes to confirm or no to cancel.");
+      return;
+    }
+
+    if (/^(?:i took a )?long rest$|^(?:take a )?long rest$|^(?:tom[eé]|he tomado) un descanso largo$/.test(normalizedTranscript)) {
+      pendingRestRef.current = { type: "long", step: "confirm" };
+      speak("Please confirm: take a long rest? This restores hit points, spell slots, Pact Magic slots, and some spent Hit Dice. Say yes to confirm or no to cancel.");
+      return;
+    }
+    if (/^(?:i took a )?short rest$|^(?:take a )?short rest$|^(?:tom[eé]|he tomado) un descanso corto$/.test(normalizedTranscript)) {
+      const available = totalHitDiceAvailable(character);
+      if (available < 1) {
+        onChange(applyShortRestResources(character));
+        speak("You have no Hit Dice available to spend. Short-rest class resources have been restored when applicable.");
+        return;
+      }
+      if (character.classes.length > 1) {
+        pendingRestRef.current = { type: "short", step: "class" };
+        speak("Which class Hit Die do you want to use? " + character.classes.map((entry) => entry.name).join(", ") + ".");
+      } else {
+        const entry = character.classes[0];
+        const count = entry ? classHitDiceAvailable(character, entry) : 0;
+        if (!entry || count < 1) { speak("You have no Hit Dice available to spend."); return; }
+        pendingRestRef.current = { type: "short", step: "count", classId: entry.id };
+        speak(`You have ${count} Hit Dice available. How many do you want to roll for healing?`);
+      }
+      return;
+    }
 
     if (pendingBackpackCategoryRef.current) {
       const selectedCategory = parseBackpackCategory(transcript);

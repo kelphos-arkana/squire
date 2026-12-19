@@ -123,7 +123,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         pendingRestRef.current = null;
         try {
           onChange(applyLongRest(character));
-          const message = "Long rest complete. Your hit points, spell slots, and Pact Magic slots are restored. You also recovered the Hit Dice allowed by the rules.";
+          const message = "Long rest complete. Your hit points, spell slots, Pact Magic slots, all Hit Dice, and long-rest class resources have been restored.";
           setNotice(message); speak(message);
         } catch { speak("I couldn't complete the long rest because your hit point maximum is invalid. Nothing was changed."); }
         return;
@@ -135,7 +135,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         try {
           const result = applyShortRestHealing(character, entry.id, pendingRest.count);
           onChange(applyShortRestResources(result.character));
-          const message = `Short rest complete. You recovered ${result.healing} hit points. You have ${result.remaining} ${entry.name} Hit Dice remaining. Warlock Pact Magic slots have been restored when applicable.`;
+          const message = `Short rest complete. You recovered ${result.healing} hit points. You have ${result.remaining} ${entry.name} Hit Dice remaining. Short-rest class resources and Warlock Pact Magic slots have been restored when applicable.`;
           setNotice(message); speak(message);
         } catch { speak("I couldn't complete the short rest because your hit point or Hit Die values are invalid. Nothing was changed."); }
         return;
@@ -146,14 +146,14 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
 
     if (/^(?:i took a )?long rest$|^(?:take a )?long rest$|^(?:tom[eé]|he tomado) un descanso largo$/.test(normalizedTranscript)) {
       pendingRestRef.current = { type: "long", step: "confirm" };
-      speak("Please confirm: take a long rest? This restores hit points, spell slots, Pact Magic slots, and some spent Hit Dice. Say yes to confirm or no to cancel.");
+      speak("Please confirm: take a long rest? This restores hit points, spell slots, Pact Magic slots, and all spent Hit Dice and class resources. Say yes to confirm or no to cancel.");
       return;
     }
     if (/^(?:i took a )?short rest$|^(?:take a )?short rest$|^(?:tom[eé]|he tomado) un descanso corto$/.test(normalizedTranscript)) {
       const available = totalHitDiceAvailable(character);
       if (available < 1) {
         onChange(applyShortRestResources(character));
-        speak("You have no Hit Dice available to spend. Short-rest class resources have been restored when applicable.");
+        speak("You have no Hit Dice available to spend. Short-rest class resources and Warlock Pact Magic slots have been restored when applicable.");
         return;
       }
       if (character.classes.length > 1) {

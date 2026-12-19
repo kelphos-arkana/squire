@@ -17,7 +17,7 @@ import { abilityModifier } from "@/lib/statistics";
 import { LevelUpDialog } from "./LevelUpDialog";
 import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
 import { synchronizeEquipmentArmor, synchronizeWeaponActions } from "@/lib/weapon-actions";
-import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, hitDieSides } from "@/lib/rest-rules";
+import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, hitDieSides, synchronizeClassResources, changeClassResource } from "@/lib/rest-rules";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
@@ -44,6 +44,10 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       .filter((spell) => (spell.spellKind !== "prepared" && spell.spellKind !== "spellbook" || spell.prepared) && spell.damage.trim() && !spell.damageType.toLowerCase().includes("healing") && spell.damageType.toLowerCase() !== "hit points affected")
       .map((spell) => ({ spell, level: index })),
   );
+  useEffect(() => {
+    const withResources = synchronizeClassResources(character);
+    if (withResources !== character) onChange(withResources);
+  }, [character, onChange]);
   useEffect(() => {
     const withArmor = synchronizeEquipmentArmor(character);
     const synchronized = synchronizeWeaponActions(withArmor);
@@ -140,6 +144,17 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
           {txt("passivePerception", "Passive perception")}
           <div className="flex items-end"><CheckField label="Inspiration" checked={s.inspiration} onChange={(inspiration) => set({ inspiration })} /></div>
         </Grid>
+        {(s.classResources ?? []).length > 0 && (
+          <fieldset className="mt-4 border border-border p-3"><legend className="px-1 font-display text-lg font-semibold">Class Resources</legend>
+            <div className="flex flex-col gap-3">{(s.classResources ?? []).map((resource) => (
+              <div key={resource.id} className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0"><strong>{resource.name}</strong><p className="text-sm text-muted-foreground">{resource.className} · Recovers on {resource.recharge} rest</p><span className="text-sm" aria-live="polite">{resource.current} of {resource.max} available</span></div>
+                <div className="flex gap-2">
+                  <Button type="button" variant="outline" className="squire-btn min-h-11 min-w-11" aria-label={`Use one ${resource.name}`} disabled={resource.current <= 0} onClick={() => onChange(changeClassResource(character, resource.id, -1))}>−</Button>
+                  <Button type="button" variant="outline" className="squire-btn min-h-11 min-w-11" aria-label={`Restore one ${resource.name}`} disabled={resource.current >= resource.max} onClick={() => onChange(changeClassResource(character, resource.id, 1))}>+</Button>
+                </div>
+              </div>))}</div>
+          </fieldset>)}
         <div className="mt-3 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2" aria-label="Rest options">
           <Button type="button" variant="outline" className="squire-btn min-h-14" onClick={() => { setRestClassId(character.classes[0]?.id ?? ""); setRestHitDice("1"); setRestDialog("short"); }}>Short Rest</Button>
           <Button type="button" variant="outline" className="squire-btn min-h-14" onClick={() => setRestDialog("long")}>Long Rest</Button>

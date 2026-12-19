@@ -38,10 +38,12 @@ export interface Spell { id: string; name: string; description: string; level?: 
 export interface SpellList { id: string; className: string; ability: string; saveDC: string; attackBonus: string; abilityKey?: AbilityKey | undefined; origin?: Origin }
 export interface SpellLevel { max: string; current: string; spells: Spell[] }
 
+export interface ClassResource { id: string; classId: string; className: string; name: string; current: number; max: number; recharge: "short" | "long"; }
+
 export interface Dnd5eSheet {
   background: string; race: string; alignment: string; xp: string;
   hpCurrent: string; hpMax: string; hpTemp: string; ac: string; speed: string; initiative: string;
-  hitDice: string; hitDiceRemaining?: Record<string, number>; conditions: string; proficiency: string; passivePerception: string; inspiration: boolean;
+  hitDice: string; hitDiceRemaining?: Record<string, number>; classResources?: ClassResource[]; conditions: string; proficiency: string; passivePerception: string; inspiration: boolean;
   deathSuccesses: number; deathFailures: number;
   abilities: Record<AbilityKey, { score: string; mod: string }>;
   saves: Record<AbilityKey, { value: string; proficient: boolean }>;

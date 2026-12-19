@@ -457,6 +457,12 @@ export function answerCharacterQuestion(character: Character, transcript: string
   if (/\b(help|what can you do|commands|ayuda|que puedes hacer)\b/.test(query)) {
     return { text: "You can ask about your hit points, armor class, level, inventory, or spell slots. You can also say take five damage or heal five hit points. For example: how many arrows do I have?" };
   }
+  if (/\b(resources?|class features?|ki|wild shape|channel divinity|bardic inspiration|second wind|action surge|indomitable|arcane recovery|recursos?|rasgos de clase|forma salvaje|inspiracion bardica|canalizar divinidad)\b/.test(query)) {
+    const resources = sheet.classResources ?? [];
+    const details = resources.map((resource) => `${resource.name}: ${resource.current} of ${resource.max} available`).join("; ");
+    const pact = sheet.pactSlots ? `Pact Magic slots: ${sheet.pactSlots.current} of ${sheet.pactSlots.max} available` : "";
+    return { text: details || pact ? [details, pact].filter(Boolean).join(". ") + "." : "No class resources are currently recorded for this character." };
+  }
   if (/\b(hit points|health|hp|puntos de golpe|vida|salud)\b/.test(query)) {
     return { text: `${character.name} has ${sheet.hpCurrent || "no current hit points recorded"} hit points out of ${sheet.hpMax || "an unset maximum"}${Number(sheet.hpTemp) > 0 ? `, plus ${sheet.hpTemp} temporary hit points` : ""}.` };
   }

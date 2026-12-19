@@ -47,7 +47,7 @@ export function localizeVoiceMessage(message: string, language: VoiceLanguage): 
     .replace(/gold pieces/g, "monedas de oro")
     .replace(/platinum pieces/g, "monedas de platino") + ".";
   if (message === "Your backpack is empty.") return "Tu mochila está vacía.";
-  const equippedMatch = message.match(/^You have the following items equipped: (.+)\\.$/);
+  const equippedMatch = message.match(/^You have the following items equipped: (.+)\.$/);
   if (equippedMatch) return "Llevas equipado: " + equippedMatch[1] + ".";
   if (message === "You have no items equipped.") return "No llevas ningún objeto equipado.";
 

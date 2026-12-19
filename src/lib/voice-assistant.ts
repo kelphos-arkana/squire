@@ -438,7 +438,6 @@ export function answerCharacterQuestion(character: Character, transcript: string
 
   const asksPotion = /\b(potion|potions|pocion|pociones)\b/.test(query);
   if (asksPotion && /\b(do i have|have i got|how many|any|tengo|hay|me queda|me quedan|cuantas|cuantos)\b/.test(query)) {
-)?.[1];
     const potions = sheet.items.filter(item => item.name.trim() && Number(item.quantity) > 0
       && /potion|pocion/i.test(item.name));
     return { text: potions.length

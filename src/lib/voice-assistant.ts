@@ -99,9 +99,9 @@ export function parseInventoryCommand(character: Character, transcript: string):
   query = query.replace(/^(astrid|ast rid|addstrid)\s+/, "add three ");
   query = query.replace(/^(ad|at|addd)\s+/, "add ");
 
-  const match = query.match(/^(?:(?:i\s+)?(?:add|got|get|receive|received|found|picked up|gain|gained|agrega|agregar|anade|obtuve|obtener|consegui|conseguir|recibi|recibir)\s+(?:me\s+)?|(?:i\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar)\s+)(\d+|[a-z]+)\s+(.+?)\s*$/);
+  const match = query.match(/^(?:(?:i\s+)?(?:add|got|get|receive|received|found|picked up|gain|gained|agrega|agregar|anade|obtuve|obtener|consegui|conseguir|recibi|recibir)\s+(?:me\s+)?|(?:i\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar|me tome|me comi|me bebi|tome|tomar|consumi|consumir|pierdo|perdi)\s+)(\d+|[a-z]+)\s+(.+?)\s*$/);
   if (!match) return null;
-  const isRemoval = /^(?:i\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar)\s+/.test(query);
+  const isRemoval = /^(?:i\s+)?(?:remove|subtract|take away|used|use|spent|consume|consumed|quita|quitar|elimina|eliminar|gaste|gastar|use|usar|me tome|me comi|me bebi|tome|tomar|consumi|consumir|pierdo|perdi)\s+/.test(query);
   const operation = isRemoval ? "remove" : "add";
   const quantity = /^(?:a|an)$/.test(match[1]) ? 1 : /^\d+$/.test(match[1]) ? Number(match[1]) : spokenNumbers[match[1]];
   if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 9999) return null;
@@ -162,7 +162,7 @@ export function parseEquipmentCommand(character: Character, transcript: string):
 
 export function findUnequippedWeaponForAttack(character: Character, transcript: string): string | null {
   const query = normalize(transcript);
-  const match = query.match(/^(?:please\s+)?(?:attack with|make an attack with|use|ataco con|atacar con|ataca con)\s+(.+?)\s*$/);
+  const match = query.match(/^(?:please\s+)?(?:attack with|make an attack with|use|ataco con|atacar con|ataca con|golpea con|haz un ataque con)\s+(.+?)\s*$/);
   if (!match) return null;
   const requested = match[1].replace(/^(?:my|the|a|an|mi|la|el)\s+/, "").trim();
   const compact = (value: string) => normalize(value).replace(/\s+/g, "");
@@ -308,7 +308,7 @@ export function parseAttackCommand(character: Character, transcript: string): At
   if (!attacks.length) return null;
 
   // Numbered attacks provide an alternative for players who cannot easily pronounce weapon names.
-  const numberedMatch = query.match(/^(?:please\s+)?(?:attack with|make an attack with|attack|use|ataco con|atacar con|ataca con)\s+(?:number|numero|no)\s+([a-z0-9]+)$/)
+  const numberedMatch = query.match(/^(?:please\s+)?(?:attack with|make an attack with|attack|use|ataco con|atacar con|ataca con|golpea con|haz un ataque con)\s+(?:number|numero|no)\s+([a-z0-9]+)$/)
     ?? query.match(/^(?:please\s+)?(?:attack with|make an attack with|attack|use|ataco con|atacar con|ataca con)\s+([0-9]+)$/);
   if (numberedMatch) {
     const spokenIndex = spokenLevel(numberedMatch[1]);
@@ -344,7 +344,7 @@ export function parseAttackCommand(character: Character, transcript: string): At
 export function parseHitPointCommand(transcript: string): HitPointCommand | null {
   const query = normalize(transcript);
   const damageMatch = query.match(/^(?:i\s+)?(?:take|receive|suffer|recibo|recibir)\s+(\d+|[a-z]+)\s+(?:(?:hit|health)\s+points?\s+of\s+)?(?:damage|dano)$/);
-  const healMatch = query.match(/^(?:i\s+)?(?:heal|restore|recover|curame|cura|recupera|recuperar)\s+(\d+|[a-z]+)\s+(?:hit points?|hp|health|puntos? de golpe|vida|salud)$/);
+  const healMatch = query.match(/^(?:i\s+)?(?:heal|restore|recover|curame|cura|curar|sana|sanar|recupera|recuperar)\s+(\d+|[a-z]+)\s+(?:hit points?|hp|health|puntos? de golpe|puntos? de vida|vida|salud)$/);
   const match = damageMatch ?? healMatch;
   if (!match) return null;
   const amount = /^\d+$/.test(match[1]) ? Number(match[1]) : spokenNumbers[match[1]];

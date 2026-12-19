@@ -602,8 +602,11 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         } : entry,
       );
       onChange({ ...character, sheet: { ...character.sheet, items } });
+      const isBow = catalogEntry?.category === "weapon" && catalogEntry.name.toLowerCase().includes("bow") && !catalogEntry.name.toLowerCase().includes("crossbow");
+      const hasEquippedArrows = items.some(entry => entry.equipped && /^arrows?(?:\s*\(\d+\))?$/.test(entry.name.trim().toLowerCase()) && (Number.parseInt(entry.quantity, 10) || 0) > 0);
+      const hasArrows = items.some(entry => /^arrows?(?:\s*\(\d+\))?$/.test(entry.name.trim().toLowerCase()) && (Number.parseInt(entry.quantity, 10) || 0) > 0);
       const message = equipmentCommand.operation === "equip"
-        ? item.name + (catalogEntry?.category === "weapon" ? " equipped. It is now available in combat." : " equipped.")
+        ? item.name + (catalogEntry?.category === "weapon" ? " equipped. It is now available in combat." : " equipped.") + (isBow && !hasEquippedArrows ? (hasArrows ? " Please equip arrows too." : " You have no Arrows.") : "")
         : item.name + " unequipped. It remains in your backpack.";
       setNotice(message);
       speak(message);

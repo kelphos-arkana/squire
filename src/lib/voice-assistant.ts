@@ -149,7 +149,7 @@ export function parseEquipmentCommand(character: Character, transcript: string):
   const candidates = character.sheet.items.flatMap(item => {
     const entry = catalog.find(candidate =>
       (item.origin?.entryId === candidate.id || compact(candidate.name) === compact(item.name)) &&
-      (["weapon", "armor", "shield"].includes(candidate.category) || (candidate.category === "gear" && candidate.details?.some(([label, value]) => label.toLowerCase() === "item type" && value.toLowerCase() === "ammo"))),
+      (["weapon", "armor", "shield"].includes(candidate.category) || (candidate.category === "gear" && (candidate.details?.some(([label, value]) => label.toLowerCase() === "item type" && value.toLowerCase() === "ammo") || /arrow|crossbow bolt|blowgun needle|sling bullet/i.test(candidate.name)))),
     );
     return entry ? [{ item, entry, names: [item.name, entry.name].map(compact) }] : [];
   });

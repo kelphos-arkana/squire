@@ -152,6 +152,13 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
                   return (
                     <>
                       <p className="text-sm text-muted-foreground">{selectedClass ? selectedClass.name + ": " + available + " Hit Dice available." : "No class Hit Dice are available."}</p>
+                      {available < 1 && (
+                        <Button type="button" className="squire-btn squire-btn-primary min-h-14 w-full" onClick={() => {
+                          onChange(applyShortRestResources(character));
+                          announce("Short rest complete. No Hit Dice were spent.");
+                          setRestDialog(null);
+                        }}>Complete Short Rest</Button>
+                      )}
                       <label className="flex flex-col gap-2 text-sm font-semibold">Hit Dice to spend
                         <input className="squire-input min-h-12 w-full" type="number" min="1" max={available} step="1" value={restHitDice} onChange={(event) => setRestHitDice(event.target.value)} disabled={available < 1} />
                       </label>

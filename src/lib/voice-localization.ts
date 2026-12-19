@@ -22,7 +22,6 @@ const exact: Record<string, string> = {
   "I couldn't identify that attack. Please say its name as it appears in your combat list.": "No pude identificar ese ataque. Di su nombre tal como aparece en tu lista de combate.",
   "Cancelled. No attack was rolled.": "Cancelado. No se hizo ninguna tirada de ataque.",
   "Cancelled. The spell was not cast.": "Cancelado. No se lanzó el conjuro.",
-  "Cancelled. Your hit points were not changed.": "Cancelado. Tus puntos de golpe no cambiaron.",
   "Cancelled. Your backpack was not changed.": "Cancelado. Tu mochila no cambió.",
   "Please say yes to confirm or no to cancel.": "Di sí para confirmar o no para cancelar.",
   "Please say yes to roll the attack or no to cancel.": "Di sí para tirar el ataque o no para cancelar.",
@@ -36,7 +35,6 @@ const exact: Record<string, string> = {
   "The browser speech recognition service is unavailable.": "El servicio de reconocimiento de voz del navegador no está disponible.",
   "You don't have enough of that currency. Nothing was changed.": "No tienes suficiente de esa moneda. No se hizo ningún cambio.",
   "There are not enough items in your backpack. Nothing was changed.": "No tienes suficientes objetos en tu mochila. No se hizo ningún cambio.",
-  "Your hit point values are incomplete or invalid. Nothing was changed.": "Tus puntos de golpe están incompletos o no son válidos. No se hizo ningún cambio.",
 };
 
 export function localizeVoiceMessage(message: string, language: VoiceLanguage): string {

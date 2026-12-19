@@ -21,7 +21,7 @@ export function synchronizeClassResources(character: Character): Character {
  const old = character.sheet.classResources ?? [];
  const next = character.classes.flatMap((entry) => resourceDefinitions(entry, character).map((definition) => {
   const previous = old.find((r) => r.id === definition.id);
-  return { ...definition, current: previous ? Math.min(definition.max, Math.max(0, previous.current)) : definition.max };
+  return { ...definition, current: previous ? Math.max(0, Math.min(definition.max, definition.max - Math.max(0, previous.max - previous.current))) : definition.max };
  }));
  return JSON.stringify(old) === JSON.stringify(next) ? character : { ...character, sheet: { ...character.sheet, classResources: next } };
 }

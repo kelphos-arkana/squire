@@ -66,6 +66,21 @@ export function localizeVoiceMessage(message: string, language: VoiceLanguage): 
 
   if (exact[message]) return exact[message];
 
+  const equipmentPatterns: Array<[RegExp, (...groups: string[]) => string]> = [
+    [/^Your equipped armor is: (.+)\.$/, (items) => "Llevas equipada esta armadura: " + items + "."],
+    [/^You have no armor equipped\.$/, () => "No llevas ninguna armadura equipada."],
+    [/^Your equipped shield is: (.+)\.$/, (items) => "Llevas equipado este escudo: " + items + "."],
+    [/^You have no shield equipped\.$/, () => "No llevas ningún escudo equipado."],
+    [/^Your magic items are: (.+)\.$/, (items) => "Tus objetos mágicos son: " + items + "."],
+    [/^You have no magic items in your backpack\.$/, () => "No llevas objetos mágicos en tu mochila."],
+    [/^You have (.+) in your backpack\.$/, (items) => "Llevas en tu mochila: " + items + "."],
+    [/^You have no potions in your backpack\.$/, () => "No llevas pociones en tu mochila."],
+  ];
+  for (const [pattern, replace] of equipmentPatterns) {
+    const match = message.match(pattern);
+    if (match) return replace(...match.slice(1));
+  }
+
   const patterns: Array<[RegExp, (...groups: string[]) => string]> = [
     [/^Please confirm: roll an attack with (.+)\? Say yes to roll or no to cancel\.$/, (name) => "Confirma: ¿hacemos una tirada de ataque con " + name + "? Di sí para tirar o no para cancelar."],
     [/^Please confirm: cast (.+?)\?(.*) Say yes to cast or no to cancel\.$/, (name, detail) => "Confirma: ¿lanzamos " + name + "?" + detail + " Di sí para lanzarlo o no para cancelar."],

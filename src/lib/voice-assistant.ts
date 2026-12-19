@@ -139,6 +139,12 @@ export function parseEquipmentCommand(character: Character, transcript: string):
     .trim();
   if (!requested) return null;
   const compact = (value: string) => normalize(value).replace(/\s+/g, "");
+  const requestedCompact = compact(requested);
+  if (["arrow", "arrows", "ammunition", "ammo", "municion", "municiones", "flecha", "flechas"].includes(requestedCompact)) {
+    const ammo = character.sheet.items.filter(item => /^arrows?(?:\s*\(\d+\))?$|^flechas?$/.test(compact(item.name)));
+    if (ammo.length !== 1) return null;
+    return { operation, itemName: ammo[0].name, itemId: ammo[0].id };
+  }
   const catalog = [...SRD, ...homebrewStore.list()];
   const candidates = character.sheet.items.flatMap(item => {
     const entry = catalog.find(candidate =>

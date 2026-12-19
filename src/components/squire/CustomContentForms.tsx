@@ -9,10 +9,20 @@ type Pair = { name: string; description: string; level?: string };
 
 function advanceOnEnter(event: KeyboardEvent<HTMLFormElement>) {
   const target = event.target;
-  if (!(target instanceof HTMLInputElement) || !["text", "number", "search", "email", "url", "tel"].includes(target.type) || event.key !== "Enter") return;
+  if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+  // Keep Enter available for new lines in multiline descriptions.
+  if (target instanceof HTMLTextAreaElement) return;
+  const isTextInput = target instanceof HTMLInputElement &&
+    ["text", "number", "search", "email", "url", "tel"].includes(target.type);
+  const isSelect = target instanceof HTMLSelectElement;
+  if (!isTextInput && !isSelect) return;
+
   event.preventDefault();
-  const fields = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('input:not([type="checkbox"]):not([type="submit"]):not([type="button"]):not([type="file"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)'));
-  fields[fields.indexOf(target) + 1]?.focus();
+  const fields = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+    'input:not([type="checkbox"]):not([type="submit"]):not([type="button"]):not([type="file"]):not(:disabled), select:not(:disabled)'
+  ));
+  const currentIndex = fields.indexOf(target as HTMLElement);
+  fields.slice(currentIndex + 1).find((field) => field.getClientRects().length > 0)?.focus();
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -198,7 +208,7 @@ export function CustomRaceForm({ onSave, onCancel }: { onSave: (e: CatalogEntry)
     ].filter((d): d is [string, string] => !!d),
   };
   return (
-    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave(entry); }}>
+    <form onKeyDown={advanceOnEnter} className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave(entry); }}>
       <Text label="Race name (required)" value={name} onChange={setName} placeholder="e.g. Voidborn" />
       <Text label="Description" value={description} onChange={setDescription} multiline />
       <Collapsible title="Physical characteristics">
@@ -276,7 +286,7 @@ export function CustomSubraceForm({ onSave, onCancel, parentRaces, initialParent
     details: notes.trim() ? [["Notes", notes.trim()]] : [],
   };
   return (
-    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave(entry); }}>
+    <form onKeyDown={advanceOnEnter} className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave(entry); }}>
       <Text label="Subrace name (required)" value={name} onChange={setName} placeholder="e.g. Dusk Elf" />
       <Field label="Parent race (optional)">
         <select className="squire-input" value={parentRaces.includes(parent) ? parent : "__custom"} onChange={(e) => setParent(e.target.value === "__custom" ? "" : e.target.value)}>
@@ -455,7 +465,7 @@ export function CustomSubclassForm({ onSave, onCancel, parentClasses, initialPar
     ],
   };
   return (
-    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave(entry); }}>
+    <form onKeyDown={advanceOnEnter} className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave(entry); }}>
       <Text label="Subclass name (required)" value={name} onChange={setName} placeholder="e.g. Path of the Storm" />
       <Field label="Parent class (optional)">
         <select className="squire-input" value={parentClasses.includes(parent) ? parent : "__custom"} onChange={(e) => setParent(e.target.value === "__custom" ? "" : e.target.value)}>
@@ -517,7 +527,7 @@ export function CustomBackgroundForm({ onSave, onCancel }: { onSave: (e: Catalog
     ].filter((d): d is [string, string] => !!d),
   };
   return (
-    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave(entry); }}>
+    <form onKeyDown={advanceOnEnter} className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave(entry); }}>
       <Text label="Background name (required)" value={name} onChange={setName} placeholder="e.g. Wandering Chef" />
       <Text label="Description" value={description} onChange={setDescription} multiline />
       <Collapsible title="Proficiencies" defaultOpen>

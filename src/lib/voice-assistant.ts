@@ -343,7 +343,7 @@ export function parseAttackCommand(character: Character, transcript: string): At
 }
 export function parseHitPointCommand(transcript: string): HitPointCommand | null {
   const query = normalize(transcript);
-  const damageMatch = query.match(/^(?:i\s+)?(?:take|receive|suffer|recibo|recibir)\s+(\d+|[a-z]+)\s+(?:(?:hit|health)\s+points?\s+of\s+)?(?:damage|dano)$/);
+  const damageMatch = query.match(/^(?:i\\s+)?(?:take|receive|suffer|recibo|recibir|recibi|sufro|sufrir|me hicieron)\\s+(\\d+|[a-z]+)\\s+(?:(?:hit|health)\\s+points?\\s+of\\s+|(?:puntos?\\s+de\\s+)?)?(?:damage|dano)$/);
   const healMatch = query.match(/^(?:i\s+)?(?:heal|restore|recover|curame|cura|curar|sana|sanar|recupera|recuperar)\s+(\d+|[a-z]+)\s+(?:hit points?|hp|health|puntos? de golpe|puntos? de vida|vida|salud)$/);
   const match = damageMatch ?? healMatch;
   if (!match) return null;

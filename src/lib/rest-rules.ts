@@ -45,18 +45,10 @@ export function applyShortRestHealing(character: Character, classId: string, cou
 export function applyLongRest(character: Character): Character {
   const maximumHp = Number.parseInt(character.sheet.hpMax, 10);
   if (!Number.isFinite(maximumHp) || maximumHp < 1) throw new Error("Hit point maximum is invalid.");
-  const currentByClass = Object.fromEntries(character.classes.map((entry) => [entry.id, classHitDiceAvailable(character, entry)]));
-  const totalLevel = character.classes.reduce((sum, entry) => sum + Math.max(0, Number.parseInt(entry.level, 10) || 0), 0);
-  const spent = Math.max(0, totalLevel - Object.values(currentByClass).reduce((sum, value) => sum + value, 0));
-  let regain = spent > 0 ? Math.min(spent, Math.max(1, Math.floor(totalLevel / 2))) : 0;
-  const nextRemaining = { ...currentByClass };
-  for (const entry of character.classes) {
-    if (!regain) break;
-    const maximum = Math.max(0, Number.parseInt(entry.level, 10) || 0);
-    const restored = Math.min(maximum - (nextRemaining[entry.id] ?? 0), regain);
-    nextRemaining[entry.id] = (nextRemaining[entry.id] ?? 0) + restored;
-    regain -= restored;
-  }
+  // Squire's long-rest action restores the full Hit Dice pool for every class.
+  const nextRemaining = Object.fromEntries(
+    character.classes.map((entry) => [entry.id, Math.max(0, Number.parseInt(entry.level, 10) || 0)]),
+  );
   return {
     ...character,
     sheet: {

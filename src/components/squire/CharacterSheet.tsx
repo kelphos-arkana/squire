@@ -17,7 +17,7 @@ import { abilityModifier } from "@/lib/statistics";
 import { LevelUpDialog } from "./LevelUpDialog";
 import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
 import { synchronizeEquipmentArmor, synchronizeWeaponActions } from "@/lib/weapon-actions";
-import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable } from "@/lib/rest-rules";
+import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, hitDieSides } from "@/lib/rest-rules";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
@@ -124,7 +124,18 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
           {txt("ac", "Armor class")}
           {txt("speed", "Speed")}
           {txt("initiative", "Initiative")}
-          {txt("hitDice", "Hit dice")}
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Hit Dice</span>
+            {character.classes.length > 0 ? (
+              <div className="squire-input flex min-h-11 flex-col justify-center gap-1 py-2">
+                {character.classes.map((entry) => {
+                  const maximum = Math.max(0, Number.parseInt(entry.level, 10) || 0);
+                  const remaining = classHitDiceAvailable(character, entry);
+                  return <span key={entry.id} className="text-sm">{entry.name}: {remaining}/{maximum} d{hitDieSides(entry)}</span>;
+                })}
+              </div>
+            ) : <span className="squire-input flex min-h-11 items-center">{s.hitDice || "—"}</span>}
+          </div>
           {txt("proficiency", "Proficiency bonus")}
           {txt("passivePerception", "Passive perception")}
           <div className="flex items-end"><CheckField label="Inspiration" checked={s.inspiration} onChange={(inspiration) => set({ inspiration })} /></div>
@@ -166,12 +177,12 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
                         try {
                           const result = applyShortRestHealing(character, selectedClass!.id, Number(restHitDice));
                           onChange(applyShortRestResources(result.character));
-                          announce("Short rest complete. Restored " + result.healing + " hit points. " + result.remaining + " Hit Dice remain for " + selectedClass!.name + ".");
+                          announce("Short rest complete. Hit Dice rolled: " + result.rolled.join(", ") + ". Constitution modifier: " + (result.con >= 0 ? "+" : "") + result.con + ". Restored " + result.healing + " hit points. " + result.remaining + " Hit Dice remain for " + selectedClass!.name + ".");
                           setRestDialog(null);
                         } catch (error) {
                           announce(error instanceof Error ? error.message : "The short rest could not be completed.");
                         }
-                      }}>Confirm Short Rest</Button>
+                      }}>Roll and Apply Short Rest</Button>
                     </>
                   );
                 })()}

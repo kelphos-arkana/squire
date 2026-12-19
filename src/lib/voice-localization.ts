@@ -1,0 +1,66 @@
+type VoiceLanguage = "en-US" | "es-MX";
+
+const exact: Record<string, string> = {
+  "I didn't catch that. Please try again.": "No te entendí. Inténtalo de nuevo, por favor.",
+  "You have no attacks recorded in your combat list yet.": "Todavía no tienes ataques registrados en tu lista de combate.",
+  "I couldn't identify that item in your backpack. Please say its name.": "No pude identificar ese objeto en tu mochila. Di su nombre, por favor.",
+  "I couldn't identify that attack. Please say its name as it appears in your combat list.": "No pude identificar ese ataque. Di su nombre tal como aparece en tu lista de combate.",
+  "Cancelled. No attack was rolled.": "Cancelado. No se hizo ninguna tirada de ataque.",
+  "Cancelled. The spell was not cast.": "Cancelado. No se lanzó el conjuro.",
+  "Cancelled. Your hit points were not changed.": "Cancelado. Tus puntos de golpe no cambiaron.",
+  "Cancelled. Your backpack was not changed.": "Cancelado. Tu mochila no cambió.",
+  "Please say yes to confirm or no to cancel.": "Di sí para confirmar o no para cancelar.",
+  "Please say yes to roll the attack or no to cancel.": "Di sí para tirar el ataque o no para cancelar.",
+  "Speech output is not available in this browser.": "Este navegador no permite respuestas habladas.",
+  "I didn't hear anything. Please try again.": "No escuché nada. Inténtalo de nuevo, por favor.",
+  "I couldn't access a microphone.": "No pude acceder al micrófono.",
+  "I couldn't understand that. Please try again.": "No pude entender eso. Inténtalo de nuevo, por favor.",
+  "I couldn't start listening. Please try again.": "No pude empezar a escuchar. Inténtalo de nuevo, por favor.",
+  "Listening for confirmation. Say yes or no.": "Escuchando la confirmación. Di sí o no.",
+  "Listening. Ask about your character, inventory, attacks, or spell slots.": "Te escucho. Pregunta por tu personaje, inventario, ataques o espacios de conjuro.",
+  "The browser speech recognition service is unavailable.": "El servicio de reconocimiento de voz del navegador no está disponible.",
+  "You don't have enough of that currency. Nothing was changed.": "No tienes suficiente de esa moneda. No se hizo ningún cambio.",
+  "There are not enough items in your backpack. Nothing was changed.": "No tienes suficientes objetos en tu mochila. No se hizo ningún cambio.",
+  "Your hit point values are incomplete or invalid. Nothing was changed.": "Tus puntos de golpe están incompletos o no son válidos. No se hizo ningún cambio.",
+};
+
+export function localizeVoiceMessage(message: string, language: VoiceLanguage): string {
+  if (language !== "es-MX") return message;
+  if (exact[message]) return exact[message];
+
+  const patterns: Array<[RegExp, (...groups: string[]) => string]> = [
+    [/^Please confirm: roll an attack with (.+)\? Say yes to roll or no to cancel\.$/, (name) => "Confirma: ¿hacemos una tirada de ataque con " + name + "? Di sí para tirar o no para cancelar."],
+    [/^Please confirm: cast (.+?)\?(.*) Say yes to cast or no to cancel\.$/, (name, detail) => "Confirma: ¿lanzamos " + name + "?" + detail + " Di sí para lanzarlo o no para cancelar."],
+    [/^Please confirm: apply (\d+) damage to your character\? Say yes to confirm or no to cancel\.$/, (amount) => "Confirma: ¿aplico " + amount + " puntos de daño a tu personaje? Di sí para confirmar o no para cancelar."],
+    [/^Please confirm: restore (\d+) hit points\? Say yes to confirm or no to cancel\.$/, (amount) => "Confirma: ¿recuperas " + amount + " puntos de golpe? Di sí para confirmar o no para cancelar."],
+    [/^Please confirm: (add|remove) (\d+) (.+?) (to|from) your backpack\. Say yes to confirm or no to cancel\.$/, (op, amount, item) => "Confirma: ¿" + (op === "add" ? "añado " : "quito ") + amount + " " + item + (op === "add" ? " a" : " de") + " tu mochila? Di sí para confirmar o no para cancelar."],
+    [/^You have (.+?) (.+?) in your backpack\.$/, (quantity, item) => "Tienes " + quantity + " " + item + " en tu mochila."],
+    [/^(.+?) has (.+?) hit points out of (.+?)(, plus (.+?) temporary hit points)?\.$/, (name, current, maximum, _extra, temporary) => name + " tiene " + current + " puntos de golpe de un máximo de " + maximum + (temporary ? ", además de " + temporary + " puntos de golpe temporales" : "") + "."],
+    [/^(.+?)'s armor class is (.+?)\.$/, (name, ac) => "La clase de armadura de " + name + " es " + ac + "."],
+    [/^(.+?) is level (.+?) overall(?:, (.+))?\.$/, (name, level, classes) => name + " tiene nivel total " + level + (classes ? ", " + classes : "") + "."],
+    [/^(.+?)'s proficiency bonus is (.+?)\.$/, (name, bonus) => "El bonificador de competencia de " + name + " es " + bonus + "."],
+    [/^(.+?)'s passive perception is (.+?)\.$/, (name, value) => "La Percepción pasiva de " + name + " es " + value + "."],
+    [/^(.+?) check: (.+?)\.$/, (skill, total) => "Prueba de " + skill + ": " + total + "."],
+    [/^Damage roll with (.+?): (.+?)\.$/, (action, total) => "Tirada de daño de " + action + ": " + total + "."],
+    [/^Attack roll with (.+?): (.+?)\.(.*)$/, (action, total, extra) => "Tirada de ataque con " + action + ": " + total + "." + extra.replace(" If you hit, say Roll for damage.", " Si impactas, di «tirar daño».")],
+    [/^Added (\d+) (.+?)\. Your new quantity is (.+?)\.$/, (amount, item, quantity) => "Añadí " + amount + " " + item + ". Ahora tienes " + quantity + "."],
+    [/^Removed (\d+) (.+?)\. Your new quantity is (.+?)\.$/, (amount, item, quantity) => "Quité " + amount + " " + item + ". Ahora tienes " + quantity + "."],
+    [/^Applied (\d+) damage\. You now have (\d+) hit points and (\d+) temporary hit points\.$/, (damage, hp, temp) => "Apliqué " + damage + " puntos de daño. Ahora tienes " + hp + " puntos de golpe y " + temp + " puntos temporales."],
+    [/^Restored (\d+) hit points\. You now have (\d+) of (\d+) hit points\.$/, (healed, hp, max) => "Recuperaste " + healed + " puntos de golpe. Ahora tienes " + hp + " de " + max + "."],
+    [/^Opening all sections\.$/, () => "Abriendo todas las secciones."],
+    [/^Closing all sections\.$/, () => "Cerrando todas las secciones."],
+    [/^Opening (.+?)\.$/, (section) => "Abriendo " + section + "."],
+    [/^Closing (.+?)\.$/, (section) => "Cerrando " + section + "."],
+    [/^(.+?) equipped\. It is now available in combat\.$/, (item) => item + " equipado. Ya está disponible en combate."],
+    [/^(.+?) equipped\.$/, (item) => item + " equipado."],
+    [/^(.+?) unequipped\. It remains in your backpack\.$/, (item) => item + " desequipado. Sigue en tu mochila."],
+    [/^Spell attack with (.+?): (.+?)\.(.*)$/, (spell, total, rest) => "Ataque de conjuro con " + spell + ": " + total + "." + rest.replace(" If you hit, say Roll for damage.", " Si impactas, di «tirar daño».")],
+    [/^Casting (.+?)\.(.*)$/, (spell, rest) => "Lanzando " + spell + "." + rest.replace(" If you want to roll its damage, say Roll for damage.", " Si quieres tirar su daño, di «tirar daño».")],
+  ];
+
+  for (const [pattern, replace] of patterns) {
+    const match = message.match(pattern);
+    if (match) return replace(...match.slice(1));
+  }
+  return message;
+}

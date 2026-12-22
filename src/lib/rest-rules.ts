@@ -57,11 +57,11 @@ export function applyLongRest(character: Character): Character {
  const maximumHp = Number.parseInt(character.sheet.hpMax, 10); if (!Number.isFinite(maximumHp) || maximumHp < 1) throw new Error("Hit point maximum is invalid.");
  const nextRemaining = Object.fromEntries(character.classes.map((entry) => [entry.id, Math.max(0, Number.parseInt(entry.level, 10) || 0)]));
  const synced = synchronizeClassResources(character);
- return { ...synced, sheet: { ...synced.sheet, hpCurrent: String(maximumHp), spellLevels: synced.sheet.spellLevels.map((level, index) => index === 0 ? level : { ...level, current: level.max }), ...(synced.sheet.pactSlots ? { pactSlots: { ...synced.sheet.pactSlots, current: synced.sheet.pactSlots.max } } : {}), hitDiceRemaining: nextRemaining, classResources: (synced.sheet.classResources ?? []).map((r) => ({ ...r, current: r.max })), deathSuccesses: 0, deathFailures: 0 } };
+ return { ...synced, sheet: { ...synced.sheet, classFeatures: (synced.sheet.classFeatures ?? []).map((feature) => feature.recharge === "long" ? { ...feature, usesCurrent: feature.usesMax } : feature), hpCurrent: String(maximumHp), spellLevels: synced.sheet.spellLevels.map((level, index) => index === 0 ? level : { ...level, current: level.max }), ...(synced.sheet.pactSlots ? { pactSlots: { ...synced.sheet.pactSlots, current: synced.sheet.pactSlots.max } } : {}), hitDiceRemaining: nextRemaining, classResources: (synced.sheet.classResources ?? []).map((r) => ({ ...r, current: r.max })), deathSuccesses: 0, deathFailures: 0 } };
 }
 export function applyShortRestResources(character: Character): Character {
  const synced = synchronizeClassResources(character), hasWarlock = synced.classes.some((entry) => entry.name.toLowerCase() === "warlock");
- return { ...synced, sheet: { ...synced.sheet, ...(hasWarlock && synced.sheet.pactSlots ? { pactSlots: { ...synced.sheet.pactSlots, current: synced.sheet.pactSlots.max } } : {}), classResources: (synced.sheet.classResources ?? []).map((r) => r.recharge === "short" ? { ...r, current: r.max } : r) } };
+ return { ...synced, sheet: { ...synced.sheet, classFeatures: (synced.sheet.classFeatures ?? []).map((feature) => feature.recharge === "short" ? { ...feature, usesCurrent: feature.usesMax } : feature), ...(hasWarlock && synced.sheet.pactSlots ? { pactSlots: { ...synced.sheet.pactSlots, current: synced.sheet.pactSlots.max } } : {}), classResources: (synced.sheet.classResources ?? []).map((r) => r.recharge === "short" ? { ...r, current: r.max } : r) } };
 }
 
 

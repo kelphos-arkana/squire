@@ -570,12 +570,10 @@ function ClassSpellBrowser({ character, onChange }: { character: Character; onCh
       saveDC: "", attackBonus: "", origin: classEntry?.origin,
     };
     const spellId = uid();
-    const details = (entry.details ?? []).map(([label, value]) => label + ": " + value).join("
-");
+    const details = (entry.details ?? []).map(([label, value]) => label + ": " + value).join("\\n");
     const isPreparedSpell = preparedMode && levelIndex > 0;
     const nextSpell = {
-      id: spellId, name: entry.name, description: [entry.description, details].filter(Boolean).join("
-"),
+      id: spellId, name: entry.name, description: [entry.description, details].filter(Boolean).join("\\n"),
       level: String(levelIndex), castingAttribute: ability?.label ?? "", attackDie: "d20",
       bonus: "", saveAbility: entry.spell.saveAbility, saveDC: "",
       damage: entry.spell.damage, damageType: entry.spell.damageType,

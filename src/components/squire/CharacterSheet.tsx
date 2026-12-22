@@ -18,7 +18,8 @@ import { LevelUpDialog } from "./LevelUpDialog";
 import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
 import { ammoError, consumeWeaponAmmo, equipmentCompatibilityError, synchronizeEquipmentArmor, synchronizeWeaponActions } from "@/lib/weapon-actions";
 import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, hitDieSides, synchronizeClassResources, changeClassResource, spellRecoveryLimit, applySpellSlotRecovery } from "@/lib/rest-rules";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";\nimport { AdvancedCharacterTools } from "./AdvancedCharacterTools";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { AdvancedCharacterTools } from "./AdvancedCharacterTools";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
 
@@ -255,8 +256,9 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
                 <DialogDescription>A long rest restores hit points, spell slots, and other currently supported long-rest resources. It also restores spent Hit Dice according to the current rest rules. Continue?</DialogDescription>
                 <Button type="button" className="squire-btn squire-btn-primary min-h-14 w-full" onClick={() => {
                   try {
-                    onChange(applyLongRest(character));
-                    announce("Long rest complete. Hit points, spell slots, and supported rest resources have been restored.");
+                    const rested = applyLongRest(character);
+                    onChange({ ...rested, sheet: { ...rested.sheet, exhaustionLevel: Math.max(0, (rested.sheet.exhaustionLevel ?? 0) - 1) } });
+                    announce("Long rest complete. Hit points, spell slots, supported rest resources restored, and exhaustion reduced by one level.");
                     setRestDialog(null);
                   } catch (error) {
                     announce(error instanceof Error ? error.message : "The long rest could not be completed.");
@@ -267,7 +269,8 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             <Button type="button" variant="outline" className="squire-btn min-h-12 w-full" onClick={() => setRestDialog(null)}>Cancel</Button>
           </DialogContent>
         </Dialog>
-        <div className="mt-4">{txt("conditions", "Other conditions and status notes", { multiline: true })}</div>\n        <AdvancedCharacterTools character={character} onChange={onChange} />
+        <div className="mt-4">{txt("conditions", "Other conditions and status notes", { multiline: true })}</div>
+        <AdvancedCharacterTools character={character} onChange={onChange} />
         <fieldset className="mt-4 border border-foreground p-3">
           <legend className="px-1 font-display text-lg font-semibold">Death saving throws</legend>
           <DeathRow label="Successes" value={s.deathSuccesses} onChange={(deathSuccesses) => set({ deathSuccesses })} />
@@ -559,10 +562,12 @@ function ClassSpellBrowser({ character, onChange }: { character: Character; onCh
       saveDC: "", attackBonus: "", origin: classEntry?.origin,
     };
     const spellId = uid();
-    const details = (entry.details ?? []).map(([label, value]) => label + ": " + value).join("\n");
+    const details = (entry.details ?? []).map(([label, value]) => label + ": " + value).join("
+");
     const isPreparedSpell = preparedMode && levelIndex > 0;
     const nextSpell = {
-      id: spellId, name: entry.name, description: [entry.description, details].filter(Boolean).join("\n"),
+      id: spellId, name: entry.name, description: [entry.description, details].filter(Boolean).join("
+"),
       level: String(levelIndex), castingAttribute: ability?.label ?? "", attackDie: "d20",
       bonus: "", saveAbility: entry.spell.saveAbility, saveDC: "",
       damage: entry.spell.damage, damageType: entry.spell.damageType,

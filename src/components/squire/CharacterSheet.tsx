@@ -7,7 +7,7 @@ import { Section } from "./Section";
 import { CheckField, EditableList, Grid, TextField } from "./fields";
 import { ManagedActions } from "./ManagedActions";
 import { CatalogBrowser } from "./CatalogBrowser";
-import { fromAttack, fromSpell, saveSpell, toAttack, upsertAction, rollDice, type Action } from "@/lib/actions";
+import { fromAttack, fromSpell, saveSpell, toAttack, upsertAction, rollDice, healingConsumableFormula, type Action } from "@/lib/actions";
 import { SRD } from "@/lib/srd";
 import { homebrewStore } from "@/lib/catalog";
 import type { CatalogEntry } from "@/lib/catalog";
@@ -410,13 +410,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
                 {item.maxCharges !== undefined && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={(item.charges ?? 0) <= 0} onClick={() => set({ items: s.items.map(entry => entry.id === item.id ? { ...entry, charges: Math.max(0, (entry.charges ?? 0) - 1) } : entry) })}>Use charge ({item.charges ?? 0}/{item.maxCharges})</Button>}
                 {item.consumable && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={!validQuantity || quantity <= 0} onClick={() => {
                   const name = item.name.toLowerCase();
-                  const inferredHealing = item.healingFormula?.trim() || (
-                    /supreme potion of healing/.test(name) ? "10d4+20" :
-                    /superior potion of healing/.test(name) ? "8d4+8" :
-                    /greater potion of healing/.test(name) ? "4d4+4" :
-                    /potion of healing/.test(name) ? "2d4+2" : ""
-                  );
-                  const remaining = Math.max(0, quantity - 1);
+                  const inferredHealing = healingConsumableFormula(item.name, item.healingFormula);                  const remaining = Math.max(0, quantity - 1);
                   if (inferredHealing) {
                     try {
                       const result = rollDice(inferredHealing);

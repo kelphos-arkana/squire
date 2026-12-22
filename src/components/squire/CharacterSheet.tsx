@@ -18,7 +18,7 @@ import { LevelUpDialog } from "./LevelUpDialog";
 import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
 import { ammoError, consumeWeaponAmmo, equipmentCompatibilityError, synchronizeEquipmentArmor, synchronizeWeaponActions } from "@/lib/weapon-actions";
 import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, hitDieSides, synchronizeClassResources, changeClassResource, spellRecoveryLimit, applySpellSlotRecovery } from "@/lib/rest-rules";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";\nimport { AdvancedCharacterTools } from "./AdvancedCharacterTools";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
 
@@ -267,7 +267,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             <Button type="button" variant="outline" className="squire-btn min-h-12 w-full" onClick={() => setRestDialog(null)}>Cancel</Button>
           </DialogContent>
         </Dialog>
-        <div className="mt-4">{txt("conditions", "Conditions and status effects", { multiline: true })}</div>
+        <div className="mt-4">{txt("conditions", "Other conditions and status notes", { multiline: true })}</div>\n        <AdvancedCharacterTools character={character} onChange={onChange} />
         <fieldset className="mt-4 border border-foreground p-3">
           <legend className="px-1 font-display text-lg font-semibold">Death saving throws</legend>
           <DeathRow label="Successes" value={s.deathSuccesses} onChange={(deathSuccesses) => set({ deathSuccesses })} />

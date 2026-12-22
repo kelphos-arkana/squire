@@ -38,7 +38,8 @@ export interface Spell { id: string; name: string; description: string; level?: 
 export interface SpellList { id: string; className: string; ability: string; saveDC: string; attackBonus: string; abilityKey?: AbilityKey | undefined; origin?: Origin }
 export interface SpellLevel { max: string; current: string; spells: Spell[] }
 
-export interface ClassResource { id: string; classId: string; className: string; name: string; current: number; max: number; recharge: "short" | "long"; }\nexport interface RollHistoryEntry { id: string; label: string; die: number; modifier: number; total: number; mode: "normal" | "advantage" | "disadvantage"; rolls: number[]; timestamp: number; }
+export interface ClassResource { id: string; classId: string; className: string; name: string; current: number; max: number; recharge: "short" | "long"; }
+export interface RollHistoryEntry { id: string; label: string; die: number; modifier: number; total: number; mode: "normal" | "advantage" | "disadvantage"; rolls: number[]; timestamp: number; }
 
 export interface Dnd5eSheet {
   background: string; race: string; alignment: string; xp: string;

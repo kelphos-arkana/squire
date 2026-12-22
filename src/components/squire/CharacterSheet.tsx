@@ -19,6 +19,7 @@ import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
 import { ammoError, consumeWeaponAmmo, equipmentCompatibilityError, synchronizeEquipmentArmor, synchronizeWeaponActions } from "@/lib/weapon-actions";
 import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, hitDieSides, synchronizeClassResources, changeClassResource, spellRecoveryLimit, applySpellSlotRecovery } from "@/lib/rest-rules";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { AdvancedCharacterTools } from "./AdvancedCharacterTools";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
 
@@ -255,8 +256,9 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
                 <DialogDescription>A long rest restores hit points, spell slots, and other currently supported long-rest resources. It also restores spent Hit Dice according to the current rest rules. Continue?</DialogDescription>
                 <Button type="button" className="squire-btn squire-btn-primary min-h-14 w-full" onClick={() => {
                   try {
-                    onChange(applyLongRest(character));
-                    announce("Long rest complete. Hit points, spell slots, and supported rest resources have been restored.");
+                    const rested = applyLongRest(character);
+                    onChange({ ...rested, sheet: { ...rested.sheet, exhaustionLevel: Math.max(0, (rested.sheet.exhaustionLevel ?? 0) - 1) } });
+                    announce("Long rest complete. Hit points, spell slots, supported rest resources restored, and exhaustion reduced by one level.");
                     setRestDialog(null);
                   } catch (error) {
                     announce(error instanceof Error ? error.message : "The long rest could not be completed.");
@@ -267,7 +269,8 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             <Button type="button" variant="outline" className="squire-btn min-h-12 w-full" onClick={() => setRestDialog(null)}>Cancel</Button>
           </DialogContent>
         </Dialog>
-        <div className="mt-4">{txt("conditions", "Conditions and status effects", { multiline: true })}</div>
+        <div className="mt-4">{txt("conditions", "Other conditions and status notes", { multiline: true })}</div>
+        <AdvancedCharacterTools character={character} onChange={onChange} />
         <fieldset className="mt-4 border border-foreground p-3">
           <legend className="px-1 font-display text-lg font-semibold">Death saving throws</legend>
           <DeathRow label="Successes" value={s.deathSuccesses} onChange={(deathSuccesses) => set({ deathSuccesses })} />
@@ -383,6 +386,14 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             return (
               <>
                 {canEquip && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={!validQuantity || quantity <= 0} onClick={() => equipBackpackItem(item)}>Equip</Button>}
+                {item.requiresAttunement && <Button type="button" variant={item.attuned ? "default" : "outline"} className="squire-btn h-auto" aria-pressed={Boolean(item.attuned)} onClick={() => {
+                  const attunedCount = s.items.filter(entry => entry.attuned && entry.id !== item.id).length;
+                  if (!item.attuned && attunedCount >= 3) { announce("You can be attuned to a maximum of three magic items."); return; }
+                  set({ items: s.items.map(entry => entry.id === item.id ? { ...entry, attuned: !entry.attuned } : entry) });
+                  announce(item.attuned ? `${item.name} no longer attuned.` : `${item.name} attuned.`);
+                }}>{item.attuned ? "Attuned" : "Attune"}</Button>}
+                {item.maxCharges !== undefined && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={(item.charges ?? 0) <= 0} onClick={() => set({ items: s.items.map(entry => entry.id === item.id ? { ...entry, charges: Math.max(0, (entry.charges ?? 0) - 1) } : entry) })}>Use charge ({item.charges ?? 0}/{item.maxCharges})</Button>}
+                {item.consumable && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={!validQuantity || quantity <= 0} onClick={() => set({ items: s.items.map(entry => entry.id === item.id ? { ...entry, quantity: String(Math.max(0, quantity - 1)) } : entry) })}>Use</Button>}
                 <button type="button" className="squire-btn !min-h-0 size-9 px-0 text-base leading-none" disabled={!validQuantity || quantity <= 0}
                   aria-label={`Decrease ${item.name || "item"} quantity (currently ${currentLabel})`}
                   onClick={() => set({ items: s.items.map((entry) => entry.id === item.id ? { ...entry, quantity: String(Math.max(0, quantity - 1)) } : entry) })}>
@@ -397,7 +408,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             );
           }}
           make={() => ({ id: uid(), name: "", quantity: "1", notes: "" })}
-          render={(i, u) => (<><Grid><TextField label="Item" value={i.name} onChange={(name) => u({ name })} /><TextField label="Quantity" value={i.quantity} onChange={(quantity) => u({ quantity })} /></Grid><TextField label="Notes" value={i.notes} onChange={(notes) => u({ notes })} /></>)} />
+          render={(i, u) => (<><Grid><TextField label="Item" value={i.name} onChange={(name) => u({ name })} /><TextField label="Quantity" value={i.quantity} onChange={(quantity) => u({ quantity })} /></Grid><div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(i.requiresAttunement)} onChange={e => u({ requiresAttunement: e.target.checked, attuned: e.target.checked ? Boolean(i.attuned) : false })} />Requires attunement</label><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(i.consumable)} onChange={e => u({ consumable: e.target.checked })} />Consumable</label><TextField label="Max charges (optional)" value={i.maxCharges === undefined ? "" : String(i.maxCharges)} inputMode="numeric" onChange={v => { const n = v.trim() === "" ? undefined : Math.max(0, Number(v) || 0); u({ maxCharges: n, charges: n === undefined ? undefined : Math.min(n, i.charges ?? n) }); }} /><TextField label="Current charges" value={i.charges === undefined ? "" : String(i.charges)} inputMode="numeric" onChange={v => u({ charges: v.trim() === "" ? undefined : Math.max(0, Number(v) || 0) })} /><TextField label="Weight (optional)" value={i.weight === undefined ? "" : String(i.weight)} inputMode="decimal" onChange={v => u({ weight: v.trim() === "" ? undefined : Math.max(0, Number(v) || 0) })} /></div><TextField label="Notes" value={i.notes} onChange={(notes) => u({ notes })} /></>)} />
       </Section>
 
       <Section title="Languages & Proficiencies">
@@ -559,10 +570,10 @@ function ClassSpellBrowser({ character, onChange }: { character: Character; onCh
       saveDC: "", attackBonus: "", origin: classEntry?.origin,
     };
     const spellId = uid();
-    const details = (entry.details ?? []).map(([label, value]) => label + ": " + value).join("\n");
+    const details = (entry.details ?? []).map(([label, value]) => label + ": " + value).join("\\n");
     const isPreparedSpell = preparedMode && levelIndex > 0;
     const nextSpell = {
-      id: spellId, name: entry.name, description: [entry.description, details].filter(Boolean).join("\n"),
+      id: spellId, name: entry.name, description: [entry.description, details].filter(Boolean).join("\\n"),
       level: String(levelIndex), castingAttribute: ability?.label ?? "", attackDie: "d20",
       bonus: "", saveAbility: entry.spell.saveAbility, saveDC: "",
       damage: entry.spell.damage, damageType: entry.spell.damageType,

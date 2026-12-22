@@ -19,7 +19,7 @@ import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
 import { ammoError, consumeWeaponAmmo, equipmentCompatibilityError, synchronizeEquipmentArmor, synchronizeWeaponActions } from "@/lib/weapon-actions";
 import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, hitDieSides, synchronizeClassResources, changeClassResource, spellRecoveryLimit, applySpellSlotRecovery } from "@/lib/rest-rules";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { AdvancedCharacterTools } from "./AdvancedCharacterTools";
+import { AdvancedCharacterTools, QuickRollButtons } from "./AdvancedCharacterTools";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
 
@@ -294,7 +294,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       </Section>
 
       <Section title="Saving Throws">
-        <ProfList kind="save" rows={ABILITIES.map((a) => ({ key: a.key, label: a.label, sub: "", ...s.saves[a.key] }))}
+        <ProfList kind="save" character={character} onCharacterChange={onChange} rows={ABILITIES.map((a) => ({ key: a.key, label: a.label, sub: "", ...s.saves[a.key] }))}
           onChange={(key, patch) => set({ saves: { ...s.saves, [key]: { ...s.saves[key as keyof Dnd5eSheet["saves"]], ...patch } } })} />
       </Section>
 
@@ -680,6 +680,7 @@ function ProfList({ rows, onChange, kind, character, onCharacterChange }: { rows
                   {isExpanded ? "Done" : "Edit"}
                 </Button>
               </div>
+              {character && onCharacterChange && <QuickRollButtons character={character} onChange={onCharacterChange} label={r.label} bonus={Number.parseInt(r.value.replace(/\s/g, ""), 10) || 0} />}
               {isExpanded && character?.statistics && onCharacterChange && (
                 <div className="mt-3 border-l-2 border-border pl-3">
                   <Grid>
@@ -711,6 +712,7 @@ function ProfList({ rows, onChange, kind, character, onCharacterChange }: { rows
             <TextField label={`${r.label} modifier`} className="[&>label]:sr-only" commitOnBlur value={r.value} onChange={(value) => onChange(r.key, { value })} />
             <span className="min-w-0 text-lg">{r.label}</span>
           </div>
+          {character && onCharacterChange && <QuickRollButtons character={character} onChange={onCharacterChange} label={r.label + " save"} bonus={Number.parseInt(r.value.replace(/\s/g, ""), 10) || 0} />}
           <DerivedControls statKey={`${kind}:${r.key}`} label={`${r.label} modifier`} />
         </li>
       ))}

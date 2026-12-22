@@ -225,7 +225,7 @@ const PACKS = ([["Burglar's pack", "16 gp", "Backpack, ball bearings, string, be
   .map(([name, cost, contents]) => e("pack", name, { description: contents, details: [["Cost", cost]] }));
 const OTHER = [e("otherEquipment", "Riding horse", { details: [["Cost", "75 gp"], ["Speed", "60 ft."]] }), e("otherEquipment", "Mule", { details: [["Cost", "8 gp"], ["Speed", "40 ft."]] }), e("otherEquipment", "Rowboat", { details: [["Cost", "50 gp"]] })];
 
-const FEATS = [e("feat", "Grappler", { description: "Prerequisite: Strength 13. Advantage on attack rolls against a creature you are grappling; you can try to pin a grappled creature." })];
+const FEATS = [e("feat", "Grappler", { description: "Prerequisite: Strength 13. You have advantage on attack rolls against a creature you are grappling. As an action, try to pin a creature grappled by you: make another grapple check. On success, you and the creature are both restrained until the grapple ends." })];
 const fromTraits = (cat: CategoryId, list: CatalogEntry[]) => list.flatMap((src) => (src.traits ?? []).map((tr) => e(cat, tr.name, { id: `srd:${cat}:${slug(src.name)}-${slug(tr.name)}`, parent: src.name, description: tr.description })));
 
 // Complete 319-spell SRD 5.1 catalog, with class lists and casting metadata.

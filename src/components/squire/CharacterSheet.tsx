@@ -409,8 +409,8 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
                 }}>{item.attuned ? "Attuned" : "Attune"}</Button>}
                 {item.maxCharges !== undefined && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={(item.charges ?? 0) <= 0} onClick={() => set({ items: s.items.map(entry => entry.id === item.id ? { ...entry, charges: Math.max(0, (entry.charges ?? 0) - 1) } : entry) })}>Use charge ({item.charges ?? 0}/{item.maxCharges})</Button>}
                 {item.consumable && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={!validQuantity || quantity <= 0} onClick={() => {
-                  const name = item.name.toLowerCase();
-                  const inferredHealing = healingConsumableFormula(item.name, item.healingFormula);                  const remaining = Math.max(0, quantity - 1);
+                  const inferredHealing = healingConsumableFormula(item.name, item.healingFormula);
+                  const remaining = Math.max(0, quantity - 1);
                   if (inferredHealing) {
                     try {
                       const result = rollDice(inferredHealing);

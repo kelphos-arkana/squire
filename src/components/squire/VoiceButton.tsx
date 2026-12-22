@@ -8,7 +8,7 @@ import { ammoError, ammoTypeForWeapon, consumeWeaponAmmo, equipmentCompatibility
 import { homebrewStore } from "@/lib/catalog";
 import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
 import { localizeVoiceMessage } from "@/lib/voice-localization";
-import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 const LABELS: Record<VoiceState, string> = {
@@ -529,6 +529,53 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       return;
     }
 
+
+    const statusCommand = parseCharacterStatusVoiceCommand(transcript);
+    if (statusCommand) {
+      const sheet = character.sheet;
+      if (statusCommand.kind === "conditions") {
+        const current = sheet.activeConditions ?? [];
+        const message = current.length ? "Your active conditions are: " + current.join(", ") + "." : "You have no active conditions.";
+        setNotice(message); speak(message); return;
+      }
+      if (statusCommand.kind === "condition") {
+        const current = sheet.activeConditions ?? [];
+        const exists = current.includes(statusCommand.name);
+        if (statusCommand.operation === "add" && !exists) {
+          onChange({ ...character, sheet: { ...sheet, activeConditions: [...current, statusCommand.name] } });
+        } else if (statusCommand.operation === "remove" && exists) {
+          onChange({ ...character, sheet: { ...sheet, activeConditions: current.filter(name => name !== statusCommand.name) } });
+        }
+        const message = statusCommand.operation === "add"
+          ? (exists ? statusCommand.name + " is already active." : statusCommand.name + " condition added.")
+          : (exists ? statusCommand.name + " condition removed." : statusCommand.name + " was not active.");
+        setNotice(message); speak(message); return;
+      }
+      if (statusCommand.kind === "exhaustion") {
+        const message = "Your exhaustion level is " + (sheet.exhaustionLevel ?? 0) + " out of 6.";
+        setNotice(message); speak(message); return;
+      }
+      if (statusCommand.kind === "setExhaustion") {
+        onChange({ ...character, sheet: { ...sheet, exhaustionLevel: statusCommand.level } });
+        const message = "Exhaustion set to level " + statusCommand.level + ".";
+        setNotice(message); speak(message); return;
+      }
+      if (statusCommand.kind === "concentration") {
+        const message = sheet.concentrationSpell ? "You are concentrating on " + sheet.concentrationSpell + "." : "You are not concentrating on a spell.";
+        setNotice(message); speak(message); return;
+      }
+      if (statusCommand.kind === "endConcentration") {
+        if (!sheet.concentrationSpell) { speak("You are not concentrating on a spell."); return; }
+        onChange({ ...character, sheet: { ...sheet, concentrationSpell: "" } });
+        const message = "Concentration ended.";
+        setNotice(message); speak(message); return;
+      }
+      if (statusCommand.kind === "setConcentration") {
+        onChange({ ...character, sheet: { ...sheet, concentrationSpell: statusCommand.spell } });
+        const message = "Concentration set to " + statusCommand.spell + ".";
+        setNotice(message); speak(message); return;
+      }
+    }
 
     const navigationCommand = parseSectionNavigationCommand(transcript);
     if (navigationCommand) {

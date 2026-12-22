@@ -19,7 +19,8 @@ import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
 import { ammoError, consumeWeaponAmmo, equipmentCompatibilityError, synchronizeEquipmentArmor, synchronizeWeaponActions } from "@/lib/weapon-actions";
 import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, hitDieSides, synchronizeClassResources, changeClassResource, spellRecoveryLimit, applySpellSlotRecovery } from "@/lib/rest-rules";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { AdvancedCharacterTools, QuickRollButtons } from "./AdvancedCharacterTools";\nimport { ClassFeatures } from "./ClassFeatures";
+import { AdvancedCharacterTools, QuickRollButtons } from "./AdvancedCharacterTools";
+import { ClassFeatures } from "./ClassFeatures";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
 

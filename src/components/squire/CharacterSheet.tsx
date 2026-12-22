@@ -294,7 +294,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       </Section>
 
       <Section title="Saving Throws">
-        <ProfList kind="save" rows={ABILITIES.map((a) => ({ key: a.key, label: a.label, sub: "", ...s.saves[a.key] }))}
+        <ProfList kind="save" character={character} onCharacterChange={onChange} rows={ABILITIES.map((a) => ({ key: a.key, label: a.label, sub: "", ...s.saves[a.key] }))}
           onChange={(key, patch) => set({ saves: { ...s.saves, [key]: { ...s.saves[key as keyof Dnd5eSheet["saves"]], ...patch } } })} />
       </Section>
 

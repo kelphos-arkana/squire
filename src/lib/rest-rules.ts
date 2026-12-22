@@ -11,6 +11,7 @@ function resourceDefinitions(entry: ClassEntry, character: Character): ClassReso
  if (name === "monk") add("Ki Points", level, "short");
  if (name === "druid" && level >= 2) add("Wild Shape", 2, "short");
  if (name === "cleric" && level >= 2) add("Channel Divinity", level >= 18 ? 3 : level >= 6 ? 2 : 1, "short");
+ if (name === "paladin" && level >= 1) add("Lay on Hands", level * 5, "long");
  if (name === "paladin" && level >= 3) add("Channel Divinity", 1, "short");
  if (name === "fighter") { add("Second Wind", 1, "short"); if (level >= 2) add("Action Surge", level >= 17 ? 2 : 1, "short"); if (level >= 9) add("Indomitable", level >= 17 ? 3 : level >= 13 ? 2 : 1, "long"); }
  if (name === "bard") { const cha = Number.parseInt(character.sheet.abilities.cha.mod, 10) || 0; add("Bardic Inspiration", Math.max(1, cha), level >= 5 ? "short" : "long"); }

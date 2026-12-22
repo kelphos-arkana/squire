@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { rollDice, type DiceResult } from "@/lib/actions";
 import { uid, type Character, type Dnd5eSheet, type RollHistoryEntry } from "@/lib/character";
 import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
 
@@ -29,18 +31,55 @@ function rollDie() { return Math.floor(Math.random() * 20) + 1; }
 
 export function QuickRollButtons({ character, onChange, label, bonus }: { character: Character; onChange: (c: Character) => void; label: string; bonus: number }) {
   const announce = useAccessibilityAnnouncer();
+  const [result, setResult] = useState<{ rolls: DiceResult[]; chosen: number; mode: RollHistoryEntry["mode"] } | null>(null);
+  const [error, setError] = useState("");
   const roll = (mode: RollHistoryEntry["mode"] = "normal") => {
-    const rolls = mode === "normal" ? [rollDie()] : [rollDie(), rollDie()];
-    const die = mode === "advantage" ? Math.max(...rolls) : mode === "disadvantage" ? Math.min(...rolls) : rolls[0];
-    const entry: RollHistoryEntry = { id: uid(), label, die, modifier: bonus, total: die + bonus, mode, rolls, timestamp: Date.now() };
-    onChange({ ...character, sheet: { ...character.sheet, rollHistory: [entry, ...(character.sheet.rollHistory ?? [])].slice(0, 10) } });
-    announce(label + ": " + entry.total + ".");
+    try {
+      setError("");
+      const rolls = Array.from({ length: mode === "normal" ? 1 : 2 }, () => rollDice("d20", [String(bonus)]));
+      const chosen = mode === "advantage"
+        ? rolls.reduce((best, item, index) => item.total > rolls[best].total ? index : best, 0)
+        : mode === "disadvantage"
+          ? rolls.reduce((worst, item, index) => item.total < rolls[worst].total ? index : worst, 0)
+          : 0;
+      const selected = rolls[chosen];
+      const faces = rolls.map(item => item.dice.reduce((sum, die) => sum + die.values.reduce((a, b) => a + b, 0), 0));
+      const entry: RollHistoryEntry = { id: uid(), label, die: faces[chosen], modifier: selected.modifier, total: selected.total, mode, rolls: faces, timestamp: Date.now() };
+      onChange({ ...character, sheet: { ...character.sheet, rollHistory: [entry, ...(character.sheet.rollHistory ?? [])].slice(0, 10) } });
+      setResult({ rolls, chosen, mode });
+      announce(label + ": " + selected.total + ".");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to roll this check.");
+    }
   };
-  return <div className="mt-2 flex flex-wrap gap-2" aria-label={"Roll " + label}>
-    <Button type="button" className="squire-btn min-h-11" onClick={() => roll()}>Roll</Button>
-    <Button type="button" variant="outline" className="squire-btn min-h-11" onClick={() => roll("advantage")}>Adv.</Button>
-    <Button type="button" variant="outline" className="squire-btn min-h-11" onClick={() => roll("disadvantage")}>Dis.</Button>
-  </div>;
+  const selected = result?.rolls[result.chosen];
+  return <>
+    <div className="mt-2 flex flex-wrap gap-2" aria-label={"Roll " + label}>
+      <Button type="button" className="squire-btn min-h-11" onClick={() => roll()}>Roll</Button>
+      <Button type="button" variant="outline" className="squire-btn min-h-11" onClick={() => roll("advantage")}>Adv.</Button>
+      <Button type="button" variant="outline" className="squire-btn min-h-11" onClick={() => roll("disadvantage")}>Dis.</Button>
+    </div>
+    {error && <p role="alert" className="mt-2 text-sm font-semibold">{error}</p>}
+    {result && selected && <Dialog open onOpenChange={open => { if (!open) setResult(null); }}>
+      <DialogContent className="w-[calc(100%-1.5rem)] rounded-none border-2 border-foreground p-4 sm:p-6">
+        <DialogTitle className="font-display text-2xl">{label}</DialogTitle>
+        <div className="flex flex-col items-center gap-3 py-3">
+          <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{result.mode === "advantage" ? "Advantage" : result.mode === "disadvantage" ? "Disadvantage" : "Roll result"}</p>
+          <div className="flex flex-wrap justify-center gap-3">
+            {result.rolls.map((item, index) => <div key={index} className="flex flex-col items-center gap-1">
+              <span className="flex size-20 items-center justify-center rounded-full border-2 border-foreground text-3xl font-bold tabular-nums">{item.dice[0]?.values[0]}</span>
+              {result.rolls.length > 1 && <span className="text-xs font-semibold">{index === result.chosen ? "Kept" : "Discarded"}</span>}
+            </div>)}
+          </div>
+          <p className="text-sm">Modifier: {selected.modifier >= 0 ? "+" : ""}{selected.modifier}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Total</p>
+          <p className="font-display text-5xl font-bold tabular-nums">{selected.total}</p>
+          <p className="sr-only" role="status" aria-live="polite">{label}: {selected.total}.</p>
+        </div>
+        <Button type="button" className="squire-btn min-h-11 w-full" onClick={() => setResult(null)}>Close</Button>
+      </DialogContent>
+    </Dialog>}
+  </>;
 }
 
 export function AdvancedCharacterTools({ character, onChange }: { character: Character; onChange: (c: Character) => void }) {

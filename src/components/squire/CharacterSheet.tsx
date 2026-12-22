@@ -20,6 +20,7 @@ import { ammoError, consumeWeaponAmmo, equipmentCompatibilityError, synchronizeE
 import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, hitDieSides, synchronizeClassResources, changeClassResource, spellRecoveryLimit, applySpellSlotRecovery } from "@/lib/rest-rules";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { AdvancedCharacterTools, QuickRollButtons } from "./AdvancedCharacterTools";
+import { ClassFeatures } from "./ClassFeatures";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
 
@@ -457,6 +458,10 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
           make={() => ({ id: uid(), name: "", kind: "", description: "" })}
           details={(t) => t.description.trim() ? <><span className="mb-2 block text-sm font-semibold uppercase text-muted-foreground">{t.kind || "Trait or ability"}</span>{t.description}</> : null}
           render={(t, u) => (<><Grid><TextField label="Name" value={t.name} onChange={(name) => u({ name })} /><TextField label="Type (feat, racial, class…)" value={t.kind} onChange={(kind) => u({ kind })} /></Grid><TextField label="Description" value={t.description} onChange={(description) => u({ description })} multiline /></>)} />
+      </Section>
+
+      <Section title="Class Features & Feats">
+        <ClassFeatures character={character} onChange={onChange} />
       </Section>
 
       <Section title="Magic">

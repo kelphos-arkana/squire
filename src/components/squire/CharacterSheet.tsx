@@ -269,7 +269,6 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             <Button type="button" variant="outline" className="squire-btn min-h-12 w-full" onClick={() => setRestDialog(null)}>Cancel</Button>
           </DialogContent>
         </Dialog>
-        <div className="mt-4">{txt("conditions", "Other conditions and status notes", { multiline: true })}</div>
         <AdvancedCharacterTools character={character} onChange={onChange} />
         <fieldset className="mt-4 border border-foreground p-3">
           <legend className="px-1 font-display text-lg font-semibold">Death saving throws</legend>

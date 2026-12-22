@@ -11,6 +11,7 @@ const emptyFeature = (): ClassFeature => ({
 export function ClassFeatures({ character, onChange }: { character: Character; onChange: (c: Character) => void }) {
   const features = character.sheet.classFeatures ?? [];
   const [draft, setDraft] = useState<ClassFeature | null>(null);
+  const startFeat = () => setDraft({ ...emptyFeature(), source: "feat" });
   const save = (feature: ClassFeature) => {
     const next = features.some((entry) => entry.id === feature.id)
       ? features.map((entry) => entry.id === feature.id ? feature : entry)
@@ -59,7 +60,7 @@ export function ClassFeatures({ character, onChange }: { character: Character; o
           <TextField label="Description / rules" value={draft.description} multiline onChange={(description) => setDraft({ ...draft, description })} />
           <div className="flex flex-wrap gap-2"><Button type="submit" className="squire-btn squire-btn-primary h-auto" disabled={!draft.name.trim()}>Save</Button><Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => setDraft(null)}>Cancel</Button></div>
         </form>
-      ) : <Button type="button" variant="outline" className="squire-btn h-auto self-start" onClick={() => setDraft(emptyFeature())}>Add class feature or feat</Button>}
+      ) : <div className="flex flex-wrap gap-2 self-start"><Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => setDraft(emptyFeature())}>Add class feature</Button><Button type="button" variant="outline" className="squire-btn h-auto" onClick={startFeat}>Agregar feat</Button></div>}
     </div>
   );
 }

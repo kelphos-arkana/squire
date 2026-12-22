@@ -7,7 +7,7 @@ import { Section } from "./Section";
 import { CheckField, EditableList, Grid, TextField } from "./fields";
 import { ManagedActions } from "./ManagedActions";
 import { CatalogBrowser } from "./CatalogBrowser";
-import { fromAttack, fromSpell, saveSpell, toAttack, upsertAction, type Action } from "@/lib/actions";
+import { fromAttack, fromSpell, saveSpell, toAttack, upsertAction, rollDice, type Action } from "@/lib/actions";
 import { SRD } from "@/lib/srd";
 import { homebrewStore } from "@/lib/catalog";
 import type { CatalogEntry } from "@/lib/catalog";
@@ -408,7 +408,30 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
                   announce(item.attuned ? `${item.name} no longer attuned.` : `${item.name} attuned.`);
                 }}>{item.attuned ? "Attuned" : "Attune"}</Button>}
                 {item.maxCharges !== undefined && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={(item.charges ?? 0) <= 0} onClick={() => set({ items: s.items.map(entry => entry.id === item.id ? { ...entry, charges: Math.max(0, (entry.charges ?? 0) - 1) } : entry) })}>Use charge ({item.charges ?? 0}/{item.maxCharges})</Button>}
-                {item.consumable && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={!validQuantity || quantity <= 0} onClick={() => set({ items: s.items.map(entry => entry.id === item.id ? { ...entry, quantity: String(Math.max(0, quantity - 1)) } : entry) })}>Use</Button>}
+                {item.consumable && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={!validQuantity || quantity <= 0} onClick={() => {
+                  const name = item.name.toLowerCase();
+                  const inferredHealing = item.healingFormula?.trim() || (
+                    /supreme potion of healing/.test(name) ? "10d4+20" :
+                    /superior potion of healing/.test(name) ? "8d4+8" :
+                    /greater potion of healing/.test(name) ? "4d4+4" :
+                    /potion of healing/.test(name) ? "2d4+2" : ""
+                  );
+                  const remaining = Math.max(0, quantity - 1);
+                  if (inferredHealing) {
+                    try {
+                      const result = rollDice(inferredHealing);
+                      const currentHp = Math.max(0, Number.parseInt(s.hpCurrent, 10) || 0);
+                      const maxHp = Math.max(0, Number.parseInt(s.hpMax, 10) || 0);
+                      const healed = Math.min(result.total, Math.max(0, maxHp - currentHp));
+                      const newHp = Math.min(maxHp || currentHp + result.total, currentHp + result.total);
+                      set({ hpCurrent: String(newHp), items: s.items.map(entry => entry.id === item.id ? { ...entry, quantity: String(remaining) } : entry) });
+                      announce(`${item.name}: rolled ${inferredHealing} = ${result.total}. Restored ${healed} hit points. HP ${newHp}/${maxHp || "—"}; ${remaining} remaining.`);
+                    } catch (error) { announce(error instanceof Error ? error.message : "Could not roll this healing item."); }
+                  } else {
+                    set({ items: s.items.map(entry => entry.id === item.id ? { ...entry, quantity: String(remaining) } : entry) });
+                    announce(`${item.name || "Consumable"} used. ${remaining} remaining.`);
+                  }
+                }}>Use</Button>}
                 <button type="button" className="squire-btn !min-h-0 size-9 px-0 text-base leading-none" disabled={!validQuantity || quantity <= 0}
                   aria-label={`Decrease ${item.name || "item"} quantity (currently ${currentLabel})`}
                   onClick={() => set({ items: s.items.map((entry) => entry.id === item.id ? { ...entry, quantity: String(Math.max(0, quantity - 1)) } : entry) })}>
@@ -423,7 +446,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             );
           }}
           make={() => ({ id: uid(), name: "", quantity: "1", notes: "" })}
-          render={(i, u) => (<><Grid><TextField label="Item" value={i.name} onChange={(name) => u({ name })} /><TextField label="Quantity" value={i.quantity} onChange={(quantity) => u({ quantity })} /></Grid><div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(i.requiresAttunement)} onChange={e => u({ requiresAttunement: e.target.checked, attuned: e.target.checked ? Boolean(i.attuned) : false })} />Requires attunement</label><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(i.consumable)} onChange={e => u({ consumable: e.target.checked })} />Consumable</label><TextField label="Max charges (optional)" value={i.maxCharges === undefined ? "" : String(i.maxCharges)} inputMode="numeric" onChange={v => { const n = v.trim() === "" ? undefined : Math.max(0, Number(v) || 0); u({ maxCharges: n, charges: n === undefined ? undefined : Math.min(n, i.charges ?? n) }); }} /><TextField label="Current charges" value={i.charges === undefined ? "" : String(i.charges)} inputMode="numeric" onChange={v => u({ charges: v.trim() === "" ? undefined : Math.max(0, Number(v) || 0) })} /><TextField label="Weight (optional)" value={i.weight === undefined ? "" : String(i.weight)} inputMode="decimal" onChange={v => u({ weight: v.trim() === "" ? undefined : Math.max(0, Number(v) || 0) })} /></div><TextField label="Notes" value={i.notes} onChange={(notes) => u({ notes })} /></>)} />
+          render={(i, u) => (<><Grid><TextField label="Item" value={i.name} onChange={(name) => u({ name })} /><TextField label="Quantity" value={i.quantity} onChange={(quantity) => u({ quantity })} /></Grid><div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(i.requiresAttunement)} onChange={e => u({ requiresAttunement: e.target.checked, attuned: e.target.checked ? Boolean(i.attuned) : false })} />Requires attunement</label><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(i.consumable)} onChange={e => u({ consumable: e.target.checked })} />Consumable</label><TextField label="Healing dice (optional, e.g. 2d4+2)" value={i.healingFormula ?? ""} onChange={v => u({ healingFormula: v })} /><TextField label="Max charges (optional)" value={i.maxCharges === undefined ? "" : String(i.maxCharges)} inputMode="numeric" onChange={v => { const n = v.trim() === "" ? undefined : Math.max(0, Number(v) || 0); u({ maxCharges: n, charges: n === undefined ? undefined : Math.min(n, i.charges ?? n) }); }} /><TextField label="Current charges" value={i.charges === undefined ? "" : String(i.charges)} inputMode="numeric" onChange={v => u({ charges: v.trim() === "" ? undefined : Math.max(0, Number(v) || 0) })} /><TextField label="Weight (optional)" value={i.weight === undefined ? "" : String(i.weight)} inputMode="decimal" onChange={v => u({ weight: v.trim() === "" ? undefined : Math.max(0, Number(v) || 0) })} /></div><TextField label="Notes" value={i.notes} onChange={(notes) => u({ notes })} /></>)} />
       </Section>
 
       <Section title="Languages & Proficiencies">

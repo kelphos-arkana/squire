@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ABILITIES, SKILLS, uid, type Character, type Dnd5eSheet, type RollHistoryEntry } from "@/lib/character";
+import { uid, type Character, type Dnd5eSheet, type RollHistoryEntry } from "@/lib/character";
 import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
 
 const CONDITIONS = [
@@ -27,6 +27,22 @@ const CONDITIONS = [
 function modifier(value: string) { const n = Number.parseInt(value.replace(/\s/g, ""), 10); return Number.isFinite(n) ? n : 0; }
 function rollDie() { return Math.floor(Math.random() * 20) + 1; }
 
+export function QuickRollButtons({ character, onChange, label, bonus }: { character: Character; onChange: (c: Character) => void; label: string; bonus: number }) {
+  const announce = useAccessibilityAnnouncer();
+  const roll = (mode: RollHistoryEntry["mode"] = "normal") => {
+    const rolls = mode === "normal" ? [rollDie()] : [rollDie(), rollDie()];
+    const die = mode === "advantage" ? Math.max(...rolls) : mode === "disadvantage" ? Math.min(...rolls) : rolls[0];
+    const entry: RollHistoryEntry = { id: uid(), label, die, modifier: bonus, total: die + bonus, mode, rolls, timestamp: Date.now() };
+    onChange({ ...character, sheet: { ...character.sheet, rollHistory: [entry, ...(character.sheet.rollHistory ?? [])].slice(0, 10) } });
+    announce(label + ": " + entry.total + ".");
+  };
+  return <div className="mt-2 flex flex-wrap gap-2" aria-label={"Roll " + label}>
+    <Button type="button" className="squire-btn min-h-11" onClick={() => roll()}>Roll</Button>
+    <Button type="button" variant="outline" className="squire-btn min-h-11" onClick={() => roll("advantage")}>Adv.</Button>
+    <Button type="button" variant="outline" className="squire-btn min-h-11" onClick={() => roll("disadvantage")}>Dis.</Button>
+  </div>;
+}
+
 export function AdvancedCharacterTools({ character, onChange }: { character: Character; onChange: (c: Character) => void }) {
   const s = character.sheet;
   const announce = useAccessibilityAnnouncer();
@@ -37,13 +53,6 @@ export function AdvancedCharacterTools({ character, onChange }: { character: Cha
   const update = (patch: Partial<Dnd5eSheet>) => onChange({ ...character, sheet: { ...s, ...patch } });
   const active = s.activeConditions ?? [];
   const exhaustion = Math.max(0, Math.min(6, s.exhaustionLevel ?? 0));
-  const addRoll = (label: string, bonus: number, mode: RollHistoryEntry["mode"] = "normal") => {
-    const rolls = mode === "normal" ? [rollDie()] : [rollDie(), rollDie()];
-    const die = mode === "advantage" ? Math.max(...rolls) : mode === "disadvantage" ? Math.min(...rolls) : rolls[0];
-    const entry: RollHistoryEntry = { id: uid(), label, die, modifier: bonus, total: die + bonus, mode, rolls, timestamp: Date.now() };
-    update({ rollHistory: [entry, ...(s.rollHistory ?? [])].slice(0, 10) });
-    announce(`${label}: ${entry.total}.`);
-  };
   const toggleCondition = (name: string) => {
     const next = active.includes(name) ? active.filter(x => x !== name) : [...active, name];
     update({ activeConditions: next });
@@ -91,10 +100,6 @@ export function AdvancedCharacterTools({ character, onChange }: { character: Cha
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]"><label className="flex flex-col gap-1 text-sm">Damage received<input className="squire-input" inputMode="numeric" value={damage} onChange={e => setDamage(e.target.value)} /></label><Button type="button" className="squire-btn squire-btn-primary min-h-11 self-end" disabled={!s.concentrationSpell} onClick={checkConcentration}>Roll CON save</Button></div>
       <Button type="button" variant="outline" className="squire-btn mt-2 min-h-11" disabled={!s.concentrationSpell} onClick={() => { update({ concentrationSpell: "" }); announce("Concentration ended."); }}>End concentration</Button>
       <p className="mt-2 text-xs text-muted-foreground">The save DC is 10 or half the damage taken, whichever is higher. Advantage, resistance and other modifiers are not automatically inferred.</p>
-    </fieldset>
-    <fieldset className="border border-border p-3"><legend className="px-1 font-display text-lg font-semibold">Quick rolls</legend>
-      <div className="flex flex-col gap-3">{ABILITIES.map(a => <div key={a.key} className="flex flex-wrap items-center justify-between gap-2"><strong>{a.label} saving throw</strong><div className="flex gap-2"><Button type="button" className="squire-btn min-h-11" onClick={() => addRoll(`${a.label} save`, modifier(s.saves[a.key].value))}>Roll</Button><Button type="button" variant="outline" className="squire-btn min-h-11" onClick={() => addRoll(`${a.label} save`, modifier(s.saves[a.key].value), "advantage")}>Adv.</Button><Button type="button" variant="outline" className="squire-btn min-h-11" onClick={() => addRoll(`${a.label} save`, modifier(s.saves[a.key].value), "disadvantage")}>Dis.</Button></div></div>)}</div>
-      <h3 className="mt-4 font-semibold">Skills</h3><div className="flex flex-col gap-2">{SKILLS.map(skill => <div key={skill.key} className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{skill.label}</strong><div className="flex gap-2"><Button type="button" className="squire-btn min-h-11" onClick={() => addRoll(skill.label, modifier(s.skills[skill.key]?.value ?? "+0"))}>Roll</Button><Button type="button" variant="outline" className="squire-btn min-h-11" onClick={() => addRoll(skill.label, modifier(s.skills[skill.key]?.value ?? "+0"), "advantage")}>Adv.</Button><Button type="button" variant="outline" className="squire-btn min-h-11" onClick={() => addRoll(skill.label, modifier(s.skills[skill.key]?.value ?? "+0"), "disadvantage")}>Dis.</Button></div></div>)}</div>
     </fieldset>
     <fieldset className="border border-border p-3"><legend className="px-1 font-display text-lg font-semibold">Recent rolls</legend><Button type="button" variant="outline" className="squire-btn min-h-11" onClick={() => setShowHistory(v => !v)}>{showHistory ? "Hide" : "Show"} last 10 rolls</Button>{showHistory && <ol className="mt-2 flex flex-col gap-2">{(s.rollHistory ?? []).map(r => <li key={r.id} className="border-b border-border py-2 text-sm"><strong>{r.label}: {r.total}</strong><span className="block text-muted-foreground">d20 {r.rolls.join(" / ")} {r.mode} · modifier {r.modifier >= 0 ? "+" : ""}{r.modifier}</span></li>)}</ol>}</fieldset>
   </div>;

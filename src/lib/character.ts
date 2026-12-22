@@ -55,6 +55,7 @@ export interface Dnd5eSheet {
   currency: { cp: string; sp: string; ep: string; gp: string; pp: string };
   languages: string; tools: string; kits: string; otherProficiencies: string;
   traits: (NamedEntry & { kind: string; level?: string; origin?: Origin })[];
+  classFeatures?: ClassFeature[];
   spellLists: SpellList[];
   spellLevels: SpellLevel[]; // index 0 = cantrips, 1..9
   pactSlots?: { level: string; max: string; current: string };
@@ -85,7 +86,7 @@ export function emptySheet(): Dnd5eSheet {
     abilities, saves,
     skills: Object.fromEntries(SKILLS.map((s) => [s.key, { value: "+0", proficient: false }])),
     attacks: [], items: [], currency: { cp: "0", sp: "0", ep: "0", gp: "0", pp: "0" },
-    languages: "", tools: "", kits: "", otherProficiencies: "", traits: [],
+    languages: "", tools: "", kits: "", otherProficiencies: "", traits: [], classFeatures: [],
     spellLists: [], spellLevels: Array.from({ length: 10 }, () => ({ max: "0", current: "0", spells: [] })),
     appearance: "", personality: "", ideals: "", bonds: "", flaws: "",
   };

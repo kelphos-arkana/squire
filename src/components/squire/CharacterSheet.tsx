@@ -54,7 +54,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
     announce(`${item.name || "Item"} equipped.`);
   };
   const backpackItems = s.items.filter((item) => !isEquipped(item));
-  const carriedWeight = s.items.reduce((total, item) => total + (Number.isFinite(item.weight) ? Math.max(0, item.weight ?? 0) * Math.max(0, Number.parseFloat(item.quantity) || 0) : 0), 0);
+  const carriedWeight = s.items.reduce((total, item) => total + (Number.isFinite(item.weight) ? Math.max(0, item.weight ?? 0) * Math.max(0, item.quantity.trim() === "" ? 1 : Number.parseFloat(item.quantity) || 0) : 0), 0);
   const carryingCapacity = Math.max(0, Number.parseInt(s.abilities.str.score, 10) || 0) * 15;
   const hasWeightData = s.items.some(item => item.weight !== undefined && Number.isFinite(item.weight));
   const damageSpells = s.spellLevels.flatMap((level, index) =>

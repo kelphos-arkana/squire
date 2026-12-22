@@ -84,6 +84,12 @@ export function AccessibilitySettings({ children }: { children: ReactNode }) {
   const [deleteModeArmed, setDeleteModeArmed] = useState(false);
 
   useEffect(() => {
+    const handler = (event: Event) => setDeleteModeArmed((event as CustomEvent<boolean>).detail);
+    window.addEventListener("squire:delete-mode", handler);
+    return () => window.removeEventListener("squire:delete-mode", handler);
+  }, []);
+
+  useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) setPreferences({ ...defaults, ...JSON.parse(saved) });
@@ -183,7 +189,6 @@ export function AccessibilitySettings({ children }: { children: ReactNode }) {
               <p className="mt-1 text-sm text-muted-foreground">Turn this on temporarily to reveal permanent-delete buttons on the character list. It turns off after a deletion or when you turn it off here.</p>
               <Toggle checked={deleteModeArmed} onChange={(enabled) => { setDeleteModeArmed(enabled); window.dispatchEvent(new CustomEvent("squire:delete-mode", { detail: enabled })); }} title="Enable permanent character deletion" description="Keep this off during normal use to prevent accidental deletion." />
             </div>
-          </section>
 
           <section className="mt-5">
             <h3 className="font-display text-xl font-bold">Comfort</h3>

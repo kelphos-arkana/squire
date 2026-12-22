@@ -302,7 +302,19 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
         const selectedFeatName = featName === "__custom__" ? customFeatName.trim() : featName.trim();
         const description = feat?.description ?? feat?.notes ?? "Feat selected during level advancement.";
         const origin = feat ? { source: feat.source, entryId: feat.id } : undefined;
-        next = { ...next, sheet: { ...next.sheet, traits: [...next.sheet.traits, { id: uid(), name: selectedFeatName, kind: "Feat", description, ...(origin ? { origin } : {}) }] } };
+        const featId = uid();
+        const featTracker = {
+          id: featId, name: selectedFeatName, source: "feat" as const, description,
+          activation: "", usesMax: 0, usesCurrent: 0, recharge: "none" as const,
+        };
+        next = {
+          ...next,
+          sheet: {
+            ...next.sheet,
+            traits: [...next.sheet.traits, { id: featId, name: selectedFeatName, kind: "Feat", description, ...(origin ? { origin } : {}) }],
+            classFeatures: [...(next.sheet.classFeatures ?? []), featTracker],
+          },
+        };
       }
     }
 

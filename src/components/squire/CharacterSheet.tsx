@@ -54,6 +54,9 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
     announce(`${item.name || "Item"} equipped.`);
   };
   const backpackItems = s.items.filter((item) => !isEquipped(item));
+  const carriedWeight = s.items.reduce((total, item) => total + (Number.isFinite(item.weight) ? Math.max(0, item.weight ?? 0) * Math.max(0, item.quantity.trim() === "" ? 1 : Number.parseFloat(item.quantity) || 0) : 0), 0);
+  const carryingCapacity = Math.max(0, Number.parseInt(s.abilities.str.score, 10) || 0) * 15;
+  const hasWeightData = s.items.some(item => item.weight !== undefined && Number.isFinite(item.weight));
   const damageSpells = s.spellLevels.flatMap((level, index) =>
     level.spells
       .filter((spell) => (spell.spellKind !== "prepared" && spell.spellKind !== "spellbook" || spell.prepared) && spell.damage.trim() && !spell.damageType.toLowerCase().includes("healing") && spell.damageType.toLowerCase() !== "hit points affected")
@@ -365,6 +368,19 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
 
       <Section title="Backpack">
         <Button type="button" className="squire-btn mb-4 w-full" onClick={() => window.dispatchEvent(new CustomEvent("squire:new-custom-item"))}>New Item</Button>
+        <fieldset className="mb-4 border border-border p-3">
+          <legend className="px-1 font-display text-lg font-semibold">Carrying capacity</legend>
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" checked={Boolean(s.trackCarryingCapacity)} onChange={e => set({ trackCarryingCapacity: e.target.checked })} />
+            Track carrying weight (optional)
+          </label>
+          {s.trackCarryingCapacity && <div className="mt-2" aria-live="polite">
+            <p className="font-semibold tabular-nums">Carried weight: {carriedWeight.toFixed(1)} lb / {carryingCapacity} lb</p>
+            <p className="text-sm text-muted-foreground">Standard carrying capacity is Strength score × 15 lb. Weight is counted for both backpack and equipped items.</p>
+            {!hasWeightData && <p className="mt-1 text-sm">Add a weight to each item to calculate your total.</p>}
+            {hasWeightData && carriedWeight > carryingCapacity && <p className="mt-1 text-sm font-semibold" role="status">You are carrying more than your standard capacity.</p>}
+          </div>}
+        </fieldset>
         <fieldset className="mb-4 border border-foreground p-3">
           <legend className="px-1 font-display text-lg font-semibold">Currency</legend>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -42,7 +42,7 @@ export interface ClassResource { id: string; classId: string; className: string;
 export interface RollHistoryEntry { id: string; label: string; die: number; modifier: number; total: number; mode: "normal" | "advantage" | "disadvantage"; rolls: number[]; timestamp: number; }
 
 export interface Dnd5eSheet {
-  background: string; race: string; alignment: string; xp: string;
+  background: string; race: string; alignment: string; xp: string; trackCarryingCapacity?: boolean;
   hpCurrent: string; hpMax: string; hpTemp: string; ac: string; speed: string; initiative: string;
   hitDice: string; hitDiceRemaining?: Record<string, number>; classResources?: ClassResource[]; conditions: string; activeConditions?: string[]; exhaustionLevel?: number; concentrationSpell?: string; rollHistory?: RollHistoryEntry[]; proficiency: string; passivePerception: string; inspiration: boolean;
   deathSuccesses: number; deathFailures: number;

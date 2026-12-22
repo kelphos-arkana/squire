@@ -50,7 +50,41 @@ export function parseSectionNavigationCommand(transcript: string): SectionNaviga
 export type VoiceAnswer = { text: string } | { error: string };
 export type InventoryCommand = { operation: "add" | "remove"; quantity: number; itemName: string; itemId?: string; weaponEntryId?: string; currencyDenomination?: "cp" | "sp" | "ep" | "gp" | "pp" };
 export type EquipmentCommand = { operation: "equip" | "unequip"; itemName: string; itemId: string };
-export type HitPointCommand = { operation: "damage" | "heal"; amount: number };
+export type HitPointCommand = { operation: "damage" | "heal"; amount: number };\n
+export type CharacterStatusVoiceCommand =
+  | { kind: "conditions" }
+  | { kind: "condition"; operation: "add" | "remove"; name: string }
+  | { kind: "exhaustion" }
+  | { kind: "setExhaustion"; level: number }
+  | { kind: "concentration" }
+  | { kind: "endConcentration" }
+  | { kind: "setConcentration"; spell: string };
+
+const voiceConditions = ["blinded", "charmed", "deafened", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"];
+
+export function parseCharacterStatusVoiceCommand(transcript: string): CharacterStatusVoiceCommand | null {
+  const q = normalize(transcript).replace(/^(please|can you|could you|por favor)\s+/, "");
+  if (/^(what are|show|list|tell me| cuales son|que condiciones tengo|muestra|dime)\s+(my |the )?(active )?(conditions|condition|estados|condiciones)$/.test(q)
+    || /^(what conditions am i under|what is my condition|que condiciones tengo|cuales son mis condiciones)$/.test(q)) return { kind: "conditions" };
+  const conditionMatch = q.match(/^(?:add|apply|gain|remove|clear|end|quita|quitar|agrega|agregar|anade|anadir|elimina|eliminar)\s+(?:the |condition |la condicion |condicion )?(.+?)$/);
+  if (conditionMatch) {
+    const name = voiceConditions.find(item => item === conditionMatch[1].replace(/^(?:condition|condicion)\s+/, ""));
+    if (name) return { kind: "condition", operation: /^(remove|clear|end|quita|quitar|elimina|eliminar)$/.test(q.split(" ")[0]) ? "remove" : "add", name };
+  }
+  if (/^(what is my exhaustion|what is my exhaustion level|exhaustion level|cuanta exhaustion tengo|que nivel de agotamiento tengo|cual es mi agotamiento)$/.test(q)) return { kind: "exhaustion" };
+  const exhaustionMatch = q.match(/^(?:set|change|make|pon|establece|cambia)\s+(?:my )?(?:exhaustion|agotamiento)(?: level| nivel)?\s+(?:to |at |a |en )?(zero|one|two|three|four|five|six|cero|uno|una|dos|tres|cuatro|cinco|seis|[0-6])$/);
+  if (exhaustionMatch) {
+    const levels: Record<string, number> = { zero:0, one:1, two:2, three:3, four:4, five:5, six:6, cero:0, uno:1, una:1, dos:2, tres:3, cuatro:4, cinco:5, seis:6 };
+    const level = /^\d$/.test(exhaustionMatch[1]) ? Number(exhaustionMatch[1]) : levels[exhaustionMatch[1]];
+    return { kind: "setExhaustion", level };
+  }
+  if (/^(what am i concentrating on|what spell am i concentrating on|am i concentrating|que conjuro tengo activo|en que estoy concentrado|tengo concentracion)$/.test(q)) return { kind: "concentration" };
+  if (/^(end|stop|clear|terminate|termina|terminar|finaliza|acaba)\s+(my )?(concentration|concentracion)$/.test(q)) return { kind: "endConcentration" };
+  const concentrationMatch = q.match(/^(?:concentrate on|set concentration to|start concentrating on|concentrarme en|concentracion en|concentracion con)\s+(.+?)$/);
+  if (concentrationMatch?.[1]) return { kind: "setConcentration", spell: concentrationMatch[1].trim() };
+  return null;
+}
+
 
 const normalize = (value: string) =>
   value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();

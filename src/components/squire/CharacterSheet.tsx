@@ -459,7 +459,11 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
           render={(t, u) => (<><Grid><TextField label="Name" value={t.name} onChange={(name) => u({ name })} /><TextField label="Type (feat, racial, class…)" value={t.kind} onChange={(kind) => u({ kind })} /></Grid><TextField label="Description" value={t.description} onChange={(description) => u({ description })} multiline /></>)} />
       </Section>
 
-      <Section title="Class Features & Feats">\n        <ClassFeatures character={character} onChange={onChange} />\n      </Section>\n\n      <Section title="Magic">
+      <Section title="Class Features & Feats">
+        <ClassFeatures character={character} onChange={onChange} />
+      </Section>
+
+      <Section title="Magic">
         <div className="flex flex-col gap-2">
           {s.spellLevels.map((lvl, i) => (
             <SpellLevelGroup key={i} character={character} onCharacterChange={onChange} index={i} level={lvl} onChange={(next) => {

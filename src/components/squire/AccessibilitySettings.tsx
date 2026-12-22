@@ -81,6 +81,13 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
 export function AccessibilitySettings({ children }: { children: ReactNode }) {
   const [preferences, setPreferences] = useState<Preferences>(defaults);
   const [ready, setReady] = useState(false);
+  const [deleteModeArmed, setDeleteModeArmed] = useState(false);
+
+  useEffect(() => {
+    const handler = (event: Event) => setDeleteModeArmed((event as CustomEvent<boolean>).detail);
+    window.addEventListener("squire:delete-mode", handler);
+    return () => window.removeEventListener("squire:delete-mode", handler);
+  }, []);
 
   useEffect(() => {
     try {
@@ -176,6 +183,12 @@ export function AccessibilitySettings({ children }: { children: ReactNode }) {
             ]} />
             <Toggle checked={preferences.confirmDestructive} onChange={(v) => update("confirmDestructive", v)} title="Confirm destructive actions" description="Keep confirmation steps for deleting or removing information." />
           </section>
+
+          <div className="mt-4 rounded-md border-2 border-destructive/60 p-3">
+              <h3 className="font-semibold">Character deletion mode</h3>
+              <p className="mt-1 text-sm text-muted-foreground">Turn this on temporarily to reveal permanent-delete buttons on the character list. It turns off after a deletion or when you turn it off here.</p>
+              <Toggle checked={deleteModeArmed} onChange={(enabled) => { setDeleteModeArmed(enabled); window.dispatchEvent(new CustomEvent("squire:delete-mode", { detail: enabled })); }} title="Enable permanent character deletion" description="Keep this off during normal use to prevent accidental deletion." />
+            </div>
 
           <section className="mt-5">
             <h3 className="font-display text-xl font-bold">Comfort</h3>

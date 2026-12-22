@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Mic, Pencil, Plus, Trash2, UserRound } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -21,6 +21,14 @@ function Index() {
   const [voiceCreationOpen, setVoiceCreationOpen] = useState(false);
   const [voiceDraft, setVoiceDraft] = useState<VoiceCreationDraft | undefined>();
   const [toDelete, setToDelete] = useState<Character | null>(null);
+  const [deleteModeArmed, setDeleteModeArmed] = useState(false);
+  useEffect(() => {
+    const handler = (event: Event) => setDeleteModeArmed((event as CustomEvent<boolean>).detail);
+    window.addEventListener("squire:delete-mode", handler);
+    return () => window.removeEventListener("squire:delete-mode", handler);
+  }, []);
+  const activeCharacters = (characters ?? []).filter((c) => !c.dead);
+  const deadCharacters = (characters ?? []).filter((c) => c.dead);
 
   const submit = (v: CharacterFormValues) => {
     if (formFor === "new") characterStore.upsert(newCharacter(v));
@@ -33,7 +41,7 @@ function Index() {
       <header><span className="squire-wordmark">Squire</span></header>
       <h1 className="mt-8 text-center font-display text-4xl font-bold sm:text-5xl">Who are you today?</h1>
 
-      {characters === null ? null : characters.length === 0 ? (
+      {characters === null ? null : activeCharacters.length === 0 ? (
         <div className="mx-auto mt-10 max-w-md border-2 border-foreground p-6 text-center">
           <p className="text-lg">You don't have any characters yet.</p>
           <div className="mt-4 flex flex-col gap-3">
@@ -45,7 +53,7 @@ function Index() {
         </div>
       ) : (
         <ul className="mt-8 grid grid-cols-1 gap-6 min-[420px]:grid-cols-2 md:grid-cols-3">
-          {characters.map((c) => (
+          {activeCharacters.map((c) => (
             <li key={c.id} className="flex flex-col gap-2">
               <Link to="/character/$id" params={{ id: c.id }} className="squire-card flex flex-col hover:bg-accent">
                 <span className="border-b-2 border-foreground px-3 py-2 text-center font-display text-xl font-semibold">{c.name}</span>
@@ -60,7 +68,8 @@ function Index() {
               </Link>
               <div className="grid grid-cols-2 gap-2">
                 <button className="squire-btn justify-center" onClick={() => setFormFor(c)}><Pencil aria-hidden className="size-4" /> Edit<span className="sr-only"> {c.name}</span></button>
-                <button className="squire-btn justify-center" onClick={() => setToDelete(c)}><Trash2 aria-hidden className="size-4" /> Delete<span className="sr-only"> {c.name}</span></button>
+                <button className="squire-btn justify-center" onClick={() => characterStore.setDead(c.id, true)}>Mark dead<span className="sr-only"> {c.name}</span></button>
+                <button className="squire-btn squire-btn-danger justify-center" disabled={!deleteModeArmed} aria-disabled={!deleteModeArmed} onClick={() => setToDelete(c)}><Trash2 aria-hidden className="size-4" /> Delete<span className="sr-only"> {c.name}</span></button>
               </div>
             </li>
           ))}
@@ -79,6 +88,21 @@ function Index() {
         </ul>
       )}
 
+      {deadCharacters.length > 0 && <section className="mt-10 border-t-2 border-foreground pt-5" aria-labelledby="graveyard-title">
+        <h2 id="graveyard-title" className="font-display text-2xl font-bold">Character graveyard</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Characters marked as dead are kept here. You can still open their sheets or bring them back.</p>
+        <ul className="mt-4 grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 md:grid-cols-3">
+          {deadCharacters.map((c) => <li key={c.id} className="squire-card flex flex-col">
+            <Link to="/character/$id" params={{ id: c.id }} className="flex flex-col hover:bg-accent">
+              <span className="border-b-2 border-foreground px-3 py-2 text-center font-display text-xl font-semibold">{c.name}</span>
+              <span className="px-3 py-2">Dead · Level {c.level || "—"} · {classLabel(c)}</span>
+            </Link>
+            <button className="squire-btn m-2 justify-center" onClick={() => characterStore.setDead(c.id, false)}>Restore character</button>
+            <button className="squire-btn squire-btn-danger mx-2 mb-2 justify-center" disabled={!deleteModeArmed} onClick={() => setToDelete(c)}>Delete permanently</button>
+          </li>)}
+        </ul>
+      </section>}
+
       {formFor && (
         <CharacterForm key={formFor === "new" ? "new" : formFor.id} open onOpenChange={(o) => !o && setFormFor(null)} initial={formFor === "new" ? undefined : formFor} onSubmit={submit} />
       )}
@@ -92,11 +116,11 @@ function Index() {
         <AlertDialogContent className="rounded-none border-2 border-foreground">
           <AlertDialogHeader>
             <AlertDialogTitle className="font-display text-2xl">Delete {toDelete?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>This removes the character sheet permanently.</AlertDialogDescription>
+            <AlertDialogDescription>This character will be permanently deleted and cannot be recovered. Are you sure?</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="squire-btn">Keep</AlertDialogCancel>
-            <AlertDialogAction className="squire-btn squire-btn-danger" onClick={() => { if (toDelete) characterStore.remove(toDelete.id); setToDelete(null); }}>Delete</AlertDialogAction>
+            <AlertDialogCancel className="squire-btn">Keep character</AlertDialogCancel>
+            <AlertDialogAction className="squire-btn squire-btn-danger" onClick={() => { if (toDelete) characterStore.remove(toDelete.id); setToDelete(null); setDeleteModeArmed(false); window.dispatchEvent(new CustomEvent("squire:delete-mode", { detail: false })); }}>Delete</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

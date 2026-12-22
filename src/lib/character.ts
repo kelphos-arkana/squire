@@ -66,7 +66,7 @@ export interface AbilityScoreGeneration { method: "manual" | "rolling" | "pointB
 
 export interface Character {
   id: string; system: GameSystemId; name: string; image: string;
-  classes: ClassEntry[]; level: string; sheet: Dnd5eSheet; updatedAt: number; statistics?: Statistics;
+  classes: ClassEntry[]; level: string; sheet: Dnd5eSheet; updatedAt: number; dead?: boolean; statistics?: Statistics;
   abilityScoreGeneration?: AbilityScoreGeneration;
   hitPointGeneration?: HitPointGeneration;
 }
@@ -152,6 +152,7 @@ export const characterStore = {
     const next = { ...saved, updatedAt: Date.now() };
     save(i === -1 ? [...list, next] : list.map((x) => (x.id === c.id ? next : x)));
   },
+  setDead(id: string, dead: boolean) { save(load().map((x) => x.id === id ? { ...x, dead, updatedAt: Date.now() } : x)); },
   remove(id: string) { save(load().filter((x) => x.id !== id)); },
 };
 

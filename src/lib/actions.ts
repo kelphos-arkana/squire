@@ -148,3 +148,15 @@ export function rollDice(
     total: dice.reduce((sum, d) => sum + d.values.reduce((a, b) => a + b, 0), modifier),
   };
 }
+
+
+/** D&D 5e 2014 healing potion formulas; a custom item formula takes precedence. */
+export function healingConsumableFormula(name: string, customFormula?: string): string {
+  if (customFormula?.trim()) return customFormula.trim();
+  const normalized = name.trim().toLowerCase();
+  if (normalized.includes("supreme potion of healing")) return "10d4+20";
+  if (normalized.includes("superior potion of healing")) return "8d4+8";
+  if (normalized.includes("greater potion of healing")) return "4d4+4";
+  if (normalized.includes("potion of healing")) return "2d4+2";
+  return "";
+}

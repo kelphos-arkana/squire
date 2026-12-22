@@ -64,7 +64,7 @@ const voiceConditions = ["blinded", "charmed", "deafened", "frightened", "grappl
 
 export function parseCharacterStatusVoiceCommand(transcript: string): CharacterStatusVoiceCommand | null {
   const q = normalize(transcript).replace(/^(please|can you|could you|por favor)\s+/, "");
-  if (/^(what are|show|list|tell me| cuales son|que condiciones tengo|muestra|dime)\s+(my |the )?(active )?(conditions|condition|estados|condiciones)$/.test(q)
+  if (/^(what are|show|list|tell me|cuales son|muestra|dime)\s+(my |the )?(active )?(conditions|condition|estados|condiciones)$/.test(q)
     || /^(what conditions am i under|what is my condition|que condiciones tengo|cuales son mis condiciones)$/.test(q)) return { kind: "conditions" };
   const conditionMatch = q.match(/^(?:add|apply|gain|remove|clear|end|quita|quitar|agrega|agregar|anade|anadir|elimina|eliminar)\s+(?:the |condition |la condicion |condicion )?(.+?)$/);
   if (conditionMatch) {

@@ -50,7 +50,8 @@ export function parseSectionNavigationCommand(transcript: string): SectionNaviga
 export type VoiceAnswer = { text: string } | { error: string };
 export type InventoryCommand = { operation: "add" | "remove"; quantity: number; itemName: string; itemId?: string; weaponEntryId?: string; currencyDenomination?: "cp" | "sp" | "ep" | "gp" | "pp" };
 export type EquipmentCommand = { operation: "equip" | "unequip"; itemName: string; itemId: string };
-export type HitPointCommand = { operation: "damage" | "heal"; amount: number };\n
+export type HitPointCommand = { operation: "damage" | "heal"; amount: number };
+
 export type CharacterStatusVoiceCommand =
   | { kind: "conditions" }
   | { kind: "condition"; operation: "add" | "remove"; name: string }

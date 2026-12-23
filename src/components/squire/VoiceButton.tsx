@@ -287,7 +287,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           return;
         }
         const spell = entry.spell;
-        const requiresConcentration = /\\bconcentration\\b/i.test(spell.description ?? "");
+        const requiresConcentration = /\bconcentration\b/i.test(spell.description ?? "");
         const currentConcentration = character.sheet.concentrationSpell ?? "";
         if (requiresConcentration && currentConcentration && currentConcentration.toLowerCase() !== spell.name.toLowerCase()) {
           pendingSpellConcentrationRef.current = pendingSpell;

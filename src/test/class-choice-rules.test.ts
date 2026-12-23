@@ -40,6 +40,12 @@ describe("Fighting Style rules", () => {
     expect(getFightingStyleEffects(character, { meleeWeaponAttack: true, oneHandedMeleeWeapon: true, wieldingOtherWeapon: true }).damageBonus).toBe(0);
   });
 
+  it("adds the Two-Weapon Fighting ability modifier only to a real off-hand attack with another weapon", () => {
+    const character = characterWithChoices(["Two-Weapon Fighting"]);
+    expect(getFightingStyleEffects(character, { offhandAttack: true, wieldingOtherWeapon: false }).addAbilityModifierToOffhandDamage).toBe(false);
+    expect(getFightingStyleEffects(character, { offhandAttack: true, wieldingOtherWeapon: true }).addAbilityModifierToOffhandDamage).toBe(true);
+  });
+
   it("limits Protection to a shield, nearby ally and available reaction", () => {
     const character = characterWithChoices(["Protection"]);
     expect(getFightingStyleEffects(character, { hasShield: true, allyWithin5Feet: true, attackTargetsAlly: true, reactionAvailable: true }).protectionReactionAvailable).toBe(true);

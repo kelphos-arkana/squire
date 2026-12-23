@@ -62,7 +62,7 @@ export function ActionDialog({
   const applyWeaponDamageRules = (result: DiceResult): DiceResult => {
     if (!rerollDamageOnesAndTwos) return result;
     const dice = result.dice.map((die) => {
-      const sides = Number(/d(\\d+)/i.exec(die.notation)?.[1] ?? 0);
+      const sides = Number(/d(\d+)/i.exec(die.notation)?.[1] ?? 0);
       if (!sides) return die;
       return { ...die, values: applyGreatWeaponFighting(die.values, () => rollDice("d" + sides).total, sides) };
     });

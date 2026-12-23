@@ -27,7 +27,6 @@ const CONDITIONS = [
 ] as const;
 
 function modifier(value: string) { const n = Number.parseInt(value.replace(/\s/g, ""), 10); return Number.isFinite(n) ? n : 0; }
-function rollDie() { return Math.floor(Math.random() * 20) + 1; }
 
 export function QuickRollButtons({ character, onChange, label, bonus }: { character: Character; onChange: (c: Character) => void; label: string; bonus: number }) {
   const announce = useAccessibilityAnnouncer();
@@ -86,9 +85,7 @@ export function AdvancedCharacterTools({ character, onChange }: { character: Cha
   const s = character.sheet;
   const announce = useAccessibilityAnnouncer();
   const [info, setInfo] = useState("");
-  const [damage, setDamage] = useState("10");
   const [saveAbility, setSaveAbility] = useState<keyof Dnd5eSheet["saves"]>("con");
-  const [showHistory, setShowHistory] = useState(false);
   const update = (patch: Partial<Dnd5eSheet>) => onChange({ ...character, sheet: { ...s, ...patch } });
   const active = s.activeConditions ?? [];
   const exhaustion = Math.max(0, Math.min(6, s.exhaustionLevel ?? 0));
@@ -105,15 +102,6 @@ export function AdvancedCharacterTools({ character, onChange }: { character: Cha
     "Speed is reduced to 0.",
     "Death.",
   ];
-  const checkConcentration = () => {
-    const dc = Math.max(10, Math.floor(Math.max(0, Number(damage) || 0) / 2));
-    const bonus = modifier(s.saves.con.value);
-    const roll = rollDie();
-    const total = roll + bonus;
-    const kept = total >= dc;
-    announce(`Constitution save ${total} against DC ${dc}. Concentration ${kept ? "maintained" : "lost"}.`);
-    if (!kept) update({ concentrationSpell: "" });
-  };
   return <div className="mt-4 flex flex-col gap-4">
     <fieldset className="border border-border p-3"><legend className="px-1 font-display text-lg font-semibold">Altered conditions</legend>
       {(["Negative", "Positive"] as const).map(group => <details key={group} className="border-b border-border py-2" open={group === "Negative"}>
@@ -133,13 +121,55 @@ export function AdvancedCharacterTools({ character, onChange }: { character: Cha
       {exhaustion > 0 && <ul className="mt-3 list-disc pl-5 text-sm">{exhaustionEffects.slice(0, exhaustion).map(effect => <li key={effect}>{effect}</li>)}</ul>}
       <p className="mt-2 text-xs text-muted-foreground">A long rest reduces exhaustion by 1 level, provided the character has also had food and drink (2014 rules). Level 6 is death.</p>
     </fieldset>
+  </div>;
+}
+
+export function ConcentrationPanel({ character, onChange }: { character: Character; onChange: (c: Character) => void }) {
+  const s = character.sheet;
+  const announce = useAccessibilityAnnouncer();
+  const [damage, setDamage] = useState("10");
+  const [result, setResult] = useState<{ die: number; bonus: number; total: number; dc: number; kept: boolean } | null>(null);
+  const update = (patch: Partial<Dnd5eSheet>) => onChange({ ...character, sheet: { ...s, ...patch } });
+  const check = () => {
+    try {
+      const dc = Math.max(10, Math.floor(Math.max(0, Number(damage) || 0) / 2));
+      const bonus = modifier(s.saves.con.value);
+      const rolled = rollDice("d20", [String(bonus)]);
+      const die = rolled.dice[0]?.values[0] ?? 0;
+      const kept = rolled.total >= dc;
+      setResult({ die, bonus: rolled.modifier, total: rolled.total, dc, kept });
+      if (!kept) update({ concentrationSpell: "" });
+      announce(`Constitution save ${rolled.total} against DC ${dc}. Concentration ${kept ? "maintained" : "lost"}.`);
+    } catch (error) {
+      announce(error instanceof Error ? error.message : "Could not roll the Constitution save.");
+    }
+  };
+  return <>
     <fieldset className="border border-border p-3"><legend className="px-1 font-display text-lg font-semibold">Concentration</legend>
       {s.concentrationSpell ? <p className="mb-2" aria-live="polite">Maintaining: <strong>{s.concentrationSpell}</strong></p> : <p className="mb-2 text-sm text-muted-foreground">No active concentration.</p>}
       <label className="flex flex-col gap-1 text-sm font-semibold">Concentration spell<input className="squire-input" value={s.concentrationSpell ?? ""} onChange={e => update({ concentrationSpell: e.target.value })} placeholder="Spell name" /></label>
-      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]"><label className="flex flex-col gap-1 text-sm">Damage received<input className="squire-input" inputMode="numeric" value={damage} onChange={e => setDamage(e.target.value)} /></label><Button type="button" className="squire-btn squire-btn-primary min-h-11 self-end" disabled={!s.concentrationSpell} onClick={checkConcentration}>Roll CON save</Button></div>
-      <Button type="button" variant="outline" className="squire-btn mt-2 min-h-11" disabled={!s.concentrationSpell} onClick={() => { update({ concentrationSpell: "" }); announce("Concentration ended."); }}>End concentration</Button>
+      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]"><label className="flex flex-col gap-1 text-sm">Damage received<input className="squire-input" inputMode="numeric" value={damage} onChange={e => setDamage(e.target.value)} /></label><Button type="button" className="squire-btn squire-btn-primary min-h-11 self-end" disabled={!s.concentrationSpell} onClick={check}>Roll CON save</Button></div>
+      <Button type="button" variant="outline" className="squire-btn mt-2 min-h-11" disabled={!s.concentrationSpell} onClick={() => { update({ concentrationSpell: "" }); setResult(null); announce("Concentration ended."); }}>End concentration</Button>
       <p className="mt-2 text-xs text-muted-foreground">The save DC is 10 or half the damage taken, whichever is higher. Advantage, resistance and other modifiers are not automatically inferred.</p>
     </fieldset>
-    <fieldset className="border border-border p-3"><legend className="px-1 font-display text-lg font-semibold">Recent rolls</legend><Button type="button" variant="outline" className="squire-btn min-h-11" onClick={() => setShowHistory(v => !v)}>{showHistory ? "Hide" : "Show"} last 10 rolls</Button>{showHistory && <ol className="mt-2 flex flex-col gap-2">{(s.rollHistory ?? []).map(r => <li key={r.id} className="border-b border-border py-2 text-sm"><strong>{r.label}: {r.total}</strong><span className="block text-muted-foreground">d20 {r.rolls.join(" / ")} {r.mode} · modifier {r.modifier >= 0 ? "+" : ""}{r.modifier}</span></li>)}</ol>}</fieldset>
-  </div>;
+    {result && <Dialog open onOpenChange={open => { if (!open) setResult(null); }}>
+      <DialogContent className="w-[calc(100%-1.5rem)] rounded-none border-2 border-foreground p-4 sm:p-6">
+        <DialogTitle className="font-display text-2xl">Constitution saving throw</DialogTitle>
+        <div className="flex flex-col items-center gap-3 py-3">
+          <span className="flex size-20 items-center justify-center rounded-full border-2 border-foreground text-3xl font-bold tabular-nums">{result.die}</span>
+          <p className="text-sm">Modifier: {result.bonus >= 0 ? "+" : ""}{result.bonus}</p>
+          <p className="font-display text-5xl font-bold tabular-nums">{result.total}</p>
+          <p className="text-sm font-semibold">DC {result.dc} · {result.kept ? "Concentration maintained" : "Concentration lost"}</p>
+        </div>
+        <Button type="button" className="squire-btn min-h-11 w-full" onClick={() => setResult(null)}>Close</Button>
+      </DialogContent>
+    </Dialog>}
+  </>;
+}
+
+export function RecentRollsPanel({ character }: { character: Character }) {
+  const rolls = character.sheet.rollHistory ?? [];
+  return <fieldset className="border border-border p-3"><legend className="px-1 font-display text-lg font-semibold">Recent rolls</legend>
+    {rolls.length ? <ol className="flex flex-col gap-2">{rolls.map(r => <li key={r.id} className="border-b border-border py-2 text-sm"><strong>{r.label}: {r.total}</strong><span className="block text-muted-foreground">d20 {r.rolls.join(" / ")} {r.mode} · modifier {r.modifier >= 0 ? "+" : ""}{r.modifier}</span></li>)}</ol> : <p className="text-sm text-muted-foreground">No recent rolls yet.</p>}
+  </fieldset>;
 }

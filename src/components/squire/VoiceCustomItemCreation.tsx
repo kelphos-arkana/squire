@@ -7,7 +7,7 @@ import { uid } from "@/lib/character";
 
 type ItemKind = "weapon" | "rangedWeapon" | "ammo" | "armor" | "shield" | "magic" | "consumable" | "other";
 type Step = "name" | "type" | "ammoType" | "quantity" | "damageCount" | "damageDie" | "damageType" | "addDamage" | "armorClass" | "effect" | "review";
-type Props = { open: boolean; onOpenChange: (open: boolean) => void; language: "en-US" | "es-MX"; onComplete: (entry: CatalogEntry) => void };
+type Props = { open: boolean; onOpenChange: (open: boolean) => void; language: "en-US" | "es-MX"; onComplete: (entry: CatalogEntry) => void; voiceMode?: boolean };
 
 const TYPES: { value: ItemKind; label: string; category: CategoryId }[] = [
   { value: "weapon", label: "Melee weapon", category: "weapon" },
@@ -48,7 +48,7 @@ type Draft = { name: string; kind: ItemKind; ammoType: string; quantity: string;
 type Recognition = { lang: string; continuous: boolean; interimResults: boolean; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onerror: (() => void) | null; onend: (() => void) | null; start: () => void; stop: () => void };
 type SpeechWindow = Window & { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
 
-export function VoiceCustomItemCreation({ open, onOpenChange, language, onComplete }: Props) {
+export function VoiceCustomItemCreation({ open, onOpenChange, language, onComplete, voiceMode = true }: Props) {
   const [step, setStep] = useState<Step>("name");
   const [draft, setDraft] = useState<Draft>({ name: "", kind: "other", ammoType: "Arrows", quantity: "20", damage: "", damageType: "", damageParts: [], pendingDamageCount: 1, pendingDamageDie: 6, armorClass: "", armorCategory: "light", effect: "" });
   const [answer, setAnswer] = useState("");
@@ -110,7 +110,7 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
     setAnswer(raw); next(raw);
   };
   useEffect(() => {
-    if (!open || typeof window === "undefined" || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
+    if (!voiceMode || !open || typeof window === "undefined" || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
     window.speechSynthesis.cancel();
     const message = step === "review"
       ? (spanish
@@ -121,7 +121,7 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
     utterance.lang = language;
     window.speechSynthesis.speak(utterance);
     return () => window.speechSynthesis.cancel();
-  }, [open, step, language, prompt, draft]);
+  }, [open, step, language, prompt, draft, voiceMode]);
   const close = () => { recognitionRef.current?.stop(); recognitionRef.current = null; setListening(false); onOpenChange(false); };
   const update = (patch: Partial<Draft>) => setDraft(current => ({ ...current, ...patch }));
   const next = (raw = answer) => {
@@ -215,11 +215,13 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
             )}
             {step === "damageCount" && <Button type="button" variant="ghost" onClick={()=>{update({damageParts:[],damage:"",damageType:""});setStep("effect");}}>{spanish ? "Sin daño" : "No damage"}</Button>}
             <div className="flex flex-wrap gap-2">
+              {voiceMode && <>
               <Button type="button" variant="outline" onClick={() => speak(prompt)}>Repeat</Button>
               <Button type="button" variant="outline" onClick={information}>Information</Button>
               <Button type="button" variant="outline" onClick={showOptions}>Options</Button>
               <Button type="button" variant="outline" onClick={listen} disabled={listening}><Mic className="mr-2 size-4" />{listening ? "Listening…" : "Speak"}</Button>
               {listening && <Button type="button" variant="outline" onClick={() => recognitionRef.current?.stop()}><Square className="mr-2 size-4" />Stop</Button>}
+              </>}
               {step !== "name" && <Button type="button" variant="ghost" onClick={() => { setAnswer(""); setStep(step === "review" ? "effect" : step === "effect" ? (draft.kind === "armor" || draft.kind === "shield" ? "armorClass" : draft.kind === "ammo" ? "quantity" : "addDamage") : step === "quantity" ? "ammoType" : step === "ammoType" ? "type" : step === "damageCount" ? (draft.kind === "rangedWeapon" ? "ammoType" : "type") : step === "damageDie" ? "damageCount" : step === "damageType" ? "damageDie" : step === "addDamage" ? "damageType" : step === "armorClass" ? "type" : "name"); }}>Back</Button>}
               <Button type="button" onClick={() => next()}>{spanish ? "Continuar" : "Continue"}</Button>
             </div>

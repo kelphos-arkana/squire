@@ -43,6 +43,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const [heardTranscript, setHeardTranscript] = useState("");
   const [error, setError] = useState("");
   const [customItemOpen, setCustomItemOpen] = useState(false);
+  const [customItemVoiceMode, setCustomItemVoiceMode] = useState(true);
   const [voiceLanguage, setVoiceLanguage] = useState<"en-US" | "es-MX">(() => {
     if (typeof window === "undefined") return "en-US";
     return window.localStorage.getItem("squire.voice-language") === "es-MX" ? "es-MX" : "en-US";
@@ -819,7 +820,11 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   };
 
   useEffect(() => {
-    const openCustomItemCreator = () => setCustomItemOpen(true);
+    const openCustomItemCreator = (event: Event) => {
+      const manual = Boolean((event as CustomEvent<{ manual?: boolean }>).detail?.manual);
+      setCustomItemVoiceMode(!manual);
+      setCustomItemOpen(true);
+    };
     window.addEventListener("squire:new-custom-item", openCustomItemCreator);
     return () => window.removeEventListener("squire:new-custom-item", openCustomItemCreator);
   }, []);
@@ -838,13 +843,14 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     <>
       <VoiceCustomItemCreation
         open={customItemOpen}
-        onOpenChange={setCustomItemOpen}
+        onOpenChange={(open) => { setCustomItemOpen(open); if (!open) setCustomItemVoiceMode(true); }}
         language={voiceLanguage}
+        voiceMode={customItemVoiceMode}
         onComplete={(entry) => {
           const saved = homebrewStore.upsert(entry);
           const item = { id: uid(), name: saved.name, quantity: String(saved.ammoQuantity ?? 1), notes: saved.description ?? "", origin: { source: "homebrew" as const, entryId: saved.id }, equipped: false };
           onChange({ ...character, sheet: { ...character.sheet, items: [...character.sheet.items, item] } });
-          speak(saved.name + (voiceLanguage === "es-MX" ? " añadido a la mochila." : " added to your backpack."));
+          if (customItemVoiceMode) speak(saved.name + (voiceLanguage === "es-MX" ? " añadido a la mochila." : " added to your backpack."));
         }}
       />
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 bg-linear-to-t from-background via-background/95 to-transparent px-4 pb-4 pt-6">

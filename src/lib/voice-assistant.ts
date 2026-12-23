@@ -245,46 +245,74 @@ export function findUnequippedWeaponForAttack(character: Character, transcript: 
 export type SkillCommand = { skillKey: string; skillName: string; bonus: string };
 
 const skillAliases: Record<string, string[]> = {
-  acrobatics: ["acrobatics", "acrobacias"],
-  animal: ["animal handling", "manejo de animales", "trato con animales"],
-  arcana: ["arcana", "arcanos"],
-  athletics: ["athletics", "atletismo"],
-  deception: ["deception", "engano", "engaño"],
+  acrobatics: ["acrobatics", "acrobacias", "acrobacia"],
+  animal: ["animal handling", "manejo de animales", "trato con animales", "trato animal", "manejo animal"],
+  arcana: ["arcana", "arcanos", "arcano"],
+  athletics: ["athletics", "atletismo", "atleticos", "atletico", "atletica", "atleticas"],
+  deception: ["deception", "engano"],
   history: ["history", "historia"],
   insight: ["insight", "perspicacia"],
-  intimidation: ["intimidation", "intimidacion", "intimidación"],
-  investigation: ["investigation", "investigacion", "investigación"],
+  intimidation: ["intimidation", "intimidacion"],
+  investigation: ["investigation", "investigacion"],
   medicine: ["medicine", "medicina"],
   nature: ["nature", "naturaleza"],
-  perception: ["perception", "percepcion", "percepción"],
-  performance: ["performance", "interpretacion", "interpretación"],
-  persuasion: ["persuasion", "persuasion", "persuasión"],
-  religion: ["religion", "religion", "religión"],
-  sleight: ["sleight of hand", "juego de manos", "prestidigitacion", "prestidigitación"],
+  perception: ["perception", "percepcion"],
+  performance: ["performance", "interpretacion"],
+  persuasion: ["persuasion", "persuasion"],
+  religion: ["religion"],
+  sleight: ["sleight of hand", "juego de manos", "prestidigitacion", "juego manos"],
   stealth: ["stealth", "sigilo"],
   survival: ["survival", "supervivencia"],
 };
 
-export function parseSkillCommand(character: Character, transcript: string): SkillCommand | null {
-  const query = normalize(transcript)
-    .replace(/^(?:please\s+)?(?:roll|role|rule|make|do)\s+(?:for\s+)?/, "")
-    .replace(/^(?:a\s+)?(?:skill\s+)?(?:check|check roll)$/, "")
-    .replace(/^(?:haz|hacer)\s+(?:una\s+)?(?:tirada|prueba)\s+(?:de\s+)?/, "")
-    .replace(/^(?:tira|tirar|prueba)\s+(?:por|de)\s+/, "")
-    .replace(/\s+(?:check|check roll|skill check|roll)$/, "")
+function stripRollIntent(value: string): string {
+  return value
+    .replace(/^(?:please|can you|could you|would you|por favor|puedes|podrias|quiero|me gustaria|oye squire|squire)\s+/, "")
+    .replace(/^(?:hazme|haz|realiza|realizame|tira|tirame|tirar|lanza|lanzame|lanzar|usa|utiliza|hacer|hace|dame|comprueba|checa|revisa|roll|make|do|perform|check|test)\s+(?:(?:una?|the|my|mi|la|el)\s+)?(?:(?:tirada|prueba|test|check|roll)(?:\s+(?:de|por|for|of))?\s+)?/, "")
+    .replace(/^(?:a|an|the|my|mi|la|el)\s+/, "")
+    .replace(/^(?:tirada|prueba|test|check|roll)\s+(?:de|por|for|of)\s+/, "")
+    .replace(/\s+(?:check|check roll|skill check|ability check|saving throw|save|roll|tirada|prueba)$/, "")
     .trim();
-  if (!query) return null;
+}
 
+export function parseSkillCommand(character: Character, transcript: string): SkillCommand | null {
+  const query = stripRollIntent(normalize(transcript));
+  if (!query) return null;
   const match = SKILLS.map(skill => ({
     skill,
-    aliases: skillAliases[skill.key] ?? [skill.label.toLowerCase()],
+    aliases: skillAliases[skill.key] ?? [normalize(skill.label)],
   })).sort((a, b) => Math.max(...b.aliases.map(x => x.length)) - Math.max(...a.aliases.map(x => x.length)))
     .find(({ aliases }) => aliases.some(alias => query === normalize(alias)));
-
   if (!match) return null;
   const saved = character.sheet.skills[match.skill.key];
   if (!saved) return null;
   return { skillKey: match.skill.key, skillName: match.skill.label, bonus: saved.value };
+}
+
+export type AbilityRollCommand = { kind: "ability" | "save"; abilityKey: "str" | "dex" | "con" | "int" | "wis" | "cha"; abilityName: string; bonus: string };
+
+const abilityAliases: Record<AbilityRollCommand["abilityKey"], string[]> = {
+  str: ["strength", "str", "fuerza", "fortaleza"],
+  dex: ["dexterity", "dex", "destreza"],
+  con: ["constitution", "con", "constitucion"],
+  int: ["intelligence", "int", "inteligencia"],
+  wis: ["wisdom", "wis", "sabiduria"],
+  cha: ["charisma", "cha", "carisma"],
+};
+
+export function parseAbilityRollCommand(character: Character, transcript: string): AbilityRollCommand | null {
+  const normalized = normalize(transcript);
+  const isSave = /\b(?:saving throw|saving throws|save|salvacion|salvaciones)\b/.test(normalized);
+  const withoutSavePrefix = normalized
+    .replace(/^(?:haz|tira|lanza|realiza|usa|utiliza)\s+(?:una?\s+)?(?:tirada\s+de\s+)?(?:salvacion\s+de\s+|salvacion\s+|saving\s+throw\s+|save\s+)?/, "");
+  const query = stripRollIntent(withoutSavePrefix);
+  if (!query) return null;
+  const abilityKey = (Object.keys(abilityAliases) as AbilityRollCommand["abilityKey"][])
+    .find(key => abilityAliases[key].some(alias => query === normalize(alias)));
+  if (!abilityKey) return null;
+  const abilityName = ({ str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" } as const)[abilityKey];
+  const bonus = isSave ? character.sheet.saves[abilityKey]?.value : character.sheet.abilities[abilityKey]?.mod;
+  return bonus === undefined ? null : { kind: isSave ? "save" : "ability", abilityKey, abilityName, bonus };
 }
 
 export type AttackCommand = { attackId: string; attackName: string };

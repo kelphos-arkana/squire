@@ -34,7 +34,7 @@ export interface ClassEntry { id: string; name: string; level: string; hitDie?: 
 export interface Attack { id: string; name: string; sourceItemId?: string; bonus: string; damage: string; damageType: string; damageParts?: { damage: string; damageType: string }[]; effects: string; saveRequired: boolean; saveAbility: string; saveDC: string; attackDie?: string; rollMode?: "attack" | "save" | "both" | "neither"; attackModifier?: string; damageModifier?: string; origin?: Origin }
 export interface Item { id: string; name: string; quantity: string; notes: string; origin?: Origin; equipped?: boolean; weaponAbility?: AbilityKey; requiresAttunement?: boolean; attuned?: boolean; charges?: number; maxCharges?: number; weight?: number; consumable?: boolean; healingFormula?: string; recoverChargesOnLongRest?: boolean }
 export interface NamedEntry { id: string; name: string; description: string }
-export interface ClassFeature { id: string; name: string; source: "class" | "subclass" | "feat" | "racial" | "other"; description: string; activation: string; usesMax: number; usesCurrent: number; recharge: "short" | "long" | "none"; }
+export interface ClassFeature { id: string; name: string; source: "class" | "subclass" | "feat" | "racial" | "other"; description: string; activation: string; usesMax: number; usesCurrent: number; recharge: "short" | "long" | "none"; }\nexport type ClassChoiceCategory = "fighting-style" | "metamagic" | "pact-boon" | "invocation";\nexport interface ClassChoice { id: string; category: ClassChoiceCategory; name: string; description: string; }
 export interface Spell { id: string; name: string; description: string; level?: string; castingAttribute?: string; attackDie?: string; bonus?: string; saveAbility?: string; saveDC?: string; damage?: string; damageType?: string; rollMode?: "attack" | "save" | "both" | "neither"; attackModifier?: string; damageModifier?: string; damageAbilityModifier?: boolean; spellcastingClass?: string; spellKind?: "known" | "prepared" | "spellbook"; prepared?: boolean; origin?: Origin }
 export interface SpellList { id: string; className: string; ability: string; saveDC: string; attackBonus: string; abilityKey?: AbilityKey | undefined; origin?: Origin }
 export interface SpellLevel { max: string; current: string; spells: Spell[] }
@@ -55,7 +55,7 @@ export interface Dnd5eSheet {
   currency: { cp: string; sp: string; ep: string; gp: string; pp: string };
   languages: string; tools: string; kits: string; otherProficiencies: string;
   traits: (NamedEntry & { kind: string; level?: string; origin?: Origin })[];
-  classFeatures?: ClassFeature[];
+  classFeatures?: ClassFeature[];\n  classChoices?: ClassChoice[];
   spellLists: SpellList[];
   spellLevels: SpellLevel[]; // index 0 = cantrips, 1..9
   pactSlots?: { level: string; max: string; current: string };
@@ -86,7 +86,7 @@ export function emptySheet(): Dnd5eSheet {
     abilities, saves,
     skills: Object.fromEntries(SKILLS.map((s) => [s.key, { value: "+0", proficient: false }])),
     attacks: [], items: [], currency: { cp: "0", sp: "0", ep: "0", gp: "0", pp: "0" },
-    languages: "", tools: "", kits: "", otherProficiencies: "", traits: [], classFeatures: [],
+    languages: "", tools: "", kits: "", otherProficiencies: "", traits: [], classFeatures: [], classChoices: [],
     spellLists: [], spellLevels: Array.from({ length: 10 }, () => ({ max: "0", current: "0", spells: [] })),
     appearance: "", personality: "", ideals: "", bonds: "", flaws: "",
   };

@@ -270,6 +270,7 @@ function stripRollIntent(value: string): string {
     .replace(/^(?:please|can you|could you|would you|por favor|puedes|podrias|quiero|me gustaria|oye squire|squire)\s+/, "")
     .replace(/^(?:hazme|haz|realiza|realizame|tira|tirame|tirar|lanza|lanzame|lanzar|usa|utiliza|hacer|hace|dame|comprueba|checa|revisa|roll|make|do|perform|check|test)\s+(?:(?:una?|the|my|mi|la|el)\s+)?(?:(?:tirada|prueba|test|check|roll)(?:\s+(?:de|por|for|of))?\s+)?/, "")
     .replace(/^(?:a|an|the|my|mi|la|el)\s+/, "")
+    .replace(/^(?:por|de|for|of)\s+/, "")
     .replace(/^(?:tirada|prueba|test|check|roll)\s+(?:de|por|for|of)\s+/, "")
     .replace(/\s+(?:check|check roll|skill check|ability check|saving throw|save|roll|tirada|prueba)$/, "")
     .trim();
@@ -305,7 +306,7 @@ export function parseAbilityRollCommand(character: Character, transcript: string
   const isSave = /\b(?:saving throw|saving throws|save|salvacion|salvaciones)\b/.test(normalized);
   const withoutSavePrefix = normalized
     .replace(/^(?:haz|tira|lanza|realiza|usa|utiliza)\s+(?:una?\s+)?(?:tirada\s+de\s+)?(?:salvacion\s+de\s+|salvacion\s+|saving\s+throw\s+|save\s+)?/, "");
-  const query = stripRollIntent(withoutSavePrefix);
+  const query = stripRollIntent(withoutSavePrefix.replace(/^(?:saving throws?|saves?|salvaciones?)\\s+(?:de|of)?\\s*/, ""));
   if (!query) return null;
   const abilityKey = (Object.keys(abilityAliases) as AbilityRollCommand["abilityKey"][])
     .find(key => abilityAliases[key].some(alias => query === normalize(alias)));

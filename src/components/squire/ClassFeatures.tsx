@@ -1,8 +1,14 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { uid, type Character, type ClassFeature } from "@/lib/character";
+import { uid, type Character, type ClassFeature, type ClassChoice, type ClassChoiceCategory } from "@/lib/character";
 import { Grid, TextField } from "./fields";
 
+const CHOICES: Record<ClassChoiceCategory, string[]> = {
+  "fighting-style": ["Archery", "Defense", "Dueling", "Great Weapon Fighting", "Protection", "Two-Weapon Fighting"],
+  metamagic: ["Careful Spell", "Distant Spell", "Empowered Spell", "Extended Spell", "Heightened Spell", "Quickened Spell", "Subtle Spell", "Twinned Spell"],
+  "pact-boon": ["Pact of the Chain", "Pact of the Blade", "Pact of the Tome"],
+  invocation: ["Agonizing Blast", "Armor of Shadows", "Beast Speech", "Beguiling Influence", "Book of Ancient Secrets", "Devil's Sight", "Eldritch Sight", "Eldritch Spear", "Eyes of the Rune Keeper", "Fiendish Vigor", "Mask of Many Faces", "Misty Visions", "Repelling Blast", "Thirsting Blade", "Voice of the Chain Master", "Whispers of the Grave"],
+};
 const emptyFeature = (): ClassFeature => ({
   id: uid(), name: "", source: "class", description: "", activation: "",
   usesMax: 0, usesCurrent: 0, recharge: "none",
@@ -11,6 +17,14 @@ const emptyFeature = (): ClassFeature => ({
 export function ClassFeatures({ character, onChange }: { character: Character; onChange: (c: Character) => void }) {
   const features = character.sheet.classFeatures ?? [];
   const [draft, setDraft] = useState<ClassFeature | null>(null);
+  const [choiceCategory, setChoiceCategory] = useState<ClassChoiceCategory>("fighting-style");
+  const [choiceName, setChoiceName] = useState(CHOICES["fighting-style"][0]);
+  const choices = character.sheet.classChoices ?? [];
+  const addChoice = () => {
+    if (choices.some((entry) => entry.category === choiceCategory && entry.name === choiceName)) return;
+    const next: ClassChoice = { id: uid(), category: choiceCategory, name: choiceName, description: "" };
+    onChange({ ...character, sheet: { ...character.sheet, classChoices: [...choices, next] } });
+  };
   const startFeat = () => setDraft({ ...emptyFeature(), source: "feat" });
   const save = (feature: ClassFeature) => {
     const next = features.some((entry) => entry.id === feature.id)
@@ -26,6 +40,16 @@ export function ClassFeatures({ character, onChange }: { character: Character; o
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">Track class, subclass, racial and feat abilities here. Add the rules text and usage limits from your character options; Squire will track uses and restore them on the selected rest.</p>
+      <fieldset className="flex flex-col gap-3 border border-border p-3">
+        <legend className="px-1 font-display text-lg font-semibold">Class Choices</legend>
+        <p className="text-sm text-muted-foreground">Record Fighting Styles, Metamagic, Pact Boons and Eldritch Invocations. This records the selected option; automatic rule effects are a separate implementation step.</p>
+        <Grid>
+          <div className="flex flex-col gap-1"><label className="text-sm font-semibold">Choice type</label><select className="squire-input min-h-11" value={choiceCategory} onChange={(event) => { const next = event.target.value as ClassChoiceCategory; setChoiceCategory(next); setChoiceName(CHOICES[next][0]); }}><option value="fighting-style">Fighting Style</option><option value="metamagic">Metamagic</option><option value="pact-boon">Pact Boon</option><option value="invocation">Eldritch Invocation</option></select></div>
+          <div className="flex flex-col gap-1"><label className="text-sm font-semibold">Choice</label><select className="squire-input min-h-11" value={choiceName} onChange={(event) => setChoiceName(event.target.value)}>{CHOICES[choiceCategory].map((name) => <option key={name} value={name}>{name}</option>)}</select></div>
+        </Grid>
+        <Button type="button" variant="outline" className="squire-btn h-auto self-start" onClick={addChoice} disabled={choices.some((entry) => entry.category === choiceCategory && entry.name === choiceName)}>Add choice</Button>
+        {choices.length ? <ul className="flex flex-col gap-2">{choices.map((choice) => <li key={choice.id} className="flex items-center justify-between gap-2 border-t border-border pt-2"><div><strong>{choice.name}</strong><p className="text-xs text-muted-foreground">{choice.category}</p></div><Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => onChange({ ...character, sheet: { ...character.sheet, classChoices: choices.filter((entry) => entry.id !== choice.id) } })}>Remove</Button></li>)}</ul> : <p className="text-sm text-muted-foreground">No class choices recorded yet.</p>}
+      </fieldset>
       {features.length === 0 && <p className="text-sm text-muted-foreground">No class features or feats added yet.</p>}
       <ul className="flex flex-col gap-3">
         {features.map((feature) => (

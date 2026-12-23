@@ -139,15 +139,23 @@ export function eldritchInvocationEligibility(
   const hasPact = (pact: string) => (character.sheet.classChoices ?? []).some(
     (choice) => choice.category === "pact-boon" && choice.name.toLowerCase() === pact,
   );
-  if (name === "agonizing blast" && !hasCantrip(character, "Eldritch Blast")) {
+  const warlockLevel = classLevel(character, "Warlock");
+  const requiresEldritchBlast = ["agonizing blast", "eldritch spear", "repelling blast"].includes(name);
+  if (requiresEldritchBlast && !hasCantrip(character, "Eldritch Blast")) {
     return { eligible: false, reason: "Requires the Eldritch Blast cantrip." };
   }
   if (name === "book of ancient secrets" && !hasPact("pact of the tome")) {
     return { eligible: false, reason: "Requires Pact of the Tome." };
   }
+  if (name === "voice of the chain master" && !hasPact("pact of the chain")) {
+    return { eligible: false, reason: "Requires Pact of the Chain." };
+  }
   if (name === "thirsting blade") {
     if (!hasPact("pact of the blade")) return { eligible: false, reason: "Requires Pact of the Blade." };
-    if (classLevel(character, "Warlock") < 5) return { eligible: false, reason: "Requires Warlock level 5." };
+    if (warlockLevel < 5) return { eligible: false, reason: "Requires Warlock level 5." };
+  }
+  if (name === "whispers of the grave" && warlockLevel < 9) {
+    return { eligible: false, reason: "Requires Warlock level 9." };
   }
   return { eligible: true };
 }

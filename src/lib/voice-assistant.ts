@@ -312,10 +312,10 @@ export function parseSpellCommand(character: Character, transcript: string): Spe
   let requestedSlotLevel: number | null = null;
   let requestedPactSlot = false;
   let metamagicName: string | undefined;
-  const metamagicMatch = requested.match(/\s+(?:with|using|con)\s+(careful|distant|empowered|extended|heightened|quickened|subtle|twinned)\s+spell$/);
+  const metamagicMatch = requested.match(/\b(?:with|using|con)\s+(careful|distant|empowered|extended|heightened|quickened|subtle|twinned)\s+spell\b/);
   if (metamagicMatch) {
     metamagicName = metamagicMatch[1]!.replace(/^./, (letter) => letter.toUpperCase()) + " Spell";
-    requested = requested.slice(0, metamagicMatch.index).trim();
+    requested = requested.replace(metamagicMatch[0], " ").replace(/\s+/g, " ").trim();
   }
   const slotMatch = requested.match(/\s+(?:using|with|at|usando|con|utilizando)\s+(?:a\s+)?(?:level\s+)?([a-z0-9]+)\s+(?:level\s+)?(?:spell\s+)?(pact(?:\s+magic)?\s+)?slot(?:s)?$/);
   if (slotMatch) {

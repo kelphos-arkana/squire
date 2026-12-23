@@ -352,7 +352,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
           onSave={(action) => set({ attacks: upsertAction(s.attacks, toAttack(action)) })}
           onDelete={(id) => set({ attacks: s.attacks.filter((a) => a.id !== id) })} />
         {hasProtectionStyle && <p className="border border-border p-3 text-sm text-muted-foreground">
-          **Protection:** {hasEquippedShield ? "With your shield equipped, when a creature attacks an ally within 5 feet, you can use your reaction to impose disadvantage on that attack." : "Equip a shield to use this style."} Squire does not yet track enemy turns or spend reactions automatically, so apply this reaction manually.
+          <strong>Protection:</strong> {hasEquippedShield ? "With your shield equipped, when a creature attacks an ally within 5 feet, you can use your reaction to impose disadvantage on that attack." : "Equip a shield to use this style."} Squire does not yet track enemy turns or spend reactions automatically, so apply this reaction manually.
         </p>}
         <h3 className="mt-6 mb-2 font-display text-xl font-semibold">Damage spells</h3>
         <ManagedActions spell actions={damageSpells.map(({ spell, level }) => fromSpell(spell, level))}

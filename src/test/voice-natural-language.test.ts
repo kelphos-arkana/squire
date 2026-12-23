@@ -105,7 +105,7 @@ describe("spoken questions about additional combat stats", () => {
     c.sheet.deathFailures = 1;
     c.sheet.hitDice = "7d10";
     expect(answerCharacterQuestion(c, "Do I have inspiration?")).toEqual({ text: "You have inspiration available." });
-    expect(answerCharacterQuestion(c, "How many death saves?")).toEqual({ text: "Death saves: 2 successes and 1 failures." });
+    expect(answerCharacterQuestion(c, "How many death saves?")).toEqual({ text: "Death saves: 2 successes and 1 failure." });
     expect(answerCharacterQuestion(c, "How many Hit Dice do I have?")).toEqual({ text: "Your Hit Dice are 7d10." });
   });
 

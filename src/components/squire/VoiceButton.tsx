@@ -3,7 +3,7 @@ import { Ear, Languages, Loader2, Mic, Square } from "lucide-react";
 import { uid, type AbilityKey, type Character } from "@/lib/character";
 import { SRD } from "@/lib/srd";
 import { rollDice } from "@/lib/actions";
-import { canSpendMetamagic, metamagicPointCost, spellRequiresConcentration } from "@/lib/class-choice-rules";
+import { canSpendMetamagic, chooseLowestSpellSlot, metamagicPointCost, spellRequiresConcentration } from "@/lib/class-choice-rules";
 import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, totalHitDiceAvailable } from "@/lib/rest-rules";
 import { ammoError, ammoTypeForWeapon, consumeWeaponAmmo, equipmentCompatibilityError, normalizeAmmoType } from "@/lib/weapon-actions";
 import { homebrewStore } from "@/lib/catalog";
@@ -371,14 +371,15 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
               }
             }
           } else {
-            const regularLevel = character.sheet.spellLevels.findIndex((level, index) =>
-              index >= baseLevel && (Number.parseInt(level.current, 10) || 0) > 0,
+            slotToSpend = chooseLowestSpellSlot(
+              baseLevel,
+              character.sheet.spellLevels.map((level, index) => ({
+                level: index,
+                current: Number.parseInt(level.current, 10) || 0,
+              })),
+              { level: pactLevel, current: pactCurrent },
             );
-            if (regularLevel > 0) {
-              slotToSpend = { type: "regular", level: regularLevel };
-            } else if (pactCurrent > 0 && pactLevel >= baseLevel) {
-              slotToSpend = { type: "pact", level: pactLevel };
-            } else {
+            if (!slotToSpend) {
               speak("You don't have an available spell slot for " + spell.name + ". No spell was cast.");
               return;
             }

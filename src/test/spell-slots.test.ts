@@ -70,6 +70,6 @@ describe("D&D 5e 2014 spell slot calculations", () => {
     };
     const leveledUp = synchronizeSpellSlots({ ...spent, classes: [{ ...spent.classes[0]!, level: "5" }] });
     expect(leveledUp.sheet.spellLevels[1]).toMatchObject({ current: "1", max: "4" });
-    expect(leveledUp.sheet.spellLevels[2]).toMatchObject({ current: "2", max: "2" });
+    expect(leveledUp.sheet.spellLevels[2]).toMatchObject({ current: "2", max: "3" });
   });
 });

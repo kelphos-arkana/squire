@@ -31,11 +31,12 @@ export const SKILLS: { key: string; label: string; ability: AbilityKey }[] = [
 /** Link from a character's copy back to the catalog entry it came from (copy is independent). */
 export interface Origin { source: "official" | "homebrew"; entryId: string }
 export interface ClassEntry { id: string; name: string; level: string; hitDie?: string | undefined; subclass?: string | undefined; origin?: Origin }
-export interface Attack { id: string; name: string; sourceItemId?: string; bonus: string; damage: string; damageType: string; damageParts?: { damage: string; damageType: string }[]; effects: string; saveRequired: boolean; saveAbility: string; saveDC: string; attackDie?: string; rollMode?: "attack" | "save" | "both" | "neither"; attackModifier?: string; damageModifier?: string; origin?: Origin }
-export interface Item { id: string; name: string; quantity: string; notes: string; origin?: Origin; equipped?: boolean; weaponAbility?: AbilityKey; requiresAttunement?: boolean; attuned?: boolean; charges?: number; maxCharges?: number; weight?: number; consumable?: boolean; healingFormula?: string; recoverChargesOnLongRest?: boolean }
+export interface Attack { id: string; name: string; sourceItemId?: string; offhandAttack?: boolean; bonus: string; damage: string; damageType: string; damageParts?: { damage: string; damageType: string }[]; effects: string; saveRequired: boolean; saveAbility: string; saveDC: string; attackDie?: string; rollMode?: "attack" | "save" | "both" | "neither"; attackModifier?: string; damageModifier?: string; origin?: Origin }
+export interface Item { id: string; name: string; quantity: string; notes: string; origin?: Origin; equipped?: boolean; wieldedTwoHanded?: boolean; weaponAbility?: AbilityKey; requiresAttunement?: boolean; attuned?: boolean; charges?: number; maxCharges?: number; weight?: number; consumable?: boolean; healingFormula?: string; recoverChargesOnLongRest?: boolean }
 export interface NamedEntry { id: string; name: string; description: string }
 export interface ClassFeature { id: string; name: string; source: "class" | "subclass" | "feat" | "racial" | "other"; description: string; activation: string; usesMax: number; usesCurrent: number; recharge: "short" | "long" | "none"; }
-export type ClassChoiceCategory = "fighting-style" | "metamagic" | "pact-boon" | "invocation";\nexport interface ClassChoice { id: string; category: ClassChoiceCategory; name: string; description: string; }
+export type ClassChoiceCategory = "fighting-style" | "metamagic" | "pact-boon" | "invocation";
+export interface ClassChoice { id: string; category: ClassChoiceCategory; name: string; description: string; }
 export interface Spell { id: string; name: string; description: string; level?: string; castingAttribute?: string; attackDie?: string; bonus?: string; saveAbility?: string; saveDC?: string; damage?: string; damageType?: string; rollMode?: "attack" | "save" | "both" | "neither"; attackModifier?: string; damageModifier?: string; damageAbilityModifier?: boolean; spellcastingClass?: string; spellKind?: "known" | "prepared" | "spellbook"; prepared?: boolean; origin?: Origin }
 export interface SpellList { id: string; className: string; ability: string; saveDC: string; attackBonus: string; abilityKey?: AbilityKey | undefined; origin?: Origin }
 export interface SpellLevel { max: string; current: string; spells: Spell[] }
@@ -46,7 +47,7 @@ export interface RollHistoryEntry { id: string; label: string; die: number; modi
 export interface Dnd5eSheet {
   background: string; race: string; alignment: string; xp: string; trackCarryingCapacity?: boolean;
   hpCurrent: string; hpMax: string; hpTemp: string; ac: string; speed: string; initiative: string;
-  hitDice: string; hitDiceRemaining?: Record<string, number>; classResources?: ClassResource[]; conditions: string; activeConditions?: string[]; exhaustionLevel?: number; concentrationSpell?: string; rollHistory?: RollHistoryEntry[]; proficiency: string; passivePerception: string; inspiration: boolean;
+  hitDice: string; hitDiceRemaining?: Record<string, number>; classResources?: ClassResource[]; conditions: string; activeConditions?: string[]; exhaustionLevel?: number; concentrationSpell?: string; mageArmorActive?: boolean; rollHistory?: RollHistoryEntry[]; proficiency: string; passivePerception: string; inspiration: boolean;
   deathSuccesses: number; deathFailures: number;
   abilities: Record<AbilityKey, { score: string; mod: string }>;
   saves: Record<AbilityKey, { value: string; proficient: boolean }>;
@@ -83,7 +84,7 @@ export function emptySheet(): Dnd5eSheet {
   for (const a of ABILITIES) { abilities[a.key] = { score: "10", mod: "+0" }; saves[a.key] = { value: "+0", proficient: false }; }
   return {
     background: "", race: "", alignment: "", xp: "0",
-    hpCurrent: "", hpMax: "", hpTemp: "0", ac: "", speed: "", initiative: "+0", hitDice: "", conditions: "", activeConditions: [], exhaustionLevel: 0, concentrationSpell: "", rollHistory: [],
+    hpCurrent: "", hpMax: "", hpTemp: "0", ac: "", speed: "", initiative: "+0", hitDice: "", conditions: "", activeConditions: [], exhaustionLevel: 0, concentrationSpell: "", mageArmorActive: false, rollHistory: [],
     proficiency: "+2", passivePerception: "10", inspiration: false, deathSuccesses: 0, deathFailures: 0,
     abilities, saves,
     skills: Object.fromEntries(SKILLS.map((s) => [s.key, { value: "+0", proficient: false }])),

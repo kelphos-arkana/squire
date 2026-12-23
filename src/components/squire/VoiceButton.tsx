@@ -3,6 +3,7 @@ import { Ear, Languages, Loader2, Mic, Square } from "lucide-react";
 import { uid, type AbilityKey, type Character } from "@/lib/character";
 import { SRD } from "@/lib/srd";
 import { rollDice } from "@/lib/actions";
+import { canSpendMetamagic, chooseLowestSpellSlot, metamagicPointCost, spellRequiresConcentration } from "@/lib/class-choice-rules";
 import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, totalHitDiceAvailable } from "@/lib/rest-rules";
 import { ammoError, ammoTypeForWeapon, consumeWeaponAmmo, equipmentCompatibilityError, normalizeAmmoType } from "@/lib/weapon-actions";
 import { homebrewStore } from "@/lib/catalog";
@@ -56,6 +57,9 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const pendingAttackRef = useRef<AttackCommand | null>(null);
   const pendingSpellRef = useRef<SpellCommand | null>(null);
   const pendingConcentrationRef = useRef<string | null>(null);
+  const pendingSpellConcentrationRef = useRef<SpellCommand | null>(null);
+  const confirmedConcentrationReplacementRef = useRef<string | null>(null);
+  const pendingEmpoweredSpellRef = useRef<{ spellId: string; rerolls: number } | null>(null);
   const pendingWeaponAbilityRef = useRef<{ itemId: string; itemName: string } | null>(null);
   const lastAttackRef = useRef<string | null>(null);
   const lastSpellRef = useRef<string | null>(null);
@@ -99,12 +103,22 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     if (pendingConcentration) {
       if (/^(yes|yeah|confirm|correct|si|confirmo|correcto)$/.test(normalizedTranscript)) {
         pendingConcentrationRef.current = null;
-        onChange({ ...character, sheet: { ...character.sheet, concentrationSpell: pendingConcentration } });
-        speak("Concentration replaced. You are now concentrating on " + pendingConcentration + ".");
+        const pendingCast = pendingSpellConcentrationRef.current;
+        pendingSpellConcentrationRef.current = null;
+        if (pendingCast) {
+          confirmedConcentrationReplacementRef.current = pendingConcentration;
+          pendingSpellRef.current = pendingCast;
+          speak("Replacement confirmed. Your current concentration will change only if the spell is successfully cast. Say yes to cast " + pendingCast.spellName + ", or no to cancel.");
+        } else {
+          onChange({ ...character, sheet: { ...character.sheet, concentrationSpell: pendingConcentration } });
+          speak("Concentration replaced. You are now concentrating on " + pendingConcentration + ".");
+        }
         return;
       }
       if (/^(no|nope|cancel|cancelar)$/.test(normalizedTranscript)) {
         pendingConcentrationRef.current = null;
+        pendingSpellConcentrationRef.current = null;
+        confirmedConcentrationReplacementRef.current = null;
         speak("Cancelled. Your previous concentration is unchanged.");
         return;
       }
@@ -235,17 +249,37 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
             const ability = link?.ability ?? fallback;
             abilityModifier = ability ? character.sheet.abilities[ability]?.mod ?? "" : "";
           }
-          const result = rollDice(action.damage ?? "", [action.damageModifier ?? "", abilityModifier]);
+          let result = rollDice(action.damage ?? "", [action.damageModifier ?? "", abilityModifier]);
+          const empowered = lastSpellId ? pendingEmpoweredSpellRef.current : null;
+          if (empowered && empowered.spellId === lastSpellId) {
+            const candidates = result.dice.flatMap((die, dieIndex) => die.values.map((value, valueIndex) => ({ dieIndex, valueIndex, value })))
+              .sort((a, b) => a.value - b.value)
+              .slice(0, empowered.rerolls);
+            const dice = result.dice.map((die, dieIndex) => ({
+              ...die,
+              values: die.values.map((value, valueIndex) => {
+                const selected = candidates.some((candidate) => candidate.dieIndex === dieIndex && candidate.valueIndex === valueIndex);
+                if (!selected) return value;
+                const sides = Number(/d(\d+)/i.exec(die.notation)?.[1] ?? 0);
+                return sides > 0 ? (rollDice("d" + sides).dice[0]?.values[0] ?? value) : value;
+              }),
+            }));
+            const total = dice.reduce((sum, die) => sum + die.values.reduce((subtotal, value) => subtotal + value, 0), 0) + result.modifier;
+            result = { ...result, dice, total };
+            pendingEmpoweredSpellRef.current = null;
+          }
           const message = `Damage roll with ${action.name}: ${result.total}${action.damageType ? ` ${action.damageType}` : ""}.`;
           setNotice(message);
           speak(message);
         } catch {
+          pendingEmpoweredSpellRef.current = null;
           speak("I couldn't roll this damage because its dice or modifiers are invalid. Nothing was changed.");
         }
         return;
       }
       lastAttackRef.current = null;
       lastSpellRef.current = null;
+      pendingEmpoweredSpellRef.current = null;
     }
 
     const pendingWeaponAbility = pendingWeaponAbilityRef.current;
@@ -279,7 +313,34 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           return;
         }
         const spell = entry.spell;
+        const requiresConcentration = spellRequiresConcentration(spell.description ?? "");
+        const currentConcentration = character.sheet.concentrationSpell ?? "";
+        const replacementConfirmed = confirmedConcentrationReplacementRef.current?.toLowerCase() === spell.name.toLowerCase();
+        if (requiresConcentration && currentConcentration && currentConcentration.toLowerCase() !== spell.name.toLowerCase() && !replacementConfirmed) {
+          pendingSpellConcentrationRef.current = pendingSpell;
+          pendingConcentrationRef.current = spell.name;
+          speak("You are already concentrating on " + currentConcentration + ". Replace it with " + spell.name + "? Say yes to confirm replacement, or no to cancel casting. No spell slot has been spent.");
+          return;
+        }
+        if (replacementConfirmed) confirmedConcentrationReplacementRef.current = null;
         const mode = spell.rollMode ?? "neither";
+        const metamagicName = pendingSpell.metamagicName;
+        const metamagicCost = metamagicName ? metamagicPointCost(metamagicName, entry.level) : null;
+        if (metamagicName) {
+          const known = (character.sheet.classChoices ?? []).some((choice) => choice.category === "metamagic" && choice.name.toLowerCase() === metamagicName.toLowerCase());
+          if (!known || metamagicCost === null || !canSpendMetamagic(character, metamagicName, entry.level)) {
+            speak("You do not have that Metamagic option recorded or enough Sorcery Points. No spell slot or Sorcery Points were spent.");
+            return;
+          }
+          if (metamagicName === "Empowered Spell" && !(spell.damage ?? "").trim()) {
+            speak("Empowered Spell requires a spell with damage dice. No resources were spent.");
+            return;
+          }
+          if ((metamagicName === "Heightened Spell" || metamagicName === "Careful Spell") && mode !== "save" && mode !== "both") {
+            speak(metamagicName + " requires a spell that calls for a saving throw. No resources were spent.");
+            return;
+          }
+        }
         const baseLevel = pendingSpell.spellLevel;
         let slotToSpend: { type: "regular" | "pact"; level: number } | null = null;
         if (baseLevel > 0) {
@@ -310,42 +371,74 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
               }
             }
           } else {
-            const regularLevel = character.sheet.spellLevels.findIndex((level, index) =>
-              index >= baseLevel && (Number.parseInt(level.current, 10) || 0) > 0,
+            slotToSpend = chooseLowestSpellSlot(
+              baseLevel,
+              character.sheet.spellLevels.map((level, index) => ({
+                level: index,
+                current: Number.parseInt(level.current, 10) || 0,
+              })),
+              { level: pactLevel, current: pactCurrent },
             );
-            if (regularLevel > 0) {
-              slotToSpend = { type: "regular", level: regularLevel };
-            } else if (pactCurrent > 0 && pactLevel >= baseLevel) {
-              slotToSpend = { type: "pact", level: pactLevel };
-            } else {
+            if (!slotToSpend) {
               speak("You don't have an available spell slot for " + spell.name + ". No spell was cast.");
               return;
             }
           }
         }
         const spendSlot = () => {
-          if (!slotToSpend) return;
-          if (slotToSpend.type === "regular") {
-            const levels = character.sheet.spellLevels.map((level, index) =>
-              index === slotToSpend!.level
-                ? { ...level, current: String(Math.max(0, (Number.parseInt(level.current, 10) || 0) - 1)) }
-                : level,
-            );
-            onChange({ ...character, sheet: { ...character.sheet, spellLevels: levels } });
-          } else {
-            const pact = character.sheet.pactSlots ?? { level: String(slotToSpend.level), max: "0", current: "0" };
-            onChange({
-              ...character,
-              sheet: {
-                ...character.sheet,
-                pactSlots: { ...pact, current: String(Math.max(0, (Number.parseInt(pact.current, 10) || 0) - 1)) },
-              },
-            });
+          let nextSheet = { ...character.sheet };
+          if (slotToSpend?.type === "regular") {
+            nextSheet = {
+              ...nextSheet,
+              spellLevels: nextSheet.spellLevels.map((level, index) =>
+                index === slotToSpend!.level
+                  ? { ...level, current: String(Math.max(0, (Number.parseInt(level.current, 10) || 0) - 1)) }
+                  : level,
+              ),
+            };
+          } else if (slotToSpend?.type === "pact") {
+            const pact = nextSheet.pactSlots ?? { level: String(slotToSpend.level), max: "0", current: "0" };
+            nextSheet = {
+              ...nextSheet,
+              pactSlots: { ...pact, current: String(Math.max(0, (Number.parseInt(pact.current, 10) || 0) - 1)) },
+            };
           }
+          if (metamagicName && metamagicCost) {
+            const resource = (nextSheet.classResources ?? []).find((entry) => entry.name.toLowerCase() === "sorcery points");
+            if (resource) nextSheet = {
+              ...nextSheet,
+              classResources: nextSheet.classResources?.map((entry) => entry.id === resource.id ? { ...entry, current: Math.max(0, entry.current - metamagicCost) } : entry),
+            };
+          }
+          if (requiresConcentration) nextSheet = { ...nextSheet, concentrationSpell: spell.name };
+          if (metamagicName === "Empowered Spell") {
+            const charisma = Number.parseInt(character.sheet.abilities.cha.mod, 10) || 0;
+            pendingEmpoweredSpellRef.current = { spellId: spell.id, rerolls: Math.max(1, charisma) };
+          }
+          onChange({ ...character, sheet: nextSheet });
         };
         const slotNote = slotToSpend
           ? " Using " + (slotToSpend.type === "pact" ? "Pact Magic" : "a") + " level " + slotToSpend.level + " slot."
           : " No spell slot was used.";
+        const metamagicNote = metamagicName
+          ? metamagicName === "Empowered Spell" ? " Empowered Spell will automatically reroll up to " + Math.max(1, Number.parseInt(character.sheet.abilities.cha.mod, 10) || 0) + " of the lowest damage dice when you roll damage."
+          : metamagicName === "Heightened Spell" ? " The target has disadvantage on its first saving throw against this spell."
+          : metamagicName === "Careful Spell" ? " Choose up to your Charisma modifier in creatures; those chosen creatures succeed on their saves against this spell."
+          : metamagicName === "Twinned Spell" ? " You may choose a second eligible target for this spell."
+          : metamagicName === "Quickened Spell" ? " This spell uses a bonus action to cast."
+          : metamagicName === "Distant Spell" ? " The spell's range is doubled, or touch range becomes 30 feet."
+          : metamagicName === "Extended Spell" ? " The spell's duration is doubled, up to the 24-hour limit."
+          : metamagicName === "Subtle Spell" ? " The spell is cast without verbal or somatic components."
+          : " Metamagic applied."
+          : "";
+        const eldritchBlastInvocations = (character.sheet.classChoices ?? [])
+          .filter((choice) => choice.category === "invocation")
+          .map((choice) => choice.name.trim().toLowerCase());
+        const invocationNote = spell.name.trim().toLowerCase() === "eldritch blast"
+          ? (eldritchBlastInvocations.includes("agonizing blast") ? " Agonizing Blast adds your Charisma modifier to this spell's damage." : "")
+            + (eldritchBlastInvocations.includes("repelling blast") ? " Repelling Blast pushes a creature you hit up to 10 feet away." : "")
+            + (eldritchBlastInvocations.includes("eldritch spear") ? " Eldritch Spear increases this spell's range to 300 feet." : "")
+          : "";
         try {
           if (mode === "attack" || mode === "both") {
             const result = rollDice(spell.attackDie?.trim() || "d20", [spell.bonus ?? "", spell.attackModifier ?? ""]);
@@ -354,7 +447,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
             const naturalText = natural === 20 ? " Natural 20." : natural === 1 ? " Natural 1." : "";
             lastSpellRef.current = spell.id;
             const saveNote = mode === "both" ? " The target must also make a " + (spell.saveAbility || "saving") + " saving throw against DC " + (spell.saveDC || "not set") + "." : "";
-            const message = "Spell attack with " + spell.name + ": " + result.total + "." + naturalText + slotNote + saveNote + " If you hit, say Roll for damage.";
+            const message = "Spell attack with " + spell.name + ": " + result.total + "." + naturalText + slotNote + metamagicNote + invocationNote + saveNote + " If you hit, say Roll for damage.";
             setNotice(message);
             speak(message);
             return;
@@ -362,14 +455,14 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           if (mode === "save") {
             spendSlot();
             lastSpellRef.current = spell.id;
-            const message = spell.name + ": the target must make a " + (spell.saveAbility || "saving") + " saving throw against DC " + (spell.saveDC || "not set") + "." + slotNote + " If you want to roll its damage, say Roll for damage.";
+            const message = spell.name + ": the target must make a " + (spell.saveAbility || "saving") + " saving throw against DC " + (spell.saveDC || "not set") + "." + slotNote + metamagicNote + invocationNote + " If you want to roll its damage, say Roll for damage.";
             setNotice(message);
             speak(message);
             return;
           }
           spendSlot();
           lastSpellRef.current = spell.id;
-          const message = "Casting " + spell.name + ". " + (spell.description || "No additional effect is recorded.") + slotNote + " If you want to roll its damage, say Roll for damage.";
+          const message = "Casting " + spell.name + ". " + (spell.description || "No additional effect is recorded.") + slotNote + metamagicNote + invocationNote + " If you want to roll its damage, say Roll for damage.";
           setNotice(message);
           speak(message);
         } catch {
@@ -379,7 +472,8 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       }
       if (/^(no|nope|cancel|cancelar)$/.test(answer)) {
         pendingSpellRef.current = null;
-        speak("Cancelled. The spell was not cast.");
+        confirmedConcentrationReplacementRef.current = null;
+        speak("Cancelled. The spell was not cast and your previous concentration remains.");
         return;
       }
       speak("Please say yes to confirm or no to cancel.");

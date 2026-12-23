@@ -68,7 +68,7 @@ export function calculateSpellSlots(character: Character) {
 function reconcile(currentValue: string, oldMaxValue: string, newMax: number) {
   const oldMax = Math.max(0, Number.parseInt(oldMaxValue, 10) || 0);
   const current = Math.max(0, Number.parseInt(currentValue, 10) || 0);
-  const nextCurrent = current === oldMax ? newMax : Math.min(current, newMax);
+  const nextCurrent = oldMax === 0 ? newMax : Math.min(current, newMax);
   return { max: String(newMax), current: String(nextCurrent) };
 }
 

@@ -199,7 +199,7 @@ describe("Voice Metamagic casting commands", () => {
     const withSlot = parseSpellCommand(character, "cast Fireball using level 3 slot with Empowered Spell");
     expect(withSlot?.metamagicName).toBe("Empowered Spell");
     expect(withSlot?.requestedSlotLevel).toBe(3);
-    character.sheet.spellLevels[1]!.spells.push({
+    character.sheet.spellLevels[2]!.spells.push({
       id: "invisibility", name: "Invisibility", description: "Concentration, up to 1 hour.", level: "2",
       rollMode: "neither",
     });

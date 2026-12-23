@@ -44,6 +44,8 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
   const equipmentCatalog = [...SRD, ...homebrewStore.list()];
   const getItemCatalogEntry = (item: (typeof s.items)[number]) => equipmentCatalog.find(entry => entry.id === item.origin?.entryId) ?? equipmentCatalog.find(entry => entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === item.name.toLowerCase().replace(/[^a-z0-9]/g, ""));
   const getEquippedCatalogEntry = getItemCatalogEntry;
+  const hasProtectionStyle = (s.classChoices ?? []).some((choice) => choice.category === "fighting-style" && choice.name.trim().toLowerCase() === "protection");
+  const hasEquippedShield = equippedItems.some((item) => getItemCatalogEntry(item)?.category === "shield");
   const fightingStyleEffectsForAction = (action: Action) => {
     const weaponItem = s.items.find((item) => item.id === action.sourceItemId);
     const weaponEntry = weaponItem ? getItemCatalogEntry(weaponItem) : undefined;
@@ -349,6 +351,9 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
           }}
           onSave={(action) => set({ attacks: upsertAction(s.attacks, toAttack(action)) })}
           onDelete={(id) => set({ attacks: s.attacks.filter((a) => a.id !== id) })} />
+        {hasProtectionStyle && <p className="border border-border p-3 text-sm text-muted-foreground">
+          **Protection:** {hasEquippedShield ? "With your shield equipped, when a creature attacks an ally within 5 feet, you can use your reaction to impose disadvantage on that attack." : "Equip a shield to use this style."} Squire does not yet track enemy turns or spend reactions automatically, so apply this reaction manually.
+        </p>}
         <h3 className="mt-6 mb-2 font-display text-xl font-semibold">Damage spells</h3>
         <ManagedActions spell actions={damageSpells.map(({ spell, level }) => fromSpell(spell, level))}
           renderStatistics={(action) => <ActionStatistics spell character={character} onChange={onChange} id={action.id} name={action.name} />}

@@ -105,3 +105,59 @@ export function canSpendMetamagic(
   );
   return Boolean(resource && resource.current >= cost);
 }
+
+
+export interface ClassChoiceEligibility {
+  eligible: boolean;
+  reason?: string;
+}
+
+function classLevel(character: Character, className: string): number {
+  return character.classes
+    .filter((entry) => entry.name.trim().toLowerCase() === className.toLowerCase())
+    .reduce((sum, entry) => sum + (Number.parseInt(entry.level, 10) || 0), 0);
+}
+
+function hasCantrip(character: Character, name: string): boolean {
+  return character.sheet.spellLevels[0]?.spells.some(
+    (spell) => spell.name.trim().toLowerCase() === name.toLowerCase(),
+  ) ?? false;
+}
+
+/** SRD 5.1 / 2014 prerequisites for the invocation choices currently listed in Squire. */
+export function eldritchInvocationEligibility(
+  character: Character,
+  invocation: string,
+): ClassChoiceEligibility {
+  if (classLevel(character, "Warlock") < 2) {
+    return { eligible: false, reason: "Requires Warlock level 2." };
+  }
+  const name = invocation.trim().toLowerCase();
+  const hasPact = (pact: string) => (character.sheet.classChoices ?? []).some(
+    (choice) => choice.category === "pact-boon" && choice.name.toLowerCase() === pact,
+  );
+  if (name === "agonizing blast" && !hasCantrip(character, "Eldritch Blast")) {
+    return { eligible: false, reason: "Requires the Eldritch Blast cantrip." };
+  }
+  if (name === "book of ancient secrets" && !hasPact("pact of the tome")) {
+    return { eligible: false, reason: "Requires Pact of the Tome." };
+  }
+  if (name === "thirsting blade") {
+    if (!hasPact("pact of the blade")) return { eligible: false, reason: "Requires Pact of the Blade." };
+    if (classLevel(character, "Warlock") < 5) return { eligible: false, reason: "Requires Warlock level 5." };
+  }
+  return { eligible: true };
+}
+
+export function pactBoonDescription(name: string): string {
+  switch (name.trim().toLowerCase()) {
+    case "pact of the chain":
+      return "You learn find familiar and can cast it as a ritual. The spell does not count against spells known; its familiar gains the Pact of the Chain options and special attack rules.";
+    case "pact of the blade":
+      return "You can create a pact weapon in your hand or bond with a magic weapon. The pact weapon disappears if it is more than 5 feet away for 1 minute.";
+    case "pact of the tome":
+      return "Your Book of Shadows grants three cantrips from any class's spell lists. They count as warlock cantrips for you.";
+    default:
+      return "";
+  }
+}

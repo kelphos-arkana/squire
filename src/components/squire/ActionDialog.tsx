@@ -3,6 +3,7 @@ import { Dices, X, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { needsAttack, needsSave, rollDice, type Action, type DiceResult } from "@/lib/actions";
+import { applyGreatWeaponFighting } from "@/lib/class-choice-rules";
 
 export function ActionDialog({
   action,
@@ -11,6 +12,9 @@ export function ActionDialog({
   damageAbilityModifier = "",
   canAttack,
   onAttackRoll,
+  attackBonus = 0,
+  damageBonus = 0,
+  rerollDamageOnesAndTwos = false,
 }: {
   action: Action;
   spell: boolean;
@@ -18,6 +22,9 @@ export function ActionDialog({
   damageAbilityModifier?: string;
   canAttack?: () => string | null;
   onAttackRoll?: () => void;
+  attackBonus?: number;
+  damageBonus?: number;
+  rerollDamageOnesAndTwos?: boolean;
 }) {
   const [attack, setAttack] = useState<DiceResult | null>(null);
   const [attackRolls, setAttackRolls] = useState<DiceResult[]>([]);
@@ -34,7 +41,7 @@ export function ActionDialog({
     if (blocked) { setError(blocked); return; }
     try {
       const count = mode === "normal" ? 1 : 2;
-      const rolls = Array.from({ length: count }, () => rollDice(action.attackDie, [action.bonus, action.attackModifier]));
+      const rolls = Array.from({ length: count }, () => rollDice(action.attackDie, [action.bonus, action.attackModifier, attackBonus ? String(attackBonus) : ""]));
       const faceValues = rolls.map(sumFaces);
       const chosen = mode === "advantage"
         ? faceValues.indexOf(Math.max(...faceValues))
@@ -52,14 +59,29 @@ export function ActionDialog({
     }
   };
 
+  const applyWeaponDamageRules = (result: DiceResult): DiceResult => {
+    if (!rerollDamageOnesAndTwos) return result;
+    const dice = result.dice.map((die) => {
+      const sides = Number(/d(\\d+)/i.exec(die.notation)?.[1] ?? 0);
+      if (!sides) return die;
+      return { ...die, values: applyGreatWeaponFighting(die.values, () => rollDice("d" + sides).total, sides) };
+    });
+    const total = dice.reduce((sum, die) => sum + die.values.reduce((subtotal, value) => subtotal + value, 0), 0) + result.modifier;
+    return { ...result, dice, total };
+  };
+
   const executeDamage = () => {
     setError("");
     try {
+      const bonus = damageBonus ? String(damageBonus) : "";
       if (action.damageParts?.length) {
-        const results = action.damageParts.map((part, index) => ({ result: rollDice(part.damage, index === 0 ? [action.damageModifier, damageAbilityModifier] : []), damageType: part.damageType }));
+        const results = action.damageParts.map((part, index) => ({
+          result: applyWeaponDamageRules(rollDice(part.damage, index === 0 ? [action.damageModifier, damageAbilityModifier, bonus] : [])),
+          damageType: part.damageType,
+        }));
         setDamageResults(results);
       } else {
-        setDamageResults([{ result: rollDice(action.damage, [action.damageModifier, damageAbilityModifier]), damageType: action.damageType }]);
+        setDamageResults([{ result: applyWeaponDamageRules(rollDice(action.damage, [action.damageModifier, damageAbilityModifier, bonus])), damageType: action.damageType }]);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to roll these dice.");

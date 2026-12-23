@@ -429,6 +429,14 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           : metamagicName === "Subtle Spell" ? " The spell is cast without verbal or somatic components."
           : " Metamagic applied."
           : "";
+        const eldritchBlastInvocations = (character.sheet.classChoices ?? [])
+          .filter((choice) => choice.category === "invocation")
+          .map((choice) => choice.name.trim().toLowerCase());
+        const invocationNote = spell.name.trim().toLowerCase() === "eldritch blast"
+          ? (eldritchBlastInvocations.includes("agonizing blast") ? " Agonizing Blast adds your Charisma modifier to this spell's damage." : "")
+            + (eldritchBlastInvocations.includes("repelling blast") ? " Repelling Blast pushes a creature you hit up to 10 feet away." : "")
+            + (eldritchBlastInvocations.includes("eldritch spear") ? " Eldritch Spear increases this spell's range to 300 feet." : "")
+          : "";
         try {
           if (mode === "attack" || mode === "both") {
             const result = rollDice(spell.attackDie?.trim() || "d20", [spell.bonus ?? "", spell.attackModifier ?? ""]);
@@ -437,7 +445,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
             const naturalText = natural === 20 ? " Natural 20." : natural === 1 ? " Natural 1." : "";
             lastSpellRef.current = spell.id;
             const saveNote = mode === "both" ? " The target must also make a " + (spell.saveAbility || "saving") + " saving throw against DC " + (spell.saveDC || "not set") + "." : "";
-            const message = "Spell attack with " + spell.name + ": " + result.total + "." + naturalText + slotNote + metamagicNote + saveNote + " If you hit, say Roll for damage.";
+            const message = "Spell attack with " + spell.name + ": " + result.total + "." + naturalText + slotNote + metamagicNote + invocationNote + saveNote + " If you hit, say Roll for damage.";
             setNotice(message);
             speak(message);
             return;
@@ -445,7 +453,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           if (mode === "save") {
             spendSlot();
             lastSpellRef.current = spell.id;
-            const message = spell.name + ": the target must make a " + (spell.saveAbility || "saving") + " saving throw against DC " + (spell.saveDC || "not set") + "." + slotNote + metamagicNote + " If you want to roll its damage, say Roll for damage.";
+            const message = spell.name + ": the target must make a " + (spell.saveAbility || "saving") + " saving throw against DC " + (spell.saveDC || "not set") + "." + slotNote + metamagicNote + invocationNote + " If you want to roll its damage, say Roll for damage.";
             setNotice(message);
             speak(message);
             return;

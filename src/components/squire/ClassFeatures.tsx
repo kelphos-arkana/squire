@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { uid, type Character, type ClassFeature, type ClassChoice, type ClassChoiceCategory } from "@/lib/character";
 import { Grid, TextField } from "./fields";
-import { classChoiceEligibility, pactBoonDescription, spendMetamagicPoints } from "@/lib/class-choice-rules";
+import { classChoiceEligibility, pactBoonDescription } from "@/lib/class-choice-rules";
 
 const CHOICES: Record<ClassChoiceCategory, string[]> = {
   "fighting-style": ["Archery", "Defense", "Dueling", "Great Weapon Fighting", "Protection", "Two-Weapon Fighting"],
@@ -20,7 +20,6 @@ export function ClassFeatures({ character, onChange }: { character: Character; o
   const [draft, setDraft] = useState<ClassFeature | null>(null);
   const [choiceCategory, setChoiceCategory] = useState<ClassChoiceCategory>("fighting-style");
   const [choiceName, setChoiceName] = useState(CHOICES["fighting-style"][0]);
-  const [metamagicSpellLevel, setMetamagicSpellLevel] = useState("0");
   const [choiceNotice, setChoiceNotice] = useState("");
   const choices = character.sheet.classChoices ?? [];
   const selectedEligibility = classChoiceEligibility(character, choiceCategory, choiceName);
@@ -56,7 +55,7 @@ export function ClassFeatures({ character, onChange }: { character: Character; o
       <p className="text-sm text-muted-foreground">Track class, subclass, racial and feat abilities here. Add the rules text and usage limits from your character options; Squire will track uses and restore them on the selected rest.</p>
       <fieldset className="flex flex-col gap-3 border border-border p-3">
         <legend className="px-1 font-display text-lg font-semibold">Class Choices</legend>
-        <p className="text-sm text-muted-foreground">Choose class options only when the character meets their class and level requirements. Metamagic use spends Sorcery Points; its spell effects still need to be applied to the selected spell and targets.</p>
+        <p className="text-sm text-muted-foreground">Choose class options only when the character meets their class and level requirements. To cast with Metamagic, say “cast [spell] with [Metamagic option]” using the voice assistant.</p>
         <Grid>
           <div className="flex flex-col gap-1"><label className="text-sm font-semibold">Choice type</label><select className="squire-input min-h-11" value={choiceCategory} onChange={(event) => { const next = event.target.value as ClassChoiceCategory; setChoiceCategory(next); setChoiceName(CHOICES[next][0]); }}><option value="fighting-style">Fighting Style</option><option value="metamagic">Metamagic</option><option value="pact-boon">Pact Boon</option><option value="invocation">Eldritch Invocation</option></select></div>
           <div className="flex flex-col gap-1"><label className="text-sm font-semibold">Choice</label><select className="squire-input min-h-11" value={choiceName} onChange={(event) => setChoiceName(event.target.value)}>{CHOICES[choiceCategory].map((name) => <option key={name} value={name}>{name}</option>)}</select></div>
@@ -64,20 +63,6 @@ export function ClassFeatures({ character, onChange }: { character: Character; o
         <Button type="button" variant="outline" className="squire-btn h-auto self-start" onClick={addChoice} disabled={!selectedEligibility.eligible || choices.some((entry) => entry.category === choiceCategory && entry.name === choiceName)}>Add choice</Button>
         {!selectedEligibility.eligible && <p className="text-sm text-destructive" role="status">{selectedEligibility.reason}</p>}
         {selectedDescription && <p className="text-sm text-muted-foreground">{selectedDescription}</p>}
-        {choiceCategory === "metamagic" && choices.some((entry) => entry.category === "metamagic" && entry.name === choiceName) && (
-          <div className="flex flex-wrap items-end gap-2 border-t border-border pt-3">
-            {choiceName === "Twinned Spell" && <div className="flex flex-col gap-1"><label className="text-sm font-semibold">Spell level</label><select className="squire-input min-h-11" value={metamagicSpellLevel} onChange={(event) => setMetamagicSpellLevel(event.target.value)}>{Array.from({ length: 10 }, (_, level) => <option key={level} value={String(level)}>{level === 0 ? "Cantrip" : `Level ${level}`}</option>)}</select></div>}
-            <Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => {
-              try {
-                const result = spendMetamagicPoints(character, choiceName, Number(metamagicSpellLevel));
-                onChange(result.character);
-                setChoiceNotice(`${choiceName}: spent ${result.spent} Sorcery Point(s).`);
-              } catch (error) {
-                setChoiceNotice(error instanceof Error ? error.message : "Unable to spend Sorcery Points.");
-              }
-            }}>Use Metamagic</Button>
-          </div>
-        )}
         {choiceNotice && <p className="text-sm" role="status" aria-live="polite">{choiceNotice}</p>}
         {choices.length ? <ul className="flex flex-col gap-2">{choices.map((choice) => <li key={choice.id} className="flex items-center justify-between gap-2 border-t border-border pt-2"><div><strong>{choice.name}</strong><p className="text-xs text-muted-foreground">{choice.category}</p></div><Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => onChange({ ...character, sheet: { ...character.sheet, classChoices: choices.filter((entry) => entry.id !== choice.id) } })}>Remove</Button></li>)}</ul> : <p className="text-sm text-muted-foreground">No class choices recorded yet.</p>}
       </fieldset>

@@ -115,13 +115,15 @@ export function calculations(character: Character): Calculation[] {
   add("sheet:hpMax", "Maximum hit points", maxHP, ["ability:con", "level"], [hp, c.classes.map(k => [k.id, k.level, k.hitDie])], false);
   const armor = stats?.armor ?? { rule: "unarmored" as const, base: "10", shield: "0", itemId: "" };
   // Armor AC comes from the selected armor type, independently of backpack items.
-  const armorBase = armor.base;
   const armorRule = armor.rule;
+  const hasArmorOfShadows = c.sheet.classChoices?.some((choice) => choice.category === "invocation" && choice.name.trim().toLowerCase() === "armor of shadows") ?? false;
+  const mageArmorActive = hasArmorOfShadows && c.sheet.mageArmorActive === true && armorRule === "unarmored" && !armor.itemId;
+  const armorBase = mageArmorActive ? "13" : armor.base;
   const dex = get("ability:dex");
   const armorDex = armorRule === "heavy" || armorRule === "custom" ? 0 : dex === null ? null : armorRule === "medium" ? Math.min(2, dex) : dex;
   const hasDefenseStyle = c.sheet.classChoices?.some((choice) => choice.category === "fighting-style" && choice.name.trim().toLowerCase() === "defense") ?? false;
   const defenseBonus = hasDefenseStyle && Boolean(armor.itemId) ? 1 : 0;
-  add("sheet:ac", "Armor class", sum(numberValue(armorBase), armorDex, numberValue(armor.shield), defenseBonus), armorRule === "heavy" || armorRule === "custom" ? [] : ["ability:dex"], [armor, armorBase, armorRule, defenseBonus], false);
+  add("sheet:ac", "Armor class", sum(numberValue(armorBase), armorDex, numberValue(armor.shield), defenseBonus), armorRule === "heavy" || armorRule === "custom" ? [] : ["ability:dex"], [armor, armorBase, armorRule, defenseBonus, mageArmorActive], false);
   c.sheet.spellLists.forEach(list => {
     const ability = list.abilityKey ?? ABILITIES.find(a => a.label.toLowerCase() === list.ability.toLowerCase() || a.key === list.ability.toLowerCase())?.key;
     const mod = ability ? get(`ability:${ability}`) : null;

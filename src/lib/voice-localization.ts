@@ -114,6 +114,14 @@ const exact: Record<string, string> = {
 
 export function localizeVoiceMessage(message: string, language: VoiceLanguage): string {
   if (language !== "es-MX") return message;
+  if (message.includes("Your choices are ready.")) {
+    return message
+      .replace(/\\. Level /, ". Nivel ")
+      .replace("Hit points:", "Puntos de golpe:")
+      .replace("not set", "sin configurar")
+      .replace(/spell choices entered\\./, "elecciones de conjuro registradas.")
+      .replace("Your choices are ready. Review the remaining details, then create your character.", "Tus elecciones están listas. Revisa los detalles restantes y crea tu personaje.");
+  }
   const backpackMatch = message.match(/^You have the following items in your backpack: (.+)\.$/);
   if (backpackMatch) return "Llevas en la mochila: " + backpackMatch[1]
     .replace(/copper pieces/g, "monedas de cobre")

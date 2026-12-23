@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
+// Spanish SRD spell text follows Wizards of the Coast’s official SRD 5.1 Spanish translation (CC BY 4.0).
+
 export type AppLanguage = "en-US" | "es-MX";
 type LanguageContextValue = { language: AppLanguage; setLanguage: (language: AppLanguage) => void; toggleLanguage: () => void };
 const LanguageContext = createContext<LanguageContextValue | null>(null);

@@ -60,9 +60,9 @@ export function parseClassFeatureVoiceCommand(transcript: string): ClassFeatureV
   if (/^(what|which) (class )?(choices|options) (have i|do i have)$/.test(q)
     || /^(show|list) my (class )?(choices|options)$/.test(q)
     || /^(que opciones de clase tengo|muestra mis elecciones de clase)$/.test(q)) return { kind: "choices" };
-  const use = q.match(/^(use|activate|spend|utiliza|usar|activa|activar|gasta|gastar) (?:my |the |mi |la |el )?(.+?)$/);
+  const use = q.match(/^(use|activate|spend|utiliza|utilizar|usa|usar|activa|activar|gasta|gastar|consume|consumir|ejecuta|ejecutar|invoca|invocar|desata|desatar) (?:my |the |mi |la |el )?(.+?)$/);
   if (use?.[2]) return { kind: "use", name: use[2] };
-  const restore = q.match(/^(restore|recover|regain|recupera|recuperar|restaura|restaurar) (?:one use of |a use of |un uso de |un uso )?(.+?)$/);
+  const restore = q.match(/^(restore|recover|regain|recarga|recargar|restablece|restablecer|recupera|recuperar|restaura|restaurar) (?:one use of |a use of |un uso de |un uso )?(.+?)$/);
   if (restore?.[2]) return { kind: "restore", name: restore[2] };
   return null;
 }
@@ -186,7 +186,7 @@ export function parseInventoryCommand(character: Character, transcript: string):
 
 export function parseEquipmentCommand(character: Character, transcript: string): EquipmentCommand | null {
   const query = normalize(transcript);
-  const match = query.match(/^(?:please\s+)?(equip|unequip|wield|draw|stow|store|sheathe|equipa|equipar|ponte|pon|desequipa|desequipar|desenfunda|guarda|guardar|quita|quitar)\s+(?:the\s+|my\s+|a\s+|an\s+|la\s+|el\s+|mi\s+)?(.+?)$/);
+  const match = query.match(/^(?:please\s+)?(equip|unequip|wield|draw|stow|store|sheathe|equipa|equipar|ponte|ponme|pon|coloca|colocar|viste|vestir|desequipa|desequipar|desenfunda|guarda|guardar|quita|quitar|retira|retirar)\s+(?:the\s+|my\s+|a\s+|an\s+|la\s+|el\s+|mi\s+)?(.+?)$/);
   if (!match) return null;
   const operation = /^(unequip|stow|store|sheathe|desequipa|desequipar|put away|take off|remove from hand|guarda|guardar|quita|quitar)$/.test(match[1]) ? "unequip" : "equip";
   const requested = match[2]
@@ -222,7 +222,7 @@ export function parseEquipmentCommand(character: Character, transcript: string):
 
 export function findUnequippedWeaponForAttack(character: Character, transcript: string): string | null {
   const query = normalize(transcript);
-  const match = query.match(/^(?:please\s+)?(?:attack with|make an attack with|use|ataco con|atacar con|ataca con|golpea con|haz un ataque con)\s+(.+?)\s*$/);
+  const match = query.match(/^(?:please\s+)?(?:attack with|make an attack with|make an attack|roll an attack with|roll to attack with|attack|use|tira con|tira ataque con|tira un ataque con|lanza con|lanza ataque con|lanza un ataque con|ataco con|atacar con|ataca con|golpea con|haz un ataque con|haz ataque con|haz una tirada de ataque con|haz tirada de ataque con|usa|utiliza)\s+(.+?)\s*$/);
   if (!match) return null;
   const requested = match[1].replace(/^(?:my|the|a|an|mi|la|el)\s+/, "").trim();
   const compact = (value: string) => normalize(value).replace(/\s+/g, "");
@@ -245,46 +245,75 @@ export function findUnequippedWeaponForAttack(character: Character, transcript: 
 export type SkillCommand = { skillKey: string; skillName: string; bonus: string };
 
 const skillAliases: Record<string, string[]> = {
-  acrobatics: ["acrobatics", "acrobacias"],
-  animal: ["animal handling", "manejo de animales", "trato con animales"],
-  arcana: ["arcana", "arcanos"],
-  athletics: ["athletics", "atletismo"],
-  deception: ["deception", "engano", "engaño"],
+  acrobatics: ["acrobatics", "acrobacias", "acrobacia"],
+  animal: ["animal handling", "manejo de animales", "trato con animales", "trato animal", "manejo animal"],
+  arcana: ["arcana", "arcanos", "arcano"],
+  athletics: ["athletics", "atletismo", "atleticos", "atletico", "atletica", "atleticas"],
+  deception: ["deception", "engano"],
   history: ["history", "historia"],
   insight: ["insight", "perspicacia"],
-  intimidation: ["intimidation", "intimidacion", "intimidación"],
-  investigation: ["investigation", "investigacion", "investigación"],
+  intimidation: ["intimidation", "intimidacion"],
+  investigation: ["investigation", "investigacion"],
   medicine: ["medicine", "medicina"],
   nature: ["nature", "naturaleza"],
-  perception: ["perception", "percepcion", "percepción"],
-  performance: ["performance", "interpretacion", "interpretación"],
-  persuasion: ["persuasion", "persuasion", "persuasión"],
-  religion: ["religion", "religion", "religión"],
-  sleight: ["sleight of hand", "juego de manos", "prestidigitacion", "prestidigitación"],
+  perception: ["perception", "percepcion"],
+  performance: ["performance", "interpretacion"],
+  persuasion: ["persuasion", "persuasion"],
+  religion: ["religion"],
+  sleight: ["sleight of hand", "juego de manos", "prestidigitacion", "juego manos"],
   stealth: ["stealth", "sigilo"],
   survival: ["survival", "supervivencia"],
 };
 
-export function parseSkillCommand(character: Character, transcript: string): SkillCommand | null {
-  const query = normalize(transcript)
-    .replace(/^(?:please\s+)?(?:roll|role|rule|make|do)\s+(?:for\s+)?/, "")
-    .replace(/^(?:a\s+)?(?:skill\s+)?(?:check|check roll)$/, "")
-    .replace(/^(?:haz|hacer)\s+(?:una\s+)?(?:tirada|prueba)\s+(?:de\s+)?/, "")
-    .replace(/^(?:tira|tirar|prueba)\s+(?:por|de)\s+/, "")
-    .replace(/\s+(?:check|check roll|skill check|roll)$/, "")
+function stripRollIntent(value: string): string {
+  return value
+    .replace(/^(?:please|can you|could you|would you|por favor|puedes|podrias|quiero|me gustaria|oye squire|squire)\s+/, "")
+    .replace(/^(?:hazme|haz|realiza|realizame|tira|tirame|tirar|lanza|lanzame|lanzar|usa|utiliza|hacer|hace|dame|comprueba|checa|revisa|roll|make|do|perform|check|test|use)\s+(?:(?:una?|the|my|mi|la|el)\s+)?(?:(?:tirada|prueba|test|check|roll)(?:\s+(?:de|por|for|of))?\s+)?/, "")
+    .replace(/^(?:a|an|the|my|mi|la|el)\s+/, "")
+    .replace(/^(?:por|de|for|of)\s+/, "")
+    .replace(/^(?:tirada|prueba|test|check|roll)\s+(?:de|por|for|of)\s+/, "")
+    .replace(/\s+(?:check|check roll|skill check|ability check|saving throw|save|roll|tirada|prueba)$/, "")
     .trim();
-  if (!query) return null;
+}
 
+export function parseSkillCommand(character: Character, transcript: string): SkillCommand | null {
+  const query = stripRollIntent(normalize(transcript));
+  if (!query) return null;
   const match = SKILLS.map(skill => ({
     skill,
-    aliases: skillAliases[skill.key] ?? [skill.label.toLowerCase()],
+    aliases: skillAliases[skill.key] ?? [normalize(skill.label)],
   })).sort((a, b) => Math.max(...b.aliases.map(x => x.length)) - Math.max(...a.aliases.map(x => x.length)))
     .find(({ aliases }) => aliases.some(alias => query === normalize(alias)));
-
   if (!match) return null;
   const saved = character.sheet.skills[match.skill.key];
   if (!saved) return null;
   return { skillKey: match.skill.key, skillName: match.skill.label, bonus: saved.value };
+}
+
+export type AbilityRollCommand = { kind: "ability" | "save"; abilityKey: "str" | "dex" | "con" | "int" | "wis" | "cha"; abilityName: string; bonus: string };
+
+const abilityAliases: Record<AbilityRollCommand["abilityKey"], string[]> = {
+  str: ["strength", "str", "fuerza", "fortaleza"],
+  dex: ["dexterity", "dex", "destreza"],
+  con: ["constitution", "con", "constitucion"],
+  int: ["intelligence", "int", "inteligencia"],
+  wis: ["wisdom", "wis", "sabiduria"],
+  cha: ["charisma", "cha", "carisma"],
+};
+
+export function parseAbilityRollCommand(character: Character, transcript: string): AbilityRollCommand | null {
+  const normalized = normalize(transcript);
+  const isSave = /\b(?:saving throw|saving throws|save|salvacion|salvaciones)\b/.test(normalized);
+  const withoutSavePrefix = normalized
+    .replace(/^(?:haz|tira|lanza|realiza|usa|utiliza)\s+(?:una?\s+)?(?:tirada\s+de\s+)?(?:salvacion\s+de\s+|salvacion\s+|saving\s+throw\s+|save\s+)?/, "");
+  const query = stripRollIntent(withoutSavePrefix).replace(/^(?:saving throws?|saves?|salvacion(?:es)?)\s+(?:de|of)?\s*/, "").trim();
+  if (!query) return null;
+  const abilityKey = (Object.keys(abilityAliases) as AbilityRollCommand["abilityKey"][])
+    .find(key => abilityAliases[key].some(alias => query === normalize(alias)));
+  if (!abilityKey) return null;
+  const abilityName = ({ str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" } as const)[abilityKey];
+  const bonus = isSave ? character.sheet.saves[abilityKey]?.value : character.sheet.abilities[abilityKey]?.mod;
+  return bonus === undefined ? null : { kind: isSave ? "save" : "ability", abilityKey, abilityName, bonus };
 }
 
 export type AttackCommand = { attackId: string; attackName: string };
@@ -305,7 +334,7 @@ const spokenLevel = (value: string): number | null => {
 
 export function parseSpellCommand(character: Character, transcript: string): SpellCommand | null {
   const query = normalize(transcript);
-  const castMatch = query.match(/^(?:please\s+)?(?:cast|use|lanza el hechizo|lanza el conjuro|lanza|conjura|conjurar|hechiza)\s+(.+?)\s*$/);
+  const castMatch = query.match(/^(?:please\s+)?(?:cast|use|quiero lanzar|quiero conjurar|usa el hechizo|usa el conjuro|usa hechizo|usa conjuro|utiliza el hechizo|utiliza el conjuro|lanza el hechizo|lanza el conjuro|lanza hechizo|lanza conjuro|lanza|conjura|conjurar|hechiza)\s+(.+?)\s*$/);
   if (!castMatch) return null;
 
   let requested = castMatch[1];
@@ -384,7 +413,7 @@ export function parseAttackCommand(character: Character, transcript: string): At
     return found ? { attackId: found.id, attackName: found.name } : null;
   }
 
-  const match = query.match(/^(?:please\s+)?(?:attack with|make an attack with|use|ataco con|atacar con|ataca con|golpea con|haz un ataque con)\s+(.+?)\s*$/);
+  const match = query.match(/^(?:please\s+)?(?:attack with|make an attack with|make an attack|roll an attack with|roll to attack with|attack|use|tira con|tira ataque con|tira un ataque con|lanza con|lanza ataque con|lanza un ataque con|ataco con|atacar con|ataca con|golpea con|haz un ataque con|haz ataque con|haz una tirada de ataque con|haz tirada de ataque con|usa|utiliza)\s+(.+?)\s*$/);
   if (!match) return null;
   const requested = match[1].replace(/^(?:my|the|a|an|mi|la|el)\s+/, "").trim();
   if (!requested) return null;
@@ -410,8 +439,8 @@ export function parseAttackCommand(character: Character, transcript: string): At
 }
 export function parseHitPointCommand(transcript: string): HitPointCommand | null {
   const query = normalize(transcript);
-  const damageMatch = query.match(/^(?:i\s+)?(?:take|receive|suffer|recibo|recibir|recibi|sufro|sufrir|me hicieron)\s+(\d+|[a-z]+)\s+(?:(?:hit|health)\s+points?\s+of\s+|(?:puntos?\s+de\s+)?)?(?:damage|dano)$/);
-  const healMatch = query.match(/^(?:i\s+)?(?:heal|restore|recover|curame|cura|curar|sana|sanar|recupera|recuperar)\s+(\d+|[a-z]+)\s+(?:hit points?|hp|health|puntos? de golpe|puntos? de vida|vida|salud)$/);
+  const damageMatch = query.match(/^(?:i\s+)?(?:take|receive|suffer|recibo|recibir|recibi|sufro|sufrir|me hicieron|me pegaron|me golpearon|me atacaron)\s+(\d+|[a-z]+)\s+(?:(?:hit|health)\s+points?\s+of\s+|(?:puntos?\s+de\s+)?)?(?:damage|dano)$/);
+  const healMatch = query.match(/^(?:i\s+)?(?:heal|restore|recover|curame|cura|curar|sana|sanar|recupera|recuperar|devuelveme|restaura)\s+(\d+|[a-z]+)\s+(?:hit points?|hp|health|puntos? de golpe|puntos? de vida|vida|salud)$/);
   const match = damageMatch ?? healMatch;
   if (!match) return null;
   const amount = /^\d+$/.test(match[1]) ? Number(match[1]) : spokenNumbers[match[1]];
@@ -482,6 +511,32 @@ export function answerCharacterQuestion(character: Character, transcript: string
   if (!query) return { error: "I didn't catch that. Please try again." };
 
   if (isBackpackSummaryQuestion(transcript)) return { text: "Which category? Weapons, armor, shields, magic items, consumables, other equipment, or everything?" };
+
+  const asksForDetail = /\b(what|which|how much|how many|what is|show|tell me|bonus|modifier|proficiency|cuanto|cuantos|cuantas|cual|cuales|muestra|dime|bonificador|modificador|competencia|valor|puntuacion|tengo)\b/.test(query);
+  if (asksForDetail) {
+    const requestedSkill = SKILLS.map(skill => ({
+      skill,
+      aliases: skillAliases[skill.key] ?? [normalize(skill.label)],
+    })).sort((a, b) => Math.max(...b.aliases.map(alias => alias.length)) - Math.max(...a.aliases.map(alias => alias.length)))
+      .find(({ aliases }) => aliases.some(alias => query.includes(normalize(alias))));
+    if (requestedSkill) {
+      const saved = sheet.skills[requestedSkill.skill.key];
+      if (saved) return { text: requestedSkill.skill.label + ": " + (saved.value || "no bonus recorded") + (saved.proficient ? ", proficient." : ", not proficient.") };
+    }
+
+    const requestedAbility = (Object.keys(abilityAliases) as AbilityRollCommand["abilityKey"][])
+      .find(key => abilityAliases[key].some(alias => query.includes(normalize(alias))));
+    if (requestedAbility) {
+      const name = ({ str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" } as const)[requestedAbility];
+      if (/\b(saving throw|saving throws|save|salvacion|salvaciones)\b/.test(query)) {
+        const saved = sheet.saves[requestedAbility];
+        return { text: name + " saving throw: " + (saved?.value || "no bonus recorded") + (saved?.proficient ? ", proficient." : ", not proficient.") };
+      }
+      const ability = sheet.abilities[requestedAbility];
+      return { text: name + ": score " + (ability?.score || "not set") + ", modifier " + (ability?.mod || "not set") + "." };
+    }
+  }
+
 
   const asksEquippedArmor = /\b(armor|armour|armadura)\b/.test(query) && /\b(wearing|equipped|wear|llevo|llevas|puesto|puesta|equipada|equipado|uso|usando)\b/.test(query);
   const asksEquippedShield = /\b(shield|escudo)\b/.test(query) && /\b(wearing|equipped|wear|llevo|llevas|puesto|puesta|equipada|equipado|uso|usando)\b/.test(query);

@@ -16,6 +16,9 @@ export function ManagedActions({
   getDamageAbilityModifier,
   canAttack,
   onAttackRoll,
+  getAttackBonus,
+  getDamageBonus,
+  shouldRerollGreatWeaponDamage,
 }: {
   actions: Action[];
   spell?: boolean;
@@ -26,6 +29,9 @@ export function ManagedActions({
   getDamageAbilityModifier?: (action: Action) => string;
   canAttack?: (action: Action) => string | null;
   onAttackRoll?: (action: Action) => void;
+  getAttackBonus?: (action: Action) => number;
+  getDamageBonus?: (action: Action) => number;
+  shouldRerollGreatWeaponDamage?: (action: Action) => boolean;
 }) {
   const [draft, setDraft] = useState<Action | null>(null);
   const [selected, setSelected] = useState<Action | null>(null);
@@ -147,7 +153,7 @@ export function ManagedActions({
         {notice}
       </p>
       {selected && (
-        <ActionDialog action={selected} spell={spell} damageAbilityModifier={getDamageAbilityModifier?.(selected) ?? ""} canAttack={() => canAttack?.(selected) ?? null} onAttackRoll={() => onAttackRoll?.(selected)} onClose={() => setSelected(null)} />
+        <ActionDialog action={selected} spell={spell} damageAbilityModifier={getDamageAbilityModifier?.(selected) ?? ""} attackBonus={getAttackBonus?.(selected) ?? 0} damageBonus={getDamageBonus?.(selected) ?? 0} rerollDamageOnesAndTwos={shouldRerollGreatWeaponDamage?.(selected) ?? false} canAttack={() => canAttack?.(selected) ?? null} onAttackRoll={() => onAttackRoll?.(selected)} onClose={() => setSelected(null)} />
       )}
       {deleting && (
         <Dialog

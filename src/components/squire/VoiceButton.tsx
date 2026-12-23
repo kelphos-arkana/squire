@@ -13,12 +13,6 @@ import { useAppLanguage } from "@/lib/app-language";
 import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseClassFeatureVoiceCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
-const LABELS: Record<VoiceState, string> = {
-  idle: "A la orden",
-  listening: "Escuchando",
-  processing: "Un momento",
-  speaking: "Respondiendo",
-};
 
 type SpeechResultEvent = { results: ArrayLike<ArrayLike<{ transcript: string }>> };
 type SpeechErrorEvent = { error: string };

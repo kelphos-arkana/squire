@@ -219,7 +219,7 @@ export function localizeVoiceMessage(message: string, language: VoiceLanguage): 
     [/^(.+?) equipped\.$/, (item) => item + " equipado."],
     [/^(.+?) unequipped\. It remains in your backpack\.$/, (item) => item + " desequipado. Sigue en tu mochila."],
     [/^Spell attack with (.+?): (.+?)\.(.*)$/, (spell, total, rest) => "Ataque de conjuro con " + spell + ": " + total + "." + rest.replace(" If you hit, say Roll for damage.", " Si impactas, di «tirar daño».")],
-    [/^Casting (.+?)\.(.*)$/, (spell, rest) => "Lanzando " + spell + "." + rest.replace(" If you want to roll its damage, say Roll for damage.", " Si quieres tirar su daño, di «tirar daño».")],,
+    [/^Casting (.+?)\.(.*)$/, (spell, rest) => "Lanzando " + spell + "." + rest.replace(" If you want to roll its damage, say Roll for damage.", " Si quieres tirar su daño, di «tirar daño».")]
 
     [/^You have (\d+) (.+?) available\.$/, (count, resource) => `Tienes ${count} ${resource} disponibles.`],
     [/^(.+?) uses? (.+?)\.$/, (name, resource) => `${name} usa ${resource}.`],

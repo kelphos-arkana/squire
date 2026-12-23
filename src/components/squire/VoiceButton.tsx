@@ -10,7 +10,7 @@ import { homebrewStore } from "@/lib/catalog";
 import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
 import { localizeVoiceMessage } from "@/lib/voice-localization";
 import { useAppLanguage } from "@/lib/app-language";
-import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseClassFeatureVoiceCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseClassFeatureVoiceCommand, parseAbilityRollCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 
@@ -771,6 +771,24 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         speak(message);
       } catch {
         const message = "I couldn't roll " + skillCommand.skillName + " because its skill bonus is invalid. Nothing was changed.";
+        setNotice(message);
+        speak(message);
+      }
+      return;
+    }
+
+    const abilityRollCommand = parseAbilityRollCommand(character, transcript);
+    if (abilityRollCommand) {
+      try {
+        const result = rollDice("d20", [abilityRollCommand.bonus]);
+        const label = abilityRollCommand.kind === "save"
+          ? abilityRollCommand.abilityName + " saving throw"
+          : abilityRollCommand.abilityName + " ability check";
+        const message = label + ": " + result.total + ".";
+        setNotice(message);
+        speak(message);
+      } catch {
+        const message = "I couldn't roll " + abilityRollCommand.abilityName + " because its modifier is invalid. Nothing was changed.";
         setNotice(message);
         speak(message);
       }

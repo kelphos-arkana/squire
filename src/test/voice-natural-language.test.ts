@@ -88,3 +88,30 @@ describe("spoken questions about character statistics", () => {
     });
   });
 });
+
+describe("spoken questions about additional combat stats", () => {
+  it("answers initiative and movement speed questions", () => {
+    const c = character();
+    c.sheet.initiative = "+4";
+    c.sheet.speed = "30 ft";
+    expect(answerCharacterQuestion(c, "What is my initiative?")).toEqual({ text: "Test's initiative modifier is +4." });
+    expect(answerCharacterQuestion(c, "¿Cuál es mi velocidad?")).toEqual({ text: "Test's speed is 30 ft." });
+  });
+
+  it("answers inspiration, death save, and Hit Die questions", () => {
+    const c = character();
+    c.sheet.inspiration = true;
+    c.sheet.deathSuccesses = 2;
+    c.sheet.deathFailures = 1;
+    c.sheet.hitDice = "7d10";
+    expect(answerCharacterQuestion(c, "Do I have inspiration?")).toEqual({ text: "You have inspiration available." });
+    expect(answerCharacterQuestion(c, "How many death saves?")).toEqual({ text: "Death saves: 2 successes and 1 failures." });
+    expect(answerCharacterQuestion(c, "How many Hit Dice do I have?")).toEqual({ text: "Your Hit Dice are 7d10." });
+  });
+
+  it("answers currency questions without changing inventory", () => {
+    const c = character();
+    c.sheet.currency.gp = "42";
+    expect(answerCharacterQuestion(c, "How much gold do I have?")).toEqual({ text: "You have 42 gold pieces." });
+  });
+});

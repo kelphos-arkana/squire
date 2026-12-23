@@ -8,7 +8,7 @@ import { ammoError, ammoTypeForWeapon, consumeWeaponAmmo, equipmentCompatibility
 import { homebrewStore } from "@/lib/catalog";
 import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
 import { localizeVoiceMessage } from "@/lib/voice-localization";
-import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseClassFeatureVoiceCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 const LABELS: Record<VoiceState, string> = {
@@ -55,6 +55,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const pendingHpRef = useRef<HitPointCommand | null>(null);
   const pendingAttackRef = useRef<AttackCommand | null>(null);
   const pendingSpellRef = useRef<SpellCommand | null>(null);
+  const pendingConcentrationRef = useRef<string | null>(null);
   const pendingWeaponAbilityRef = useRef<{ itemId: string; itemName: string } | null>(null);
   const lastAttackRef = useRef<string | null>(null);
   const lastSpellRef = useRef<string | null>(null);
@@ -94,6 +95,22 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
 
 
     const normalizedTranscript = transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const pendingConcentration = pendingConcentrationRef.current;
+    if (pendingConcentration) {
+      if (/^(yes|yeah|confirm|correct|si|confirmo|correcto)$/.test(normalizedTranscript)) {
+        pendingConcentrationRef.current = null;
+        onChange({ ...character, sheet: { ...character.sheet, concentrationSpell: pendingConcentration } });
+        speak("Concentration replaced. You are now concentrating on " + pendingConcentration + ".");
+        return;
+      }
+      if (/^(no|nope|cancel|cancelar)$/.test(normalizedTranscript)) {
+        pendingConcentrationRef.current = null;
+        speak("Cancelled. Your previous concentration is unchanged.");
+        return;
+      }
+      speak("Please say yes to replace your current concentration, or no to keep it.");
+      return;
+    }
     const pendingRest = pendingRestRef.current;
     if (pendingRest) {
       if (/^(no|nope|cancel|cancelar)$/.test(normalizedTranscript)) {
@@ -572,10 +589,66 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         setNotice(message); speak(message); return;
       }
       if (statusCommand.kind === "setConcentration") {
+        if (sheet.concentrationSpell && sheet.concentrationSpell.toLowerCase() !== statusCommand.spell.toLowerCase()) {
+          pendingConcentrationRef.current = statusCommand.spell;
+          const message = "You are already concentrating on " + sheet.concentrationSpell + ". Replace it with " + statusCommand.spell + "? Say yes to replace it or no to keep your current concentration.";
+          setNotice(message); speak(message); return;
+        }
         onChange({ ...character, sheet: { ...sheet, concentrationSpell: statusCommand.spell } });
         const message = "Concentration set to " + statusCommand.spell + ".";
         setNotice(message); speak(message); return;
       }
+    }
+
+    const featureCommand = parseClassFeatureVoiceCommand(transcript);
+    if (featureCommand) {
+      const features = character.sheet.classFeatures ?? [];
+      if (featureCommand.kind === "list") {
+        const message = features.length
+          ? "Your tracked class features and feats are: " + features.map((feature) => feature.name + (feature.usesMax > 0 ? ", " + feature.usesCurrent + " of " + feature.usesMax + " uses available" : "")).join("; ") + "."
+          : "You have no class features or feats recorded yet.";
+        setNotice(message); speak(message); return;
+      }
+      if (featureCommand.kind === "choices") {
+        const choices = character.sheet.classChoices ?? [];
+        const message = choices.length
+          ? "Your class choices are: " + choices.map((choice) => choice.name).join(", ") + "."
+          : "You have no Fighting Styles, Metamagic, Pact Boons or Eldritch Invocations recorded.";
+        setNotice(message); speak(message); return;
+      }
+      const query = featureCommand.name.toLowerCase();
+      const matches = features.filter((feature) => feature.name.toLowerCase() === query || feature.name.toLowerCase().includes(query) || query.includes(feature.name.toLowerCase()));
+      if (matches.length !== 1) {
+        const message = matches.length ? "That name matches more than one feature. Please say its full name." : "I couldn't find that class feature or feat.";
+        setNotice(message); speak(message); return;
+      }
+      const feature = matches[0];
+      if (featureCommand.kind === "use") {
+        if (feature.usesMax <= 0) {
+          const message = feature.name + " is recorded as having unlimited or manually tracked uses.";
+          setNotice(message); speak(message); return;
+        }
+        if (feature.usesCurrent <= 0) {
+          const message = feature.name + " has no uses remaining.";
+          setNotice(message); speak(message); return;
+        }
+        const next = features.map((entry) => entry.id === feature.id ? { ...entry, usesCurrent: entry.usesCurrent - 1 } : entry);
+        onChange({ ...character, sheet: { ...character.sheet, classFeatures: next } });
+        const message = feature.name + " used. " + (feature.usesCurrent - 1) + " of " + feature.usesMax + " uses remaining.";
+        setNotice(message); speak(message); return;
+      }
+      if (feature.usesMax <= 0) {
+        const message = feature.name + " has no usage limit recorded.";
+        setNotice(message); speak(message); return;
+      }
+      if (feature.usesCurrent >= feature.usesMax) {
+        const message = feature.name + " is already fully restored.";
+        setNotice(message); speak(message); return;
+      }
+      const next = features.map((entry) => entry.id === feature.id ? { ...entry, usesCurrent: feature.usesCurrent + 1 } : entry);
+      onChange({ ...character, sheet: { ...character.sheet, classFeatures: next } });
+      const message = feature.name + " restored. " + (feature.usesCurrent + 1) + " of " + feature.usesMax + " uses available.";
+      setNotice(message); speak(message); return;
     }
 
     const navigationCommand = parseSectionNavigationCommand(transcript);

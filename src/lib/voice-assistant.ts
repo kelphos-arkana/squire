@@ -47,6 +47,26 @@ export function parseSectionNavigationCommand(transcript: string): SectionNaviga
   if (!section) return null;
   return { action: openMatch ? "open" : "close", section };
 }
+
+export type ClassFeatureVoiceCommand =
+  | { kind: "list" }
+  | { kind: "use" | "restore"; name: string }
+  | { kind: "choices" };
+
+export function parseClassFeatureVoiceCommand(transcript: string): ClassFeatureVoiceCommand | null {
+  const q = normalize(transcript);
+  if (/^(list|show|what are|tell me) (my )?(class features|features|feats|rasgos de clase|rasgos|dotes)$/.test(q)
+    || /^(que rasgos tengo|que caracteristicas tengo|lista mis rasgos)$/.test(q)) return { kind: "list" };
+  if (/^(what|which) (class )?(choices|options) (have i|do i have)$/.test(q)
+    || /^(show|list) my (class )?(choices|options)$/.test(q)
+    || /^(que opciones de clase tengo|muestra mis elecciones de clase)$/.test(q)) return { kind: "choices" };
+  const use = q.match(/^(use|activate|spend|utiliza|usar|activa|activar|gasta|gastar) (?:my |the |mi |la |el )?(.+?)$/);
+  if (use?.[2]) return { kind: "use", name: use[2] };
+  const restore = q.match(/^(restore|recover|regain|recupera|recuperar|restaura|restaurar) (?:one use of |a use of |un uso de |un uso )?(.+?)$/);
+  if (restore?.[2]) return { kind: "restore", name: restore[2] };
+  return null;
+}
+
 export type VoiceAnswer = { text: string } | { error: string };
 export type InventoryCommand = { operation: "add" | "remove"; quantity: number; itemName: string; itemId?: string; weaponEntryId?: string; currencyDenomination?: "cp" | "sp" | "ep" | "gp" | "pp" };
 export type EquipmentCommand = { operation: "equip" | "unequip"; itemName: string; itemId: string };

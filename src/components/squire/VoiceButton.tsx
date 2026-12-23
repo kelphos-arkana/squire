@@ -3,6 +3,7 @@ import { Ear, Languages, Loader2, Mic, Square } from "lucide-react";
 import { uid, type AbilityKey, type Character } from "@/lib/character";
 import { SRD } from "@/lib/srd";
 import { rollDice } from "@/lib/actions";
+import { spellRequiresConcentration } from "@/lib/class-choice-rules";
 import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, totalHitDiceAvailable } from "@/lib/rest-rules";
 import { ammoError, ammoTypeForWeapon, consumeWeaponAmmo, equipmentCompatibilityError, normalizeAmmoType } from "@/lib/weapon-actions";
 import { homebrewStore } from "@/lib/catalog";
@@ -287,7 +288,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           return;
         }
         const spell = entry.spell;
-        const requiresConcentration = /\bconcentration\b/i.test(spell.description ?? "");
+        const requiresConcentration = spellRequiresConcentration(spell.description ?? "");
         const currentConcentration = character.sheet.concentrationSpell ?? "";
         if (requiresConcentration && currentConcentration && currentConcentration.toLowerCase() !== spell.name.toLowerCase()) {
           pendingSpellConcentrationRef.current = pendingSpell;

@@ -25,4 +25,5 @@ jobs:
       - name: Run tests
         run: npm test
       - name: Build application
+        if: always()
         run: npm run build

@@ -321,15 +321,21 @@ const translations: Record<string, string> = {
   "No spellcasting list is associated with this class.": "Esta clase no tiene una lista de conjuros asociada.",
   "Spell choices for this class are handled in the next step when its rules grant them.": "Las elecciones de conjuros de esta clase se gestionan en el siguiente paso cuando sus reglas las conceden.",
   "Squire — Who are you today?": "Squire — ¿Quién eres hoy?",
+  "Antes de crear tu personaje": "Before creating your character",
+  "Lo entiendo": "I understand",
+  "Agregar feat": "Add feat",
+  "Todas las opciones incluidas son las del D&D 5e SRD.": "All included options are from the D&D 5e SRD.",
+  "¿No encuentras una raza, clase u otra opción? Puedes crearla como": "Can’t find a race, class, or another option? You can create it as",
 };
 
 const sourceNodes = new WeakMap<Text, { source: string; translated: string }>();
 const sourceAttributes = new WeakMap<Element, Map<string, { source: string; translated: string }>>();
 
+const reverseTranslations = Object.fromEntries(Object.entries(translations).map(([english, spanish]) => [spanish, english])) as Record<string, string>;
+
 function translated(value: string, language: AppLanguage): string {
-  if (language === "en-US") return value;
   const trimmed = value.trim();
-  const result = translations[trimmed];
+  const result = language === "es-MX" ? translations[trimmed] : reverseTranslations[trimmed];
   if (!result) return value;
   return value.replace(trimmed, result);
 }
@@ -384,6 +390,7 @@ export function AppLanguageProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = language === "es-MX" ? "es-MX" : "en";
+    document.title = translated(document.title, language);
     try {
       window.localStorage.setItem(STORAGE_KEY, language);
       window.localStorage.setItem("squire.voice-language", language);

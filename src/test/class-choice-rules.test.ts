@@ -5,6 +5,7 @@ import { parseSpellCommand } from "@/lib/voice-assistant";
 import {
   applyGreatWeaponFighting,
   canSpendMetamagic,
+  chooseLowestSpellSlot,
   getFightingStyleEffects,
   metamagicPointCost,
 } from "@/lib/class-choice-rules";
@@ -54,6 +55,21 @@ describe("Fighting Style rules", () => {
 
   it("rerolls only damage dice showing 1 or 2 for Great Weapon Fighting", () => {
     expect(applyGreatWeaponFighting([1, 2, 3, 6], () => 5, 6)).toEqual([5, 5, 3, 6]);
+  });
+
+  it("recognizes a versatile weapon wielded with two hands for Great Weapon Fighting but not Dueling", () => {
+    const character = characterWithChoices(["Great Weapon Fighting", "Dueling"]);
+    expect(getFightingStyleEffects(character, { meleeWeaponAttack: true, wieldingWithTwoHands: false, oneHandedMeleeWeapon: true }).rerollDamageOnesAndTwos).toBe(false);
+    expect(getFightingStyleEffects(character, { meleeWeaponAttack: true, wieldingWithTwoHands: true, oneHandedMeleeWeapon: false }).rerollDamageOnesAndTwos).toBe(true);
+    expect(getFightingStyleEffects(character, { meleeWeaponAttack: true, wieldingWithTwoHands: true, oneHandedMeleeWeapon: false }).damageBonus).toBe(0);
+  });
+});
+
+describe("Multiclass spell slot selection", () => {
+  it("uses the lowest available slot across regular and Pact Magic pools", () => {
+    expect(chooseLowestSpellSlot(2, [{ level: 4, current: 2 }], { level: 3, current: 1 })).toEqual({ type: "pact", level: 3 });
+    expect(chooseLowestSpellSlot(2, [{ level: 2, current: 1 }, { level: 4, current: 2 }], { level: 3, current: 1 })).toEqual({ type: "regular", level: 2 });
+    expect(chooseLowestSpellSlot(2, [{ level: 2, current: 0 }], { level: 3, current: 0 })).toBeNull();
   });
 });
 
@@ -258,6 +274,9 @@ describe("Voice Metamagic casting commands", () => {
     const withSlot = parseSpellCommand(character, "cast Fireball using level 3 slot with Empowered Spell");
     expect(withSlot?.metamagicName).toBe("Empowered Spell");
     expect(withSlot?.requestedSlotLevel).toBe(3);
+    const slotBeforeMetamagic = parseSpellCommand(character, "cast Fireball with Empowered Spell using level 3 slot");
+    expect(slotBeforeMetamagic?.metamagicName).toBe("Empowered Spell");
+    expect(slotBeforeMetamagic?.requestedSlotLevel).toBe(3);
     character.sheet.spellLevels[2]!.spells.push({
       id: "invisibility", name: "Invisibility", description: "Concentration, up to 1 hour.", level: "2",
       rollMode: "neither",

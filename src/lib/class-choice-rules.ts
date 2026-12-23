@@ -10,6 +10,8 @@ export interface FightingStyleContext {
   offhandAttack?: boolean;
   hasShield?: boolean;
   allyWithin5Feet?: boolean;
+  attackTargetsAlly?: boolean;
+  wieldingWithTwoHands?: boolean;
   reactionAvailable?: boolean;
 }
 
@@ -36,6 +38,7 @@ export function getFightingStyleEffects(
   const protectionReactionAvailable = has("protection")
     && context.hasShield === true
     && context.allyWithin5Feet === true
+    && context.attackTargetsAlly === true
     && context.reactionAvailable === true;
 
   return {
@@ -47,7 +50,7 @@ export function getFightingStyleEffects(
       ? 2 : 0,
     armorClassBonus: has("defense") && context.wearingArmor === true ? 1 : 0,
     addAbilityModifierToOffhandDamage: has("two-weapon fighting") && context.offhandAttack === true,
-    rerollDamageOnesAndTwos: has("great weapon fighting") && context.meleeWeaponAttack === true,
+    rerollDamageOnesAndTwos: has("great weapon fighting") && context.meleeWeaponAttack === true && context.wieldingWithTwoHands === true,
     protectionReactionAvailable,
     imposeDisadvantageWithProtection: protectionReactionAvailable,
   };

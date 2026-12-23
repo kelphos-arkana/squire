@@ -419,7 +419,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           ? " Using " + (slotToSpend.type === "pact" ? "Pact Magic" : "a") + " level " + slotToSpend.level + " slot."
           : " No spell slot was used.";
         const metamagicNote = metamagicName
-          ? metamagicName === "Empowered Spell" ? " Empowered Spell will reroll up to " + Math.max(1, Number.parseInt(character.sheet.abilities.cha.mod, 10) || 0) + " damage die when you roll damage."
+          ? metamagicName === "Empowered Spell" ? " Empowered Spell will automatically reroll up to " + Math.max(1, Number.parseInt(character.sheet.abilities.cha.mod, 10) || 0) + " of the lowest damage dice when you roll damage."
           : metamagicName === "Heightened Spell" ? " The target has disadvantage on its first saving throw against this spell."
           : metamagicName === "Careful Spell" ? " Choose up to your Charisma modifier in creatures; those chosen creatures succeed on their saves against this spell."
           : metamagicName === "Twinned Spell" ? " You may choose a second eligible target for this spell."
@@ -460,7 +460,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           }
           spendSlot();
           lastSpellRef.current = spell.id;
-          const message = "Casting " + spell.name + ". " + (spell.description || "No additional effect is recorded.") + slotNote + metamagicNote + " If you want to roll its damage, say Roll for damage.";
+          const message = "Casting " + spell.name + ". " + (spell.description || "No additional effect is recorded.") + slotNote + metamagicNote + invocationNote + " If you want to roll its damage, say Roll for damage.";
           setNotice(message);
           speak(message);
         } catch {

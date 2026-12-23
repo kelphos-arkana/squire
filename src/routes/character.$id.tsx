@@ -1,7 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { ConnectedSheet } from "@/components/squire/ConnectedSheet";
 import { VoiceButton } from "@/components/squire/VoiceButton";
+import { DiceBox } from "@/components/squire/DiceBox";
 import { characterStore, useCharacters } from "@/lib/character";
 
 export const Route = createFileRoute("/character/$id")({
@@ -28,6 +30,7 @@ export const Route = createFileRoute("/character/$id")({
 
 function SheetPage() {
   const { id } = Route.useParams();
+  const [activeTab, setActiveTab] = useState<"sheet" | "dice">("sheet");
   const characters = useCharacters();
   if (characters === null) return null;
   const c = characters.find((x) => x.id === id);
@@ -48,7 +51,25 @@ function SheetPage() {
               Level {c.level || "—"}
             </p>
           </header>
-          <ConnectedSheet key={c.id} character={c} onChange={characterStore.upsert} />
+          <div className="mb-3 grid grid-cols-2 border-2 border-foreground" role="group" aria-label="Character tools">
+            <button
+              type="button"
+              className={`min-h-12 px-3 font-semibold ${activeTab === "sheet" ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`}
+              aria-pressed={activeTab === "sheet"}
+              onClick={() => setActiveTab("sheet")}
+            >
+              Character sheet
+            </button>
+            <button
+              type="button"
+              className={`min-h-12 border-l-2 border-foreground px-3 font-semibold ${activeTab === "dice" ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`}
+              aria-pressed={activeTab === "dice"}
+              onClick={() => setActiveTab("dice")}
+            >
+              Dice box
+            </button>
+          </div>
+          {activeTab === "sheet" ? <ConnectedSheet key={c.id} character={c} onChange={characterStore.upsert} /> : <DiceBox />}
           <VoiceButton character={c} onChange={characterStore.upsert} />
         </>
       )}

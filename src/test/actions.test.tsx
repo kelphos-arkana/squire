@@ -77,7 +77,7 @@ describe("Combat and spell rules", () => {
     expect(screen.queryByRole("button", { name: "Roll fire for Sword" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Roll attack with Sword" }));
     expect(engine).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "Roll Damage" }));
+    fireEvent.click(screen.getByRole("button", { name: "Roll fire for Sword" }));
     expect(engine).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getByRole("button", { name: "Roll fire for Sword" }));
     expect(engine).toHaveBeenCalledTimes(3);
@@ -89,7 +89,7 @@ describe("Combat and spell rules", () => {
     expect(screen.getByText(/15/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Roll attack with Burning Hands" })).not.toBeInTheDocument();
     expect(engine).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Roll Damage" }));
+    fireEvent.click(screen.getByRole("button", { name: "Roll fire for Burning Hands" }));
     expect(engine).toHaveBeenCalledTimes(1);
   });
   it("both mechanics show the saving throw while rolling the attack separately", () => {

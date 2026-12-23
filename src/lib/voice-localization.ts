@@ -36,6 +36,8 @@ const exact: Record<string, string> = {
   "The browser speech recognition service is unavailable.": "El servicio de reconocimiento de voz del navegador no está disponible.",
   "You don't have enough of that currency. Nothing was changed.": "No tienes suficiente de esa moneda. No se hizo ningún cambio.",
   "There are not enough items in your backpack. Nothing was changed.": "No tienes suficientes objetos en tu mochila. No se hizo ningún cambio.",
+  "Squire is set to Spanish. Please give the command in Spanish.": "Squire está configurado en español. Da la instrucción en español, por favor.",
+  "Squire is set to English. Please give the command in English.": "Squire está configurado en inglés. Da la instrucción en inglés, por favor.",
 };
 
 export function localizeVoiceMessage(message: string, language: VoiceLanguage): string {

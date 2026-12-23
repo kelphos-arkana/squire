@@ -219,3 +219,25 @@ export function classChoiceEligibility(
   if (category === "invocation") return eldritchInvocationEligibility(character, name);
   return { eligible: true };
 }
+
+
+/** The SRD feat catalog currently contains Grappler; enforce any prerequisite we can parse safely. */
+export function featPrerequisiteEligibility(
+  character: Character,
+  description: string,
+): ClassChoiceEligibility {
+  const strengthRequirement = /prerequisite:\s*strength\s*(\d+)/i.exec(description);
+  if (strengthRequirement) {
+    const required = Number(strengthRequirement[1]);
+    const current = Number.parseInt(character.sheet.abilities.str.score, 10) || 0;
+    if (current < required) {
+      return { eligible: false, reason: `Requires Strength ${required}; current Strength is ${current}.` };
+    }
+  }
+  return { eligible: true };
+}
+
+/** SRD spell descriptions label concentration explicitly; custom descriptions can use the same keyword. */
+export function spellRequiresConcentration(description: string): boolean {
+  return /\bconcentration\b/i.test(description);
+}

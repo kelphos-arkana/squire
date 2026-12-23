@@ -136,10 +136,15 @@ export function eldritchInvocationEligibility(
     return { eligible: false, reason: "Requires Warlock level 2." };
   }
   const name = invocation.trim().toLowerCase();
+  const warlockLevel = classLevel(character, "Warlock");
+  const invocationCapacity = warlockLevel >= 18 ? 8 : warlockLevel >= 15 ? 7 : warlockLevel >= 12 ? 6 : warlockLevel >= 9 ? 5 : warlockLevel >= 7 ? 4 : warlockLevel >= 5 ? 3 : 2;
+  const recordedInvocations = (character.sheet.classChoices ?? []).filter((choice) => choice.category === "invocation").length;
+  if (recordedInvocations >= invocationCapacity) {
+    return { eligible: false, reason: "You have already recorded the maximum number of Eldritch Invocations for your Warlock level." };
+  }
   const hasPact = (pact: string) => (character.sheet.classChoices ?? []).some(
     (choice) => choice.category === "pact-boon" && choice.name.toLowerCase() === pact,
   );
-  const warlockLevel = classLevel(character, "Warlock");
   const requiresEldritchBlast = ["agonizing blast", "eldritch spear", "repelling blast"].includes(name);
   if (requiresEldritchBlast && !hasCantrip(character, "Eldritch Blast")) {
     return { eligible: false, reason: "Requires the Eldritch Blast cantrip." };
@@ -203,18 +208,24 @@ export function classChoiceEligibility(
 ): ClassChoiceEligibility {
   const level = (className: string) => classLevel(character, className);
   if (category === "fighting-style") {
-    const fighter = level("Fighter") >= 1;
-    const paladin = level("Paladin") >= 2;
-    const ranger = level("Ranger") >= 2;
-    if (!fighter && !paladin && !ranger) {
-      return { eligible: false, reason: "Fighting Styles require Fighter level 1, or Paladin/Ranger level 2." };
-    }
+    const fighterLevel = level("Fighter");
+    const paladinLevel = level("Paladin");
+    const rangerLevel = level("Ranger");
+    const styleCapacity = (fighterLevel >= 1 ? 1 : 0) + (fighterLevel >= 10 ? 1 : 0) + (paladinLevel >= 2 ? 1 : 0) + (rangerLevel >= 2 ? 1 : 0);
+    const recordedStyles = (character.sheet.classChoices ?? []).filter((choice) => choice.category === "fighting-style").length;
+    if (styleCapacity === 0) return { eligible: false, reason: "Fighting Styles require Fighter level 1, or Paladin/Ranger level 2." };
+    if (recordedStyles >= styleCapacity) return { eligible: false, reason: "You have already recorded all Fighting Styles granted by your class levels." };
   }
-  if (category === "metamagic" && level("Sorcerer") < 3) {
-    return { eligible: false, reason: "Metamagic requires Sorcerer level 3." };
+  if (category === "metamagic") {
+    const sorcererLevel = level("Sorcerer");
+    const metamagicCapacity = sorcererLevel >= 17 ? 4 : sorcererLevel >= 10 ? 3 : sorcererLevel >= 3 ? 2 : 0;
+    const recordedMetamagic = (character.sheet.classChoices ?? []).filter((choice) => choice.category === "metamagic").length;
+    if (metamagicCapacity === 0) return { eligible: false, reason: "Metamagic requires Sorcerer level 3." };
+    if (recordedMetamagic >= metamagicCapacity) return { eligible: false, reason: "You have already recorded all Metamagic options granted by your Sorcerer levels." };
   }
-  if (category === "pact-boon" && level("Warlock") < 3) {
-    return { eligible: false, reason: "A Pact Boon requires Warlock level 3." };
+  if (category === "pact-boon") {
+    if (level("Warlock") < 3) return { eligible: false, reason: "A Pact Boon requires Warlock level 3." };
+    if ((character.sheet.classChoices ?? []).some((choice) => choice.category === "pact-boon")) return { eligible: false, reason: "A Warlock can choose only one Pact Boon." };
   }
   if (category === "invocation") return eldritchInvocationEligibility(character, name);
   return { eligible: true };

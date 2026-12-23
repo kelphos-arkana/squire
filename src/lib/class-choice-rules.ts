@@ -239,5 +239,6 @@ export function featPrerequisiteEligibility(
 
 /** SRD spell descriptions label concentration explicitly; custom descriptions can use the same keyword. */
 export function spellRequiresConcentration(description: string): boolean {
+  if (/\b(?:no|without|does not require|doesn.t require) concentration\b/i.test(description)) return false;
   return /\bconcentration\b/i.test(description);
 }

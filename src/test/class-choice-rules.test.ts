@@ -75,7 +75,7 @@ describe("Metamagic costs", () => {
   });
 });
 
-import { classChoiceEligibility, eldritchInvocationEligibility, pactBoonDescription, spendMetamagicPoints } from "@/lib/class-choice-rules";
+import { classChoiceEligibility, eldritchInvocationEligibility, featPrerequisiteEligibility, pactBoonDescription, spendMetamagicPoints, spellRequiresConcentration } from "@/lib/class-choice-rules";
 
 describe("Pact Boons and Eldritch Invocation prerequisites", () => {
   it("describes the three SRD Pact Boons", () => {
@@ -152,5 +152,22 @@ describe("Class choice eligibility and resource spending", () => {
     expect(result.character.sheet.classResources?.[0].current).toBe(1);
     expect(character.sheet.classResources[0].current).toBe(3);
     expect(() => spendMetamagicPoints(result.character, "Quickened Spell")).toThrow("Not enough Sorcery Points.");
+  });
+});
+
+
+describe("Feat prerequisites and concentration detection", () => {
+  it("enforces Grappler's Strength 13 prerequisite", () => {
+    const character = newCharacter({ name: "Grappler", image: "" });
+    character.sheet.abilities.str.score = "12";
+    expect(featPrerequisiteEligibility(character, "Prerequisite: Strength 13.").eligible).toBe(false);
+    character.sheet.abilities.str.score = "13";
+    expect(featPrerequisiteEligibility(character, "Prerequisite: Strength 13.").eligible).toBe(true);
+  });
+
+  it("recognizes concentration in SRD and custom spell descriptions", () => {
+    expect(spellRequiresConcentration("Concentration, up to 1 minute.")).toBe(true);
+    expect(spellRequiresConcentration("Instantaneous; no concentration required.")).toBe(true);
+    expect(spellRequiresConcentration("A simple instantaneous effect.")).toBe(false);
   });
 });

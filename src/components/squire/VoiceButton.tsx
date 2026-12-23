@@ -958,7 +958,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     recognition.continuous = continuous;
     recognition.interimResults = false;
     recognition.onresult = (event) => {
-      const transcript = Array.from(event.results).map((result) => result[0]?.transcript ?? "").join(" ").trim();
+      const transcript = event.results[event.results.length - 1]?.[0]?.transcript?.trim() ?? "";
       if (!transcript) return;
       if (attentiveModeRef.current) {
         const wakePattern = /\\b(?:squire|esquire|escudero)\\b/i;

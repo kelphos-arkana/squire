@@ -21,6 +21,7 @@ import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHit
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { AdvancedCharacterTools, ConcentrationPanel, QuickRollButtons, RecentRollsPanel } from "./AdvancedCharacterTools";
 import { ClassFeatures } from "./ClassFeatures";
+import { getFightingStyleEffects } from "@/lib/class-choice-rules";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
 
@@ -43,6 +44,25 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
   const equipmentCatalog = [...SRD, ...homebrewStore.list()];
   const getItemCatalogEntry = (item: (typeof s.items)[number]) => equipmentCatalog.find(entry => entry.id === item.origin?.entryId) ?? equipmentCatalog.find(entry => entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === item.name.toLowerCase().replace(/[^a-z0-9]/g, ""));
   const getEquippedCatalogEntry = getItemCatalogEntry;
+  const fightingStyleEffectsForAction = (action: Action) => {
+    const weaponItem = s.items.find((item) => item.id === action.sourceItemId);
+    const weaponEntry = weaponItem ? getItemCatalogEntry(weaponItem) : undefined;
+    const category = weaponEntry?.details?.find(([label]) => label.toLowerCase() === "category")?.[1]?.toLowerCase() ?? "";
+    const properties = weaponEntry?.details?.find(([label]) => label.toLowerCase() === "properties")?.[1]?.toLowerCase() ?? "";
+    const otherEquippedWeapon = equippedItems.some((item) => {
+      if (item.id === weaponItem?.id) return false;
+      return getItemCatalogEntry(item)?.category === "weapon";
+    });
+    return getFightingStyleEffects(character, {
+      rangedWeaponAttack: category.includes("ranged"),
+      meleeWeaponAttack: category.includes("melee"),
+      oneHandedMeleeWeapon: category.includes("melee") && !properties.includes("two-handed"),
+      wieldingOtherWeapon: otherEquippedWeapon,
+      wearingArmor: equippedItems.some((item) => getItemCatalogEntry(item)?.category === "armor"),
+      offhandAttack: /off[ -]?hand/i.test(action.name),
+      wieldingWithTwoHands: properties.includes("two-handed"),
+    });
+  };
   const isEquippableItem = (item: (typeof s.items)[number]) => {
     const entry = getItemCatalogEntry(item);
     const isAmmo = entry?.category === "gear" && (entry.details?.some(([label, value]) => label.toLowerCase() === "item type" && value.toLowerCase() === "ammo") || /arrow|crossbow bolt|blowgun needle|sling bullet/i.test(entry.name)) || /arrow|crossbow bolt|blowgun needle|sling bullet/i.test(item.name);
@@ -309,6 +329,14 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
 
       <Section title="Combat">
         <ManagedActions actions={s.attacks.map(fromAttack)}
+          getAttackBonus={(action) => fightingStyleEffectsForAction(action).attackBonus}
+          getDamageBonus={(action) => {
+            const effects = fightingStyleEffectsForAction(action);
+            const ability = character.statistics?.links?.[action.id]?.ability;
+            const abilityMod = ability ? Number.parseInt(character.sheet.abilities[ability]?.mod ?? "0", 10) || 0 : 0;
+            return effects.damageBonus + (effects.addAbilityModifierToOffhandDamage ? abilityMod : 0);
+          }}
+          shouldRerollGreatWeaponDamage={(action) => fightingStyleEffectsForAction(action).rerollDamageOnesAndTwos}
           canAttack={(action) => ammoError(character, action.id)}
           onAttackRoll={(action) => {
             const next = consumeWeaponAmmo(character, action.id);

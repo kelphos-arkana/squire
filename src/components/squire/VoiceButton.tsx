@@ -55,6 +55,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const pendingHpRef = useRef<HitPointCommand | null>(null);
   const pendingAttackRef = useRef<AttackCommand | null>(null);
   const pendingSpellRef = useRef<SpellCommand | null>(null);
+  const pendingConcentrationRef = useRef<string | null>(null);
   const pendingWeaponAbilityRef = useRef<{ itemId: string; itemName: string } | null>(null);
   const lastAttackRef = useRef<string | null>(null);
   const lastSpellRef = useRef<string | null>(null);
@@ -94,6 +95,22 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
 
 
     const normalizedTranscript = transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const pendingConcentration = pendingConcentrationRef.current;
+    if (pendingConcentration) {
+      if (/^(yes|yeah|confirm|correct|si|confirmo|correcto)$/.test(normalizedTranscript)) {
+        pendingConcentrationRef.current = null;
+        onChange({ ...character, sheet: { ...character.sheet, concentrationSpell: pendingConcentration } });
+        speak("Concentration replaced. You are now concentrating on " + pendingConcentration + ".");
+        return;
+      }
+      if (/^(no|nope|cancel|cancelar)$/.test(normalizedTranscript)) {
+        pendingConcentrationRef.current = null;
+        speak("Cancelled. Your previous concentration is unchanged.");
+        return;
+      }
+      speak("Please say yes to replace your current concentration, or no to keep it.");
+      return;
+    }
     const pendingRest = pendingRestRef.current;
     if (pendingRest) {
       if (/^(no|nope|cancel|cancelar)$/.test(normalizedTranscript)) {
@@ -572,6 +589,11 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         setNotice(message); speak(message); return;
       }
       if (statusCommand.kind === "setConcentration") {
+        if (sheet.concentrationSpell && sheet.concentrationSpell.toLowerCase() !== statusCommand.spell.toLowerCase()) {
+          pendingConcentrationRef.current = statusCommand.spell;
+          const message = "You are already concentrating on " + sheet.concentrationSpell + ". Replace it with " + statusCommand.spell + "? Say yes to replace it or no to keep your current concentration.";
+          setNotice(message); speak(message); return;
+        }
         onChange({ ...character, sheet: { ...sheet, concentrationSpell: statusCommand.spell } });
         const message = "Concentration set to " + statusCommand.spell + ".";
         setNotice(message); speak(message); return;

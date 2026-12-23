@@ -1,3 +1,5 @@
+import { translateAppText } from "./app-language";
+
 type VoiceLanguage = "en-US" | "es-MX";
 
 const exact: Record<string, string> = {
@@ -224,5 +226,5 @@ export function localizeVoiceMessage(message: string, language: VoiceLanguage): 
     const match = message.match(pattern);
     if (match) return replace(...match.slice(1));
   }
-  return message;
+  return translateAppText(message, language);
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptySheet, newCharacter } from "@/lib/character";
+import { calculations } from "@/lib/statistics";
 import {
   applyGreatWeaponFighting,
   canSpendMetamagic,
@@ -169,5 +170,17 @@ describe("Feat prerequisites and concentration detection", () => {
     expect(spellRequiresConcentration("Concentration, up to 1 minute.")).toBe(true);
     expect(spellRequiresConcentration("Instantaneous; no concentration required.")).toBe(true);
     expect(spellRequiresConcentration("A simple instantaneous effect.")).toBe(false);
+  });
+});
+
+
+describe("Defense Fighting Style armor class", () => {
+  it("adds one AC only when armor is equipped", () => {
+    const character = newCharacter({ name: "Defender", image: "" });
+    character.sheet.classChoices?.push({ id: "defense", category: "fighting-style", name: "Defense", description: "" });
+    character.statistics!.armor = { rule: "heavy", base: "16", shield: "0", itemId: "armor-1" };
+    expect(calculations(character).find((entry) => entry.key === "sheet:ac")?.value).toBe("17");
+    character.statistics!.armor.itemId = "";
+    expect(calculations(character).find((entry) => entry.key === "sheet:ac")?.value).toBe("16");
   });
 });

@@ -595,7 +595,7 @@ export function answerCharacterQuestion(character: Character, transcript: string
     return { text: sheet.inspiration ? "You have inspiration available." : "You do not currently have inspiration." };
   }
   if (/\b(death saves?|death saving throws?|salvaciones? contra muerte|tiradas? de muerte)\b/.test(query)) {
-    return { text: `Death saves: ${sheet.deathSuccesses} successes and ${sheet.deathFailures} failures.` };
+    return { text: `Death saves: ${sheet.deathSuccesses} successes and ${sheet.deathFailures} ${sheet.deathFailures === 1 ? "failure" : "failures"}.` };
   }
   if (/\b(hit dice|hit die|dados? de golpe)\b/.test(query)) {
     const remaining = sheet.hitDiceRemaining

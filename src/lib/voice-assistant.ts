@@ -585,6 +585,42 @@ export function answerCharacterQuestion(character: Character, transcript: string
     const pact = sheet.pactSlots ? `Pact Magic slots: ${sheet.pactSlots.current} of ${sheet.pactSlots.max} available` : "";
     return { text: details || pact ? [details, pact].filter(Boolean).join(". ") + "." : "No class resources are currently recorded for this character." };
   }
+  if (/\b(initiative|iniciativa)\b/.test(query)) {
+    return { text: `${character.name}'s initiative modifier is ${sheet.initiative || "not set"}.` };
+  }
+  if (/\b(speed|movement speed|velocidad|movimiento)\b/.test(query)) {
+    return { text: `${character.name}'s speed is ${sheet.speed || "not set"}.` };
+  }
+  if (/\b(inspiration|inspiracion)\b/.test(query)) {
+    return { text: sheet.inspiration ? "You have inspiration available." : "You do not currently have inspiration." };
+  }
+  if (/\b(death saves?|death saving throws?|salvaciones? contra muerte|tiradas? de muerte)\b/.test(query)) {
+    return { text: `Death saves: ${sheet.deathSuccesses} successes and ${sheet.deathFailures} failures.` };
+  }
+  if (/\b(hit dice|hit die|dados? de golpe)\b/.test(query)) {
+    const remaining = sheet.hitDiceRemaining
+      ? Object.entries(sheet.hitDiceRemaining).map(([classId, count]) => {
+          const cls = character.classes.find((entry) => entry.id === classId);
+          return `${cls?.name ?? "Class"}: ${count}`;
+        })
+      : [];
+    return { text: remaining.length
+      ? "Remaining Hit Dice: " + remaining.join(", ") + "."
+      : `Your Hit Dice are ${sheet.hitDice || "not recorded"}.` };
+  }
+  if (/\b(gold|silver|copper|platinum|electrum|oro|plata|cobre|platino|electro)\b/.test(query)
+    && /\b(how much|how many|do i have|have i got|tengo|cuanto|cuanta|cuantos|cuantas|monedas|dinero)\b/.test(query)) {
+    const denominations = [
+      { pattern: /\b(gold|oro)\b/, key: "gp", label: "gold pieces" },
+      { pattern: /\b(silver|plata)\b/, key: "sp", label: "silver pieces" },
+      { pattern: /\b(copper|cobre)\b/, key: "cp", label: "copper pieces" },
+      { pattern: /\b(platinum|platino)\b/, key: "pp", label: "platinum pieces" },
+      { pattern: /\b(electrum|electro)\b/, key: "ep", label: "electrum pieces" },
+    ] as const;
+    const denomination = denominations.find((entry) => entry.pattern.test(query));
+    if (denomination) return { text: `You have ${sheet.currency[denomination.key] || "0"} ${denomination.label}.` };
+    return { text: `Your coins: ${sheet.currency.gp} gold, ${sheet.currency.sp} silver, ${sheet.currency.cp} copper, ${sheet.currency.pp} platinum, and ${sheet.currency.ep} electrum.` };
+  }
   if (/\b(hit points|health|hp|puntos de golpe|vida|salud)\b/.test(query)) {
     return { text: `${character.name} has ${sheet.hpCurrent || "no current hit points recorded"} hit points out of ${sheet.hpMax || "an unset maximum"}${Number(sheet.hpTemp) > 0 ? `, plus ${sheet.hpTemp} temporary hit points` : ""}.` };
   }

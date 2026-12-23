@@ -64,7 +64,7 @@ describe("Combat and spell rules", () => {
     const engine = vi.spyOn(DiceRoll.prototype, "roll");
     const action = { ...blankAction(false), name: "Sword", damage: "2d6" };
     render(<ManagedActions actions={[action]} onSave={vi.fn()} onDelete={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Sword" }));
+    fireEvent.click(screen.getByRole("button", { name: "Attack number 1 Sword" }));
     expect(engine).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(engine).not.toHaveBeenCalled();

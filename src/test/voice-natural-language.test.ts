@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newCharacter } from "@/lib/character";
-import { parseAbilityRollCommand, parseSkillCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, parseAbilityRollCommand, parseSkillCommand } from "@/lib/voice-assistant";
 
 function character() {
   const result = newCharacter({ name: "Test", image: "" });
@@ -68,5 +68,23 @@ describe("natural spoken ability checks and saving throws", () => {
 
   it("does not mistake an ordinary skill for an ability", () => {
     expect(parseAbilityRollCommand(character(), "Tira atletismo")).toBeNull();
+  });
+});
+
+
+describe("spoken questions about character statistics", () => {
+  it("answers questions about a skill bonus", () => {
+    expect(answerCharacterQuestion(character(), "¿Cuánto tengo en Atletismo?")).toEqual({
+      text: "Athletics: +5, not proficient.",
+    });
+  });
+
+  it("answers questions about ability scores and saving throws", () => {
+    expect(answerCharacterQuestion(character(), "¿Cuál es mi fuerza?")).toEqual({
+      text: "Strength: score 10, modifier +3.",
+    });
+    expect(answerCharacterQuestion(character(), "What is my Strength saving throw?")).toEqual({
+      text: "Strength saving throw: +6, not proficient.",
+    });
   });
 });

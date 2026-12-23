@@ -26,9 +26,18 @@ export function ClassFeatures({ character, onChange }: { character: Character; o
   const selectedEligibility = classChoiceEligibility(character, choiceCategory, choiceName);
   const selectedDescription = choiceCategory === "pact-boon" ? pactBoonDescription(choiceName) : "";
   const addChoice = () => {
-    if (choices.some((entry) => entry.category === choiceCategory && entry.name === choiceName)) return;
+    const eligibility = classChoiceEligibility(character, choiceCategory, choiceName);
+    if (!eligibility.eligible) {
+      setChoiceNotice(eligibility.reason ?? "This class choice is not available yet.");
+      return;
+    }
+    if (choices.some((entry) => entry.category === choiceCategory && entry.name.trim().toLowerCase() === choiceName.trim().toLowerCase())) {
+      setChoiceNotice("This choice is already recorded.");
+      return;
+    }
     const next: ClassChoice = { id: uid(), category: choiceCategory, name: choiceName, description: selectedDescription };
     onChange({ ...character, sheet: { ...character.sheet, classChoices: [...choices, next] } });
+    setChoiceNotice(choiceName + " added.");
   };
   const startFeat = () => setDraft({ ...emptyFeature(), source: "feat" });
   const save = (feature: ClassFeature) => {

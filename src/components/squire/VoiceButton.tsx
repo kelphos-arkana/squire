@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Ear, Languages, Loader2, Mic, Square } from "lucide-react";
+import { Ear, Loader2, Mic, Square } from "lucide-react";
 import { uid, type AbilityKey, type Character } from "@/lib/character";
 import { SRD } from "@/lib/srd";
 import { rollDice } from "@/lib/actions";
@@ -9,6 +9,7 @@ import { ammoError, ammoTypeForWeapon, consumeWeaponAmmo, equipmentCompatibility
 import { homebrewStore } from "@/lib/catalog";
 import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
 import { localizeVoiceMessage } from "@/lib/voice-localization";
+import { useAppLanguage } from "@/lib/app-language";
 import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseClassFeatureVoiceCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
@@ -45,10 +46,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const [error, setError] = useState("");
   const [customItemOpen, setCustomItemOpen] = useState(false);
   const [customItemVoiceMode, setCustomItemVoiceMode] = useState(true);
-  const [voiceLanguage, setVoiceLanguage] = useState<"en-US" | "es-MX">(() => {
-    if (typeof window === "undefined") return "en-US";
-    return window.localStorage.getItem("squire.voice-language") === "es-MX" ? "es-MX" : "en-US";
-  });
+  const { language: voiceLanguage } = useAppLanguage();
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const stateRef = useRef<VoiceState>("idle");
   const pendingRef = useRef<InventoryCommand | null>(null);
@@ -997,7 +995,11 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   }, []);
 
   useEffect(() => {
-    window.localStorage.setItem("squire.voice-language", voiceLanguage);
+    if (stateRef.current === "listening") recognitionRef.current?.abort();
+    window.speechSynthesis?.cancel();
+    if (stateRef.current !== "idle") updateState("idle");
+    setNotice(voiceLanguage === "es-MX" ? "Te escucho. Pregunta por tu personaje, inventario, ataques o conjuros." : "Tap the button and ask about your character.");
+    setError("");
   }, [voiceLanguage]);
 
   useEffect(() => () => {
@@ -1022,29 +1024,20 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       />
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 bg-linear-to-t from-background via-background/95 to-transparent px-4 pb-4 pt-6">
       <div className="pointer-events-auto max-w-md text-center" aria-live="polite" aria-atomic="true">
-        {heardTranscript && <p className="text-xs opacity-70">Heard: “{heardTranscript}”</p>}
+        {heardTranscript && <p className="text-xs opacity-70">{voiceLanguage === "es-MX" ? "Escuché:" : "Heard:"} “{heardTranscript}”</p>}
         <p className="text-sm">{notice}</p>
         {error && <p className="text-sm font-semibold text-destructive">{error}</p>}
       </div>
       <button
         type="button"
-        onClick={() => setVoiceLanguage((current) => current === "en-US" ? "es-MX" : "en-US")}
-        aria-label={`Voice language: ${voiceLanguage === "en-US" ? "English" : "Spanish"}. Change language`}
-        className="pointer-events-auto inline-flex min-h-10 items-center gap-2 rounded-full border bg-background/90 px-4 text-sm font-semibold shadow-sm"
-      >
-        <Languages aria-hidden className="size-4" />
-        {voiceLanguage === "en-US" ? "English" : "Español"}
-      </button>
-      <button
-        type="button"
         data-state={state}
-        aria-label={state === "listening" ? "Stop listening" : state === "speaking" ? "Stop speaking" : "A la orden. Start voice assistant"}
+        aria-label={state === "listening" ? (voiceLanguage === "es-MX" ? "Dejar de escuchar" : "Stop listening") : state === "speaking" ? (voiceLanguage === "es-MX" ? "Dejar de hablar" : "Stop speaking") : (voiceLanguage === "es-MX" ? "A la orden. Iniciar asistente de voz" : "A la orden. Start voice assistant")}
         aria-live="off"
         onClick={activate}
         className="squire-voice pointer-events-auto flex min-h-20 w-full max-w-md items-center justify-center gap-3 font-display text-4xl font-bold sm:text-5xl"
       >
         <Icon aria-hidden className={`size-8 shrink-0 ${state === "processing" || state === "speaking" ? "motion-safe:animate-spin" : ""}`} />
-        <span>{state === "listening" ? "Escuchando" : state === "processing" ? "Un momento" : state === "speaking" ? "Respondiendo" : LABELS.idle}</span>
+        <span>{state === "listening" ? (voiceLanguage === "es-MX" ? "Escuchando" : "Listening") : state === "processing" ? (voiceLanguage === "es-MX" ? "Un momento" : "One moment") : state === "speaking" ? (voiceLanguage === "es-MX" ? "Respondiendo" : "Responding") : (voiceLanguage === "es-MX" ? "A la orden" : "At your service")}</span>
         {state === "listening" && <Square aria-hidden className="size-5" />}
       </button>
     </div>

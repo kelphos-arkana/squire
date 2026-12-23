@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Languages, Mic, Square } from "lucide-react";
+import { Mic, Square } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SUBCLASS_LEVELS } from "@/lib/srd";
 import { SKILLS } from "@/lib/character";
@@ -10,6 +10,7 @@ import { getSpellcastingProgress } from "@/lib/spell-progression";
 import { abilityModifier } from "@/lib/statistics";
 import type { InitialSpellSelectionData } from "./InitialSpellSelection";
 import { CustomRaceForm, CustomSubraceForm, CustomClassForm, CustomSubclassForm, CustomBackgroundForm } from "./CustomContentForms";
+import { useAppLanguage } from "@/lib/app-language";
 import { CustomContentManager } from "./CustomContentManager";
 
 type AbilityKey = "str" | "dex" | "con" | "int" | "wis" | "cha";
@@ -135,12 +136,17 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
   const [heard, setHeard] = useState("");
   const [typedName, setTypedName] = useState("");
   const [error, setError] = useState("");
-  const [language, setLanguage] = useState<"en-US" | "es-MX">(() => typeof window !== "undefined" && window.localStorage.getItem("squire.voice-language") === "es-MX" ? "es-MX" : "en-US");
+  const { language } = useAppLanguage();
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef<Recognition | null>(null);
   const stepRef = useRef<Step>("name");
   const draftRef = useRef(draft);
   const options = useMemo(() => choicesFor(step, draft), [step, draft]);
+
+  useEffect(() => {
+    if (listening) recognitionRef.current?.abort();
+    setListening(false);
+  }, [language]);
 
   useEffect(() => {
     if (!open || !srdNoticeAccepted || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
@@ -505,9 +511,6 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
           </div>
           <button type="button" className="squire-btn self-start" onClick={() => setCustomManagerOpen(true)}>Manage saved custom content</button>
           <button type="button" className="squire-btn self-start" onClick={close}>Cancel creation</button>
-          <button type="button" aria-label="Change voice language" className="squire-btn self-start" onClick={() => { const next = language === "en-US" ? "es-MX" : "en-US"; setLanguage(next); window.localStorage.setItem("squire.voice-language", next); }}>
-            <Languages aria-hidden className="size-4" /> {language === "en-US" ? "English" : "Español"}
-          </button>
         </div>
       </DialogContent>
     </Dialog>

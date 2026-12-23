@@ -221,16 +221,16 @@ export function localizeVoiceMessage(message: string, language: VoiceLanguage): 
     [/^Spell attack with (.+?): (.+?)\.(.*)$/, (spell, total, rest) => "Ataque de conjuro con " + spell + ": " + total + "." + rest.replace(" If you hit, say Roll for damage.", " Si impactas, di «tirar daño».")],
     [/^Casting (.+?)\.(.*)$/, (spell, rest) => "Lanzando " + spell + "." + rest.replace(" If you want to roll its damage, say Roll for damage.", " Si quieres tirar su daño, di «tirar daño».")],,
 
-    [/^You have (\\d+) (.+?) available\\.$/, (count, resource) => `Tienes ${count} ${resource} disponibles.`],
-    [/^(.+?) uses? (.+?)\\.$/, (name, resource) => `${name} usa ${resource}.`],
-    [/^(.+?) gains? (.+?)\\.$/, (name, effect) => `${name} obtiene ${effect}.`],
-    [/^(.+?) loses? (.+?)\\.$/, (name, effect) => `${name} pierde ${effect}.`],
-    [/^You can use (.+?) (\\d+) times? per (short|long) rest\\.$/, (resource, count, rest) => `Puedes usar ${resource} ${count} veces por descanso ${rest === "short" ? "corto" : "largo"}.`],
-    [/^(.+?) restored\\.$/, (resource) => `${resource} recuperado.`],
-    [/^(.+?) is not available yet\\.$/, (option) => `${option} todavía no está disponible.`],
-    [/^Requires (.+?) level (\\d+)\\.$/, (cls, level) => `Requiere nivel ${level} de ${cls}.`],
-    [/^You have already recorded (.+?)\\.$/, (choice) => `Ya registraste ${choice}.`],
-    [/^Choose (\\d+): (.+?)\\.$/, (count, options) => `Elige ${count}: ${options}.`],
+    [/^You have (\d+) (.+?) available\.$/, (count, resource) => `Tienes ${count} ${resource} disponibles.`],
+    [/^(.+?) uses? (.+?)\.$/, (name, resource) => `${name} usa ${resource}.`],
+    [/^(.+?) gains? (.+?)\.$/, (name, effect) => `${name} obtiene ${effect}.`],
+    [/^(.+?) loses? (.+?)\.$/, (name, effect) => `${name} pierde ${effect}.`],
+    [/^You can use (.+?) (\d+) times? per (short|long) rest\.$/, (resource, count, rest) => `Puedes usar ${resource} ${count} veces por descanso ${rest === "short" ? "corto" : "largo"}.`],
+    [/^(.+?) restored\.$/, (resource) => `${resource} recuperado.`],
+    [/^(.+?) is not available yet\.$/, (option) => `${option} todavía no está disponible.`],
+    [/^Requires (.+?) level (\d+)\.$/, (cls, level) => `Requiere nivel ${level} de ${cls}.`],
+    [/^You have already recorded (.+?)\.$/, (choice) => `Ya registraste ${choice}.`],
+    [/^Choose (\d+): (.+?)\.$/, (count, options) => `Elige ${count}: ${options}.`],
   ];
 
   for (const [pattern, replace] of patterns) {

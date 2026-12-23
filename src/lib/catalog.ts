@@ -163,6 +163,25 @@ export function changesFor(entry: CatalogEntry, c: Character): Change[] {
 }
 export const applyChanges = (c: Character, changes: Change[]) => changes.reduce((x, ch) => ch.apply(x), c);
 
+function trackCatalogFeatures(c: Character, entry: CatalogEntry, source: "class" | "subclass", level: number): Character {
+  const earned = (entry.traits ?? []).filter((feature) => !feature.level || (Number.parseInt(feature.level, 10) || 0) <= level);
+  if (!earned.length) return c;
+  const existing = c.sheet.classFeatures ?? [];
+  const additions = earned
+    .filter((feature) => !existing.some((current) => current.name.toLowerCase() === feature.name.toLowerCase() && current.source === source))
+    .map((feature) => ({
+      id: uid(),
+      name: feature.name,
+      source,
+      description: feature.description,
+      activation: "",
+      usesMax: 0,
+      usesCurrent: 0,
+      recharge: "none" as const,
+    }));
+  return additions.length ? { ...c, sheet: { ...c.sheet, classFeatures: [...existing, ...additions] } } : c;
+}
+
 /** Skip benefit changes whose trait (same name and kind) the character already has. */
 export function dedupeTraitChanges(c: Character, changes: Change[]): Change[] {
   const existing = new Set(c.sheet.traits.map((t) => `${t.name}||${t.kind}`));
@@ -235,6 +254,7 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
       c = applyChanges(c, levelTagged.filter(({ level: fl }) => !fl || Number.parseInt(fl, 10) <= level).map(({ ch }) => ch));
       const added = c.classes[c.classes.length - 1];
       if (added) c = { ...c, classes: [...c.classes.slice(0, -1), { ...added, level: String(level) }] };
+      c = trackCatalogFeatures(c, cls, "class", level);
   }
   // Class skill choices belong to the starting class; multiclassing into another class does not grant its initial skill choices under 2014 rules.
   for (const key of setup.classSkills ?? []) { if (SKILLS.some((skill) => skill.key === key)) c = applyChanges(c, [skillChange(key)]); }
@@ -282,6 +302,7 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
     c = applyChanges(c, tagged.filter(({ level: fl }) => !fl || Number.parseInt(fl, 10) <= extraLevel).map(({ ch }) => ch));
     const addedClass = c.classes[c.classes.length - 1];
     if (addedClass) c = { ...c, classes: [...c.classes.slice(0, -1), { ...addedClass, level: String(extraLevel), hitDie: extraEntry.hitDie }] };
+    c = trackCatalogFeatures(c, extraEntry, "class", extraLevel);
     const requiredSubclassLevel = extraClass.entry?.source === "homebrew" ? 1 : SUBCLASS_LEVELS[extraClass.name] ?? 99;
     const extraSubclass = extraClass.subclass?.trim() && extraLevel >= requiredSubclassLevel
       ? entryFor("subclass", extraClass.subclass, extraClass.subclassEntry)
@@ -295,6 +316,7 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
       });
       c = applyChanges(c, eligible.filter(({ level: featureLevel }) => !featureLevel || Number.parseInt(featureLevel, 10) <= extraLevel).map(({ ch }) => ch));
       c = { ...c, classes: c.classes.map((classEntry) => classEntry.name === extraEntry.name ? { ...classEntry, subclass: extraSubclass.name } : classEntry) };
+      c = trackCatalogFeatures(c, extraSubclass, "subclass", extraLevel);
     }
   }
   if (setup.subclass.trim() && primaryClassEntry) {
@@ -310,6 +332,7 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
       });
       c = applyChanges(c, levelTagged.filter(({ level: fl }) => !fl || Number.parseInt(fl, 10) <= level).map(({ ch }) => ch));
       c = { ...c, classes: c.classes.map((classEntry) => classEntry.name === primaryClassEntry.name ? { ...classEntry, subclass: sub.name } : classEntry) };
+      c = trackCatalogFeatures(c, sub, "subclass", level);
     }
   }
   const bg = entryFor("background", setup.background, setup.backgroundEntry);

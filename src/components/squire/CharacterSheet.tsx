@@ -58,11 +58,11 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
     return getFightingStyleEffects(character, {
       rangedWeaponAttack: category.includes("ranged"),
       meleeWeaponAttack: category.includes("melee"),
-      oneHandedMeleeWeapon: category.includes("melee") && !properties.includes("two-handed"),
+      oneHandedMeleeWeapon: category.includes("melee") && !properties.includes("two-handed") && !(properties.includes("versatile") && weaponItem?.wieldedTwoHanded === true),
       wieldingOtherWeapon: otherEquippedWeapon,
       wearingArmor: equippedItems.some((item) => getItemCatalogEntry(item)?.category === "armor"),
       offhandAttack: action.offhandAttack === true || /off[ -]?hand/i.test(action.name),
-      wieldingWithTwoHands: properties.includes("two-handed"),
+      wieldingWithTwoHands: properties.includes("two-handed") || (properties.includes("versatile") && weaponItem?.wieldedTwoHanded === true),
     });
   };
   const isEquippableItem = (item: (typeof s.items)[number]) => {
@@ -400,6 +400,16 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
                     return descriptor ? <span className="ml-2 text-sm text-muted-foreground">{descriptor}</span> : null;
                   })()}
                   {Number(item.quantity) > 1 && <span className="ml-2 text-muted-foreground">× {item.quantity}</span>}
+                  {(() => {
+                    const entry = getEquippedCatalogEntry(item);
+                    const properties = entry?.details?.find(([label]) => label.toLowerCase() === "properties")?.[1]?.toLowerCase() ?? "";
+                    return entry?.category === "weapon" && properties.includes("versatile") ? (
+                      <label className="mt-2 flex min-h-10 items-center gap-2 text-sm">
+                        <input type="checkbox" checked={item.wieldedTwoHanded === true} onChange={(event) => set({ items: s.items.map((current) => current.id === item.id ? { ...current, wieldedTwoHanded: event.target.checked } : current) })} />
+                        Wield with two hands (versatile)
+                      </label>
+                    ) : null;
+                  })()}
                 </div>
                 {item.requiresAttunement && <Button type="button" variant={item.attuned ? "default" : "outline"} className="squire-btn h-auto" aria-pressed={Boolean(item.attuned)} onClick={() => {
                   const attunedCount = s.items.filter(entry => entry.attuned && entry.id !== item.id).length;

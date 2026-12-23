@@ -22,3 +22,7 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## SRD attribution
+
+This project includes adapted material from the **Dungeons & Dragons System Reference Document 5.1** by Wizards of the Coast LLC, including text from its official Spanish edition, *Documento de referencia del sistema 5.1*. Both are made available under the [Creative Commons Attribution 4.0 International license](https://creativecommons.org/licenses/by/4.0/). Sources: [English SRD 5.1](https://dnd.wizards.com/resources/systems-reference-document) and [Spanish SRD 5.1](https://dnd.wizards.com/es/resources/systems-reference-document). Squire is an independent project and is not affiliated with or endorsed by Wizards of the Coast.

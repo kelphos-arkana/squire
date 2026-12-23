@@ -19,7 +19,7 @@ import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
 import { ammoError, consumeWeaponAmmo, equipmentCompatibilityError, synchronizeEquipmentArmor, synchronizeWeaponActions } from "@/lib/weapon-actions";
 import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, hitDieSides, synchronizeClassResources, changeClassResource, spellRecoveryLimit, applySpellSlotRecovery } from "@/lib/rest-rules";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { AdvancedCharacterTools, QuickRollButtons } from "./AdvancedCharacterTools";
+import { AdvancedCharacterTools, ConcentrationPanel, QuickRollButtons, RecentRollsPanel } from "./AdvancedCharacterTools";
 import { ClassFeatures } from "./ClassFeatures";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
@@ -140,6 +140,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       </Section>
 
       <Section title="Status">
+        <AdvancedCharacterTools character={character} onChange={onChange} />
         <Grid>
           {txt("hpCurrent", "Current hit points")}
           {txt("hpMax", "Maximum hit points")}
@@ -273,7 +274,6 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             <Button type="button" variant="outline" className="squire-btn min-h-12 w-full" onClick={() => setRestDialog(null)}>Cancel</Button>
           </DialogContent>
         </Dialog>
-        <AdvancedCharacterTools character={character} onChange={onChange} />
         <fieldset className="mt-4 border border-foreground p-3">
           <legend className="px-1 font-display text-lg font-semibold">Death saving throws</legend>
           <DeathRow label="Successes" value={s.deathSuccesses} onChange={(deathSuccesses) => set({ deathSuccesses })} />
@@ -336,6 +336,10 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             set({ spellLevels: saveSpell(s.spellLevels, sourceLevel, action) });
           }}
           onDelete={(id) => set({ spellLevels: s.spellLevels.map((level) => ({ ...level, spells: level.spells.filter((spell) => spell.id !== id) })) })} />
+        <ConcentrationPanel character={character} onChange={onChange} />
+      </Section>
+      <Section title="Recent Rolls">
+        <RecentRollsPanel character={character} />
       </Section>
 
       <Section title="Equipped">
@@ -358,6 +362,39 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
                   })()}
                   {Number(item.quantity) > 1 && <span className="ml-2 text-muted-foreground">× {item.quantity}</span>}
                 </div>
+                {item.requiresAttunement && <Button type="button" variant={item.attuned ? "default" : "outline"} className="squire-btn h-auto" aria-pressed={Boolean(item.attuned)} onClick={() => {
+                  const attunedCount = s.items.filter(entry => entry.attuned && entry.id !== item.id).length;
+                  if (!item.attuned && attunedCount >= 3) { announce("You can be attuned to a maximum of three magic items."); return; }
+                  set({ items: s.items.map(entry => entry.id === item.id ? { ...entry, attuned: !entry.attuned } : entry) });
+                  announce(item.attuned ? `${item.name} no longer attuned.` : `${item.name} attuned.`);
+                }}>{item.attuned ? "Attuned" : "Attune"}</Button>}
+                {item.maxCharges !== undefined && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={(item.charges ?? 0) <= 0} onClick={() => {
+                  const remaining = Math.max(0, (item.charges ?? 0) - 1);
+                  set({ items: s.items.map(entry => entry.id === item.id ? { ...entry, charges: remaining } : entry) });
+                  announce(`${item.name}: ${remaining} of ${item.maxCharges} charges remaining.`);
+                }}>Use charge ({item.charges ?? 0}/{item.maxCharges})</Button>}
+                {item.consumable && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={Math.max(0, Number(item.quantity || "1")) <= 0} onClick={() => {
+                  const quantity = item.quantity.trim() === "" ? 1 : Number(item.quantity);
+                  if (!Number.isSafeInteger(quantity) || quantity <= 0) { announce("The item quantity is invalid."); return; }
+                  const catalogEntry = getItemCatalogEntry(item);
+                  const text = [catalogEntry?.description, catalogEntry?.effects, ...(catalogEntry?.details ?? []).map(([label, value]) => `${label}: ${value}`), item.notes].filter(Boolean).join(" ");
+                  const formula = healingConsumableFormula(item.name, item.healingFormula) || text.match(/\b\d+d\d+(?:[+-]\d+)?\b/i)?.[0] || "";
+                  const remaining = Math.max(0, quantity - 1);
+                  if (formula) {
+                    try {
+                      const result = rollDice(formula);
+                      const currentHp = Math.max(0, Number.parseInt(s.hpCurrent, 10) || 0);
+                      const maxHp = Math.max(0, Number.parseInt(s.hpMax, 10) || 0);
+                      const newHp = Math.min(maxHp || currentHp + result.total, currentHp + result.total);
+                      set({ hpCurrent: String(newHp), items: s.items.map(entry => entry.id === item.id ? { ...entry, quantity: String(remaining) } : entry) });
+                      const dice = result.dice.flatMap(die => die.values).join(", ");
+                      announce(`${item.name}: rolled ${formula}. Dice: ${dice}. Total ${result.total}. Restored ${newHp - currentHp} hit points. ${remaining} remaining.`);
+                    } catch (error) { announce(error instanceof Error ? error.message : "Could not roll this healing item."); }
+                  } else {
+                    set({ items: s.items.map(entry => entry.id === item.id ? { ...entry, quantity: String(remaining) } : entry) });
+                    announce(`${item.name || "Consumable"} used. ${remaining} remaining.`);
+                  }
+                }}>Use</Button>}
                 <Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => set({ items: s.items.map((entry) => entry.id === item.id ? { ...entry, equipped: false } : entry) })}>
                   Unequip
                 </Button>
@@ -420,7 +457,8 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
                       const healed = Math.min(result.total, Math.max(0, maxHp - currentHp));
                       const newHp = Math.min(maxHp || currentHp + result.total, currentHp + result.total);
                       set({ hpCurrent: String(newHp), items: s.items.map(entry => entry.id === item.id ? { ...entry, quantity: String(remaining) } : entry) });
-                      announce(`${item.name}: rolled ${inferredHealing} = ${result.total}. Restored ${healed} hit points. HP ${newHp}/${maxHp || "—"}; ${remaining} remaining.`);
+                      const dice = result.dice.flatMap(die => die.values).join(", ");
+                      announce(`${item.name}: rolled ${inferredHealing}. Dice: ${dice}. Total ${result.total}. Restored ${healed} hit points. HP ${newHp}/${maxHp || "—"}; ${remaining} remaining.`);
                     } catch (error) { announce(error instanceof Error ? error.message : "Could not roll this healing item."); }
                   } else {
                     set({ items: s.items.map(entry => entry.id === item.id ? { ...entry, quantity: String(remaining) } : entry) });

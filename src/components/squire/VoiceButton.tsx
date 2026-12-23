@@ -93,10 +93,19 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     updateState("processing");
     setError("");
     setHeardTranscript(transcript);
-    setNotice(`You said: “${transcript}”`);
-
+    setNotice(voiceLanguage === "es-MX" ? `Dijiste: “${transcript}”` : `You said: “${transcript}”`);
 
     const normalizedTranscript = transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const englishCommand = /^(please|can you|could you|show|open|close|hide|display|expand|collapse|what|how|who|which|where|tell me|list|use|activate|spend|restore|recover|regain|cast|attack|roll|equip|unequip|add|remove|take|heal|prepare|end|set|mark|create|change|go to|yes|yeah|nope|cancel)\\b/;
+    const spanishCommand = /^(por favor|puedes|podrias|muestra|abre|abrir|cierra|cerrar|oculta|ocultar|despliega|desplegar|que|como|quien|cual|donde|dime|lista|usa|utiliza|activa|gasta|recupera|restaura|lanza|ataca|tira|equipar|equipa|agrega|anade|quita|elimina|recibe|cura|prepara|termina|establece|marca|crea|cambia|ve a|si|no|cancelar)\\b/;
+    if (voiceLanguage === "es-MX" && englishCommand.test(normalizedTranscript) && !spanishCommand.test(normalizedTranscript)) {
+      speak("Squire is set to Spanish. Please give the command in Spanish.");
+      return;
+    }
+    if (voiceLanguage === "en-US" && spanishCommand.test(normalizedTranscript) && !englishCommand.test(normalizedTranscript)) {
+      speak("Squire is set to English. Please give the command in English.");
+      return;
+    }
     const pendingConcentration = pendingConcentrationRef.current;
     if (pendingConcentration) {
       if (/^(yes|yeah|confirm|correct|si|confirmo|correcto)$/.test(normalizedTranscript)) {

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { uid, type Character, type ClassFeature, type ClassChoice, type ClassChoiceCategory } from "@/lib/character";
 import { Grid, TextField } from "./fields";
+import { eldritchInvocationEligibility, pactBoonDescription } from "@/lib/class-choice-rules";
 
 const CHOICES: Record<ClassChoiceCategory, string[]> = {
   "fighting-style": ["Archery", "Defense", "Dueling", "Great Weapon Fighting", "Protection", "Two-Weapon Fighting"],
@@ -20,9 +21,13 @@ export function ClassFeatures({ character, onChange }: { character: Character; o
   const [choiceCategory, setChoiceCategory] = useState<ClassChoiceCategory>("fighting-style");
   const [choiceName, setChoiceName] = useState(CHOICES["fighting-style"][0]);
   const choices = character.sheet.classChoices ?? [];
+  const selectedEligibility = choiceCategory === "invocation"
+    ? eldritchInvocationEligibility(character, choiceName)
+    : { eligible: true as const };
+  const selectedDescription = choiceCategory === "pact-boon" ? pactBoonDescription(choiceName) : "";
   const addChoice = () => {
     if (choices.some((entry) => entry.category === choiceCategory && entry.name === choiceName)) return;
-    const next: ClassChoice = { id: uid(), category: choiceCategory, name: choiceName, description: "" };
+    const next: ClassChoice = { id: uid(), category: choiceCategory, name: choiceName, description: selectedDescription };
     onChange({ ...character, sheet: { ...character.sheet, classChoices: [...choices, next] } });
   };
   const startFeat = () => setDraft({ ...emptyFeature(), source: "feat" });
@@ -47,7 +52,9 @@ export function ClassFeatures({ character, onChange }: { character: Character; o
           <div className="flex flex-col gap-1"><label className="text-sm font-semibold">Choice type</label><select className="squire-input min-h-11" value={choiceCategory} onChange={(event) => { const next = event.target.value as ClassChoiceCategory; setChoiceCategory(next); setChoiceName(CHOICES[next][0]); }}><option value="fighting-style">Fighting Style</option><option value="metamagic">Metamagic</option><option value="pact-boon">Pact Boon</option><option value="invocation">Eldritch Invocation</option></select></div>
           <div className="flex flex-col gap-1"><label className="text-sm font-semibold">Choice</label><select className="squire-input min-h-11" value={choiceName} onChange={(event) => setChoiceName(event.target.value)}>{CHOICES[choiceCategory].map((name) => <option key={name} value={name}>{name}</option>)}</select></div>
         </Grid>
-        <Button type="button" variant="outline" className="squire-btn h-auto self-start" onClick={addChoice} disabled={choices.some((entry) => entry.category === choiceCategory && entry.name === choiceName)}>Add choice</Button>
+        <Button type="button" variant="outline" className="squire-btn h-auto self-start" onClick={addChoice} disabled={!selectedEligibility.eligible || choices.some((entry) => entry.category === choiceCategory && entry.name === choiceName)}>Add choice</Button>
+        {!selectedEligibility.eligible && <p className="text-sm text-destructive" role="status">{selectedEligibility.reason}</p>}
+        {selectedDescription && <p className="text-sm text-muted-foreground">{selectedDescription}</p>}
         {choices.length ? <ul className="flex flex-col gap-2">{choices.map((choice) => <li key={choice.id} className="flex items-center justify-between gap-2 border-t border-border pt-2"><div><strong>{choice.name}</strong><p className="text-xs text-muted-foreground">{choice.category}</p></div><Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => onChange({ ...character, sheet: { ...character.sheet, classChoices: choices.filter((entry) => entry.id !== choice.id) } })}>Remove</Button></li>)}</ul> : <p className="text-sm text-muted-foreground">No class choices recorded yet.</p>}
       </fieldset>
       {features.length === 0 && <p className="text-sm text-muted-foreground">No class features or feats added yet.</p>}

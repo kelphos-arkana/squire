@@ -23,6 +23,7 @@ export function InitialSpellSelection({ classes, abilityScores, onChange, initia
     return { ...cls, ability, progress };
   }).filter((cls) => cls.progress.mode !== "none"), [classes, abilityScores]);
   const [search, setSearch] = useState("");
+  const [expandedSpellId, setExpandedSpellId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Record<string, { spellIds: string[]; cantripIds: string[]; preparedIds: string[] }>>(() => Object.fromEntries((initialSelections ?? []).map((item) => [item.className, { spellIds: item.spellIds, cantripIds: item.cantripIds, preparedIds: item.preparedIds }])));
   const selections: InitialSpellSelectionData[] = useMemo(() => casterData.map((cls) => ({
     className: cls.className,
@@ -46,6 +47,40 @@ export function InitialSpellSelection({ classes, abilityScores, onChange, initia
 
       return next;
     });
+  };
+
+  const renderSpellInfo = (entry: typeof catalog[number]) => {
+    const expanded = expandedSpellId === entry.id;
+    const panelId = `spell-info-${entry.id.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+    return (
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          className="min-h-10 shrink-0 border border-border px-3 text-xs font-semibold hover:bg-accent"
+          aria-expanded={expanded}
+          aria-controls={panelId}
+          onClick={() => setExpandedSpellId(expanded ? null : entry.id)}
+        >
+          {expanded ? "Hide information" : "ⓘ Spell information"}
+        </button>
+        {expanded && (
+          <div id={panelId} className="w-full border border-border bg-muted/30 p-3 text-sm" aria-label={`${entry.name} spell information`}>
+            <strong className="block text-base">{entry.name}</strong>
+            <p className="mt-2 whitespace-pre-line">{entry.description || "No description is available for this spell."}</p>
+            {!!entry.details?.length && (
+              <dl className="mt-3 grid gap-2">
+                {entry.details.map(([label, value]) => (
+                  <div key={label} className="grid grid-cols-[minmax(6rem,auto)_1fr] gap-2 border-t border-border pt-2">
+                    <dt className="font-semibold">{label}</dt>
+                    <dd className="whitespace-pre-line">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </div>
+        )}
+      </div>
+    );
   };
 
   useEffect(() => {
@@ -90,10 +125,13 @@ export function InitialSpellSelection({ classes, abilityScores, onChange, initia
               {mainOptions.map((entry) => {
                 const checked = choice.spellIds.includes(entry.id);
                 const disabled = !checked && choice.spellIds.length >= mainLimit;
-                return <label key={entry.id} className="flex items-center gap-2 border-b border-border py-2 text-sm">
-                  <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => update(cls.className, "spellIds", event.target.checked ? [...choice.spellIds, entry.id] : choice.spellIds.filter((id) => id !== entry.id))} />
-                  <span className="min-w-0"><strong>{entry.name}</strong><span className="ml-2 text-muted-foreground">Level {entry.spell?.level}</span></span>
-                </label>;
+                return <div key={entry.id} className="flex flex-col gap-2 border-b border-border py-2 text-sm">
+                  <div className="flex items-center gap-2">
+                    <input id={`spell-choice-${entry.id}`} type="checkbox" checked={checked} disabled={disabled} onChange={(event) => update(cls.className, "spellIds", event.target.checked ? [...choice.spellIds, entry.id] : choice.spellIds.filter((id) => id !== entry.id))} />
+                    <label htmlFor={`spell-choice-${entry.id}`} className="min-w-0 flex-1 cursor-pointer"><strong>{entry.name}</strong><span className="ml-2 text-muted-foreground">Level {entry.spell?.level}</span></label>
+                    {renderSpellInfo(entry)}
+                  </div>
+                </div>;
               })}
             </div>
             {p.mode === "spellbook" && choice.spellIds.length > 0 && (
@@ -102,10 +140,13 @@ export function InitialSpellSelection({ classes, abilityScores, onChange, initia
                 {catalog.filter((entry) => choice.spellIds.includes(entry.id) && Number(entry.spell?.level ?? 0) > 0).map((entry) => {
                   const checked = choice.preparedIds.includes(entry.id);
                   const disabled = !checked && choice.preparedIds.length >= p.preparedLimit;
-                  return <label key={entry.id} className="flex items-center gap-2 border-b border-border py-2 text-sm">
-                    <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => update(cls.className, "preparedIds", event.target.checked ? [...choice.preparedIds, entry.id] : choice.preparedIds.filter((id) => id !== entry.id))} />
-                    {entry.name}
-                  </label>;
+                  return <div key={entry.id} className="flex flex-col gap-2 border-b border-border py-2 text-sm">
+                    <div className="flex items-center gap-2">
+                      <input id={`prepared-spell-${entry.id}`} type="checkbox" checked={checked} disabled={disabled} onChange={(event) => update(cls.className, "preparedIds", event.target.checked ? [...choice.preparedIds, entry.id] : choice.preparedIds.filter((id) => id !== entry.id))} />
+                      <label htmlFor={`prepared-spell-${entry.id}`} className="min-w-0 flex-1 cursor-pointer">{entry.name}</label>
+                      {renderSpellInfo(entry)}
+                    </div>
+                  </div>;
                 })}
               </div>
             )}
@@ -114,10 +155,13 @@ export function InitialSpellSelection({ classes, abilityScores, onChange, initia
               {cantripOptions.map((entry) => {
                 const checked = choice.cantripIds.includes(entry.id);
                 const disabled = !checked && choice.cantripIds.length >= p.cantrips;
-                return <label key={entry.id} className="flex items-center gap-2 border-b border-border py-2 text-sm">
-                  <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => update(cls.className, "cantripIds", event.target.checked ? [...choice.cantripIds, entry.id] : choice.cantripIds.filter((id) => id !== entry.id))} />
-                  {entry.name}
-                </label>;
+                return <div key={entry.id} className="flex flex-col gap-2 border-b border-border py-2 text-sm">
+                  <div className="flex items-center gap-2">
+                    <input id={`cantrip-choice-${entry.id}`} type="checkbox" checked={checked} disabled={disabled} onChange={(event) => update(cls.className, "cantripIds", event.target.checked ? [...choice.cantripIds, entry.id] : choice.cantripIds.filter((id) => id !== entry.id))} />
+                    <label htmlFor={`cantrip-choice-${entry.id}`} className="min-w-0 flex-1 cursor-pointer">{entry.name}</label>
+                    {renderSpellInfo(entry)}
+                  </div>
+                </div>;
               })}
             </div>}
             {p.mode === "none" && <p className="text-sm text-muted-foreground">This class has no spell choices at this level.</p>}

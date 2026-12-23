@@ -213,6 +213,10 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
   };
   const handleTranscript = (raw: string) => {
     const text = normalize(raw);
+    const englishCommand = /^(please|can you|could you|show|open|close|what|how|who|which|where|tell me|list|use|create|new|cancel|stop|repeat|again|back|previous|information|info|options|option|help|choose|say|roll|cast|equip|add|remove|confirm|yes|no)\\b/;
+    const spanishCommand = /^(por favor|puedes|podrias|muestra|abre|cierra|que|como|quien|cual|donde|dime|lista|usa|crear|nueva|nuevo|cancelar|cancela|repite|repetir|atras|regresar|anterior|informacion|opciones|opcion|ayuda|elige|di|tira|lanza|equipa|agrega|quita|confirmar|si|no)\\b/;
+    if (language === "es-MX" && englishCommand.test(text) && !spanishCommand.test(text)) { speak("Squire is set to Spanish. Please give the command in Spanish."); return; }
+    if (language === "en-US" && spanishCommand.test(text) && !englishCommand.test(text)) { speak("Squire is set to English. Please give the command in English."); return; }
     setHeard(raw);
     setError("");
     if (!srdNoticeAccepted) {

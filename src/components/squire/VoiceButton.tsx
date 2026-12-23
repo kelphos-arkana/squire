@@ -58,6 +58,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const pendingSpellRef = useRef<SpellCommand | null>(null);
   const pendingConcentrationRef = useRef<string | null>(null);
   const pendingSpellConcentrationRef = useRef<SpellCommand | null>(null);
+  const confirmedConcentrationReplacementRef = useRef<string | null>(null);
   const pendingEmpoweredSpellRef = useRef<{ spellId: string; rerolls: number } | null>(null);
   const pendingWeaponAbilityRef = useRef<{ itemId: string; itemName: string } | null>(null);
   const lastAttackRef = useRef<string | null>(null);
@@ -102,19 +103,22 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     if (pendingConcentration) {
       if (/^(yes|yeah|confirm|correct|si|confirmo|correcto)$/.test(normalizedTranscript)) {
         pendingConcentrationRef.current = null;
-        onChange({ ...character, sheet: { ...character.sheet, concentrationSpell: pendingConcentration } });
         const pendingCast = pendingSpellConcentrationRef.current;
         pendingSpellConcentrationRef.current = null;
         if (pendingCast) {
+          confirmedConcentrationReplacementRef.current = pendingConcentration;
           pendingSpellRef.current = pendingCast;
-          speak("Concentration replaced with " + pendingConcentration + ". Say yes to confirm casting " + pendingCast.spellName + ", or no to cancel.");
+          speak("Replacement confirmed. Your current concentration will change only if the spell is successfully cast. Say yes to cast " + pendingCast.spellName + ", or no to cancel.");
         } else {
+          onChange({ ...character, sheet: { ...character.sheet, concentrationSpell: pendingConcentration } });
           speak("Concentration replaced. You are now concentrating on " + pendingConcentration + ".");
         }
         return;
       }
       if (/^(no|nope|cancel|cancelar)$/.test(normalizedTranscript)) {
         pendingConcentrationRef.current = null;
+        pendingSpellConcentrationRef.current = null;
+        confirmedConcentrationReplacementRef.current = null;
         speak("Cancelled. Your previous concentration is unchanged.");
         return;
       }
@@ -310,12 +314,14 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         const spell = entry.spell;
         const requiresConcentration = spellRequiresConcentration(spell.description ?? "");
         const currentConcentration = character.sheet.concentrationSpell ?? "";
-        if (requiresConcentration && currentConcentration && currentConcentration.toLowerCase() !== spell.name.toLowerCase()) {
+        const replacementConfirmed = confirmedConcentrationReplacementRef.current?.toLowerCase() === spell.name.toLowerCase();
+        if (requiresConcentration && currentConcentration && currentConcentration.toLowerCase() !== spell.name.toLowerCase() && !replacementConfirmed) {
           pendingSpellConcentrationRef.current = pendingSpell;
           pendingConcentrationRef.current = spell.name;
-          speak("You are already concentrating on " + currentConcentration + ". Replace it with " + spell.name + "? Say yes to replace it, or no to cancel casting. No spell slot has been spent.");
+          speak("You are already concentrating on " + currentConcentration + ". Replace it with " + spell.name + "? Say yes to confirm replacement, or no to cancel casting. No spell slot has been spent.");
           return;
         }
+        if (replacementConfirmed) confirmedConcentrationReplacementRef.current = null;
         const mode = spell.rollMode ?? "neither";
         const metamagicName = pendingSpell.metamagicName;
         const metamagicCost = metamagicName ? metamagicPointCost(metamagicName, entry.level) : null;
@@ -456,7 +462,8 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       }
       if (/^(no|nope|cancel|cancelar)$/.test(answer)) {
         pendingSpellRef.current = null;
-        speak("Cancelled. The spell was not cast.");
+        confirmedConcentrationReplacementRef.current = null;
+        speak("Cancelled. The spell was not cast and your previous concentration remains.");
         return;
       }
       speak("Please say yes to confirm or no to cancel.");

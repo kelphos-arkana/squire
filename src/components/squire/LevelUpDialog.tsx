@@ -271,6 +271,27 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
       if (additions.length) next = { ...next, sheet: { ...next.sheet, traits: [...next.sheet.traits, ...additions.map((trait) => ({ id: uid(), name: trait.name, kind: "Subclass feature", description: trait.description, ...(trait.level ? { level: trait.level } : {}), origin: { source: subclassEntry!.source, entryId: subclassEntry!.id } }))] } };
     }
 
+    const earnedFeatureTrackers = [
+      ...classFeaturesEarned.map((feature) => ({ ...feature, source: "class" as const })),
+      ...subclassFeaturesEarned.map((feature) => ({ ...feature, source: "subclass" as const })),
+    ];
+    if (earnedFeatureTrackers.length) {
+      const existingFeatures = next.sheet.classFeatures ?? [];
+      const additions = earnedFeatureTrackers
+        .filter((feature) => !existingFeatures.some((existing) => existing.name.toLowerCase() === feature.name.toLowerCase() && existing.source === feature.source))
+        .map((feature) => ({
+          id: uid(),
+          name: feature.name,
+          source: feature.source,
+          description: feature.description,
+          activation: "",
+          usesMax: 0,
+          usesCurrent: 0,
+          recharge: "none" as const,
+        }));
+      if (additions.length) next = { ...next, sheet: { ...next.sheet, classFeatures: [...existingFeatures, ...additions] } };
+    }
+
     if (needsSpellSelection) {
       const chosenEntries = classSpellEntries.filter((entry) => selectedSpellIds.includes(entry.id) || selectedCantripIds.includes(entry.id));
       let levels = next.sheet.spellLevels.map((level) => ({ ...level, spells: [...level.spells] }));

@@ -199,7 +199,7 @@ export function applyInitialSetup(base: Character, setup: InitialSetup): Charact
   // made the final confirmation unnecessarily expensive on larger homebrew collections.
   const catalogEntries = allEntries(homebrewStore.list());
   const entryFor = (category: CategoryId, value: string, customEntry?: CatalogEntry): CatalogEntry | undefined => {
-    if (value.startsWith("custom:") && customEntry && customEntry.name.trim()) return { ...customEntry, category };
+    if (customEntry && customEntry.name.trim() && (value.startsWith("custom:") || customEntry.name.trim() === value.trim())) return { ...customEntry, category };
     if (value.startsWith("custom:")) {
       const n = value.slice("custom:".length).trim();
       return n ? custom(category, n) : undefined;

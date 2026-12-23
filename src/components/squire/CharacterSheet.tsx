@@ -59,7 +59,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       oneHandedMeleeWeapon: category.includes("melee") && !properties.includes("two-handed"),
       wieldingOtherWeapon: otherEquippedWeapon,
       wearingArmor: equippedItems.some((item) => getItemCatalogEntry(item)?.category === "armor"),
-      offhandAttack: /off[ -]?hand/i.test(action.name),
+      offhandAttack: action.offhandAttack === true || /off[ -]?hand/i.test(action.name),
       wieldingWithTwoHands: properties.includes("two-handed"),
     });
   };

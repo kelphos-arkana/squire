@@ -47,7 +47,7 @@ export interface RollHistoryEntry { id: string; label: string; die: number; modi
 export interface Dnd5eSheet {
   background: string; race: string; alignment: string; xp: string; trackCarryingCapacity?: boolean;
   hpCurrent: string; hpMax: string; hpTemp: string; ac: string; speed: string; initiative: string;
-  hitDice: string; hitDiceRemaining?: Record<string, number>; classResources?: ClassResource[]; conditions: string; activeConditions?: string[]; exhaustionLevel?: number; concentrationSpell?: string; rollHistory?: RollHistoryEntry[]; proficiency: string; passivePerception: string; inspiration: boolean;
+  hitDice: string; hitDiceRemaining?: Record<string, number>; classResources?: ClassResource[]; conditions: string; activeConditions?: string[]; exhaustionLevel?: number; concentrationSpell?: string; mageArmorActive?: boolean; rollHistory?: RollHistoryEntry[]; proficiency: string; passivePerception: string; inspiration: boolean;
   deathSuccesses: number; deathFailures: number;
   abilities: Record<AbilityKey, { score: string; mod: string }>;
   saves: Record<AbilityKey, { value: string; proficient: boolean }>;
@@ -84,7 +84,7 @@ export function emptySheet(): Dnd5eSheet {
   for (const a of ABILITIES) { abilities[a.key] = { score: "10", mod: "+0" }; saves[a.key] = { value: "+0", proficient: false }; }
   return {
     background: "", race: "", alignment: "", xp: "0",
-    hpCurrent: "", hpMax: "", hpTemp: "0", ac: "", speed: "", initiative: "+0", hitDice: "", conditions: "", activeConditions: [], exhaustionLevel: 0, concentrationSpell: "", rollHistory: [],
+    hpCurrent: "", hpMax: "", hpTemp: "0", ac: "", speed: "", initiative: "+0", hitDice: "", conditions: "", activeConditions: [], exhaustionLevel: 0, concentrationSpell: "", mageArmorActive: false, rollHistory: [],
     proficiency: "+2", passivePerception: "10", inspiration: false, deathSuccesses: 0, deathFailures: 0,
     abilities, saves,
     skills: Object.fromEntries(SKILLS.map((s) => [s.key, { value: "+0", proficient: false }])),

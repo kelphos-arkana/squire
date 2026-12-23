@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newCharacter } from "@/lib/character";
-import { answerCharacterQuestion, parseAbilityRollCommand, parseSkillCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, parseAbilityRollCommand, parseSimpleDiceCommand, parseSkillCommand } from "@/lib/voice-assistant";
 
 function character() {
   const result = newCharacter({ name: "Test", image: "" });
@@ -114,4 +114,25 @@ describe("spoken questions about additional combat stats", () => {
     c.sheet.currency.gp = "42";
     expect(answerCharacterQuestion(c, "How much gold do I have?")).toEqual({ text: "You have 42 gold pieces." });
   });
+});
+
+
+describe("simple spoken dice rolls", () => {
+  it.each([
+    ["Lanza un d20", "d20"],
+    ["Lanza 2 d4", "2d4"],
+    ["Roll a d20", "d20"],
+    ["Roll 2d6", "2d6"],
+    ["Tira dos dados de seis", "2d6"],
+    ["Lanza 2d8+3", "2d8+3"],
+  ])("recognizes %s", (transcript, expression) => {
+    expect(parseSimpleDiceCommand(transcript)).toEqual({ expression });
+  });
+
+  it.each(["Tira atletismo", "Lanza por fuerza", "Roll for initiative", "Roll a fireball"])(
+    "does not treat character actions as generic dice: %s",
+    (transcript) => {
+      expect(parseSimpleDiceCommand(transcript)).toBeNull();
+    },
+  );
 });

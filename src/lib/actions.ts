@@ -5,6 +5,7 @@ export type RollMode = "attack" | "save" | "both" | "neither";
 export interface Action {
   id: string;
   name: string;
+  sourceItemId?: string;
   level: string;
   castingAttribute: string;
   attackDie: string;

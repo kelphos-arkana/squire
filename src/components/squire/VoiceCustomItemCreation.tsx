@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { localizeVoiceMessage } from "@/lib/voice-localization";
 import type { CatalogEntry, CategoryId } from "@/lib/catalog";
 import { uid } from "@/lib/character";
 
@@ -58,9 +59,10 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
   const spanish = language === "es-MX";
   const prompt = (spanish ? spanishPrompts : prompts)[step];
   const speak = (message: string) => {
+    const localizedMessage = localizeVoiceMessage(message, language);
     if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(message); utterance.lang = language; window.speechSynthesis.speak(utterance);
+    const utterance = new SpeechSynthesisUtterance(localizedMessage); utterance.lang = language; window.speechSynthesis.speak(utterance);
   };
   const information = () => {
     const messages: Record<Step, string> = {
@@ -87,6 +89,10 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
   };
   const handleTranscript = (raw: string) => {
     const value = normalize(raw);
+    const englishCommand = /^(please|can you|could you|show|open|close|what|how|who|which|where|tell me|list|use|create|new|cancel|stop|repeat|again|back|previous|information|info|options|option|help|choose|say|roll|cast|equip|add|remove|confirm|yes|no)\\b/;
+    const spanishCommand = /^(por favor|puedes|podrias|muestra|abre|cierra|que|como|quien|cual|donde|dime|lista|usa|crear|nueva|nuevo|cancelar|cancela|repite|repetir|atras|regresar|anterior|informacion|opciones|opcion|ayuda|elige|di|tira|lanza|equipa|agrega|quita|confirmar|si|no)\\b/;
+    if (spanish && englishCommand.test(value) && !spanishCommand.test(value)) { speak("Squire is set to Spanish. Please give the command in Spanish."); return; }
+    if (!spanish && spanishCommand.test(value) && !englishCommand.test(value)) { speak("Squire is set to English. Please give the command in English."); return; }
     if (/^(information|info|informacion)$/.test(value)) { information(); return; }
     if (/^(options|option|opciones|opcion)$/.test(value)) { showOptions(); return; }
     if (/^(repeat|again|repite|repetir)$/.test(value)) { speak(prompt); return; }

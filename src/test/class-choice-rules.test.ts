@@ -75,7 +75,7 @@ describe("Metamagic costs", () => {
   });
 });
 
-import { eldritchInvocationEligibility, pactBoonDescription } from "@/lib/class-choice-rules";
+import { classChoiceEligibility, eldritchInvocationEligibility, pactBoonDescription, spendMetamagicPoints } from "@/lib/class-choice-rules";
 
 describe("Pact Boons and Eldritch Invocation prerequisites", () => {
   it("describes the three SRD Pact Boons", () => {
@@ -99,5 +99,34 @@ describe("Pact Boons and Eldritch Invocation prerequisites", () => {
       id: "blade", category: "pact-boon", name: "Pact of the Blade", description: "",
     });
     expect(eldritchInvocationEligibility(character, "Thirsting Blade").eligible).toBe(true);
+  });
+});
+
+
+describe("Class choice eligibility and resource spending", () => {
+  it("requires the correct class level for styles, Metamagic and Pact Boons", () => {
+    const character = newCharacter({ name: "Adventurer", image: "" });
+    expect(classChoiceEligibility(character, "fighting-style", "Defense").eligible).toBe(false);
+    character.classes = [{ id: "fighter", name: "Fighter", level: "1" }];
+    expect(classChoiceEligibility(character, "fighting-style", "Defense").eligible).toBe(true);
+    expect(classChoiceEligibility(character, "metamagic", "Quickened Spell").eligible).toBe(false);
+    character.classes.push({ id: "sorcerer", name: "Sorcerer", level: "3" });
+    expect(classChoiceEligibility(character, "metamagic", "Quickened Spell").eligible).toBe(true);
+    expect(classChoiceEligibility(character, "pact-boon", "Pact of the Tome").eligible).toBe(false);
+    character.classes.push({ id: "warlock", name: "Warlock", level: "3" });
+    expect(classChoiceEligibility(character, "pact-boon", "Pact of the Tome").eligible).toBe(true);
+  });
+
+  it("spends Sorcery Points only when enough are available", () => {
+    const character = characterWithChoices(["Quickened Spell"]);
+    character.sheet.classResources = [{
+      id: "sorcery", classId: "sorcerer", className: "Sorcerer",
+      name: "Sorcery Points", current: 3, max: 3, recharge: "long",
+    }];
+    const result = spendMetamagicPoints(character, "Quickened Spell");
+    expect(result.spent).toBe(2);
+    expect(result.character.sheet.classResources?.[0].current).toBe(1);
+    expect(character.sheet.classResources[0].current).toBe(3);
+    expect(() => spendMetamagicPoints(result.character, "Quickened Spell")).toThrow("Not enough Sorcery Points.");
   });
 });

@@ -118,6 +118,35 @@ const spokenNumbers: Record<string, number> = {
   once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20,
 };
 
+export type SimpleDiceCommand = { expression: string };
+
+export function parseSimpleDiceCommand(transcript: string): SimpleDiceCommand | null {
+  let query = normalize(transcript)
+    .replace(/^(please|por favor)\s+/, "")
+    .replace(/^(?:roll|throw|tira|tirar|lanza|lanzar|haz|hacer|realiza|realizar)\s+/, "")
+    .replace(/^(?:a|an|the|un|una|unos|unas|los|las)\s+/, "")
+    .replace(/^(?:dice|die|dados?|tirada(?: de dados?)?|de)\s+/, "")
+    .trim();
+
+  // Natural spoken forms: "two d six", "2 d 6", and "dos dados de seis".
+  query = query.replace(/\b(dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|two|three|four|five|six|seven|eight|nine|ten|one|uno|una)\s+dados?\s+de\s+(diez|veinte|cien|four|six|eight|ten|twelve|twenty|hundred|\d+)\b/g, (_match, count, sides) => {
+    const numbers: Record<string, string> = {
+      one: "1", uno: "1", una: "1", two: "2", dos: "2", three: "3", tres: "3",
+      four: "4", cuatro: "4", five: "5", cinco: "5", six: "6", seis: "6",
+      seven: "7", siete: "7", eight: "8", ocho: "8", nine: "9", nueve: "9", ten: "10", diez: "10",
+      twelve: "12", twenty: "20", veinte: "20", hundred: "100", cien: "100",
+    };
+    return (numbers[count] ?? count) + "d" + (numbers[sides] ?? sides);
+  });
+  const numbers: Record<string, string> = {};
+  for (const [word, value] of Object.entries(spokenNumbers)) numbers[word] = String(value);
+  query = query.replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte)\s+d\s*(\d+)\b/g, (_match, count, sides) => (numbers[count] ?? count) + "d" + sides);
+  query = query.replace(/\b(\d+)\s+d\s*(\d+)\b/g, "$1d$2");
+  if (!/^(?:\d*)d\d+(?:[+-](?:\d*d\d+|\d+(?:\.\d+)?))*$/.test(query)) return null;
+  return { expression: query };
+}
+
+
 // Common speech-recognition substitutions for D&D inventory vocabulary.
 // Aliases only resolve to items that already exist in the backpack.
 const itemSpeechAliases: Record<string, string> = {

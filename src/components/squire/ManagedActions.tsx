@@ -209,7 +209,7 @@ function ActionEditor({
 }) {
   const [draft, setDraft] = useState(initial);
   const id = useId();
-  const field = (key: Exclude<keyof Action, "rollMode" | "offhandAttack">, label: string, multiline = false) => (
+  const field = (key: Exclude<keyof Action, "rollMode" | "offhandAttack" | "sourceItemId">, label: string, multiline = false) => (
     <TextField
       label={label}
       value={draft[key]}

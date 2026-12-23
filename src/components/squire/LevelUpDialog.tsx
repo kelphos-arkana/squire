@@ -105,13 +105,16 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
     "fighting-style": ["Archery", "Defense", "Dueling", "Great Weapon Fighting", "Protection", "Two-Weapon Fighting"],
     metamagic: ["Careful Spell", "Distant Spell", "Empowered Spell", "Extended Spell", "Heightened Spell", "Quickened Spell", "Subtle Spell", "Twinned Spell"],
     "pact-boon": ["Pact of the Chain", "Pact of the Blade", "Pact of the Tome"],
-    invocation: ["Agonizing Blast", "Armor of Shadows", "Beast Speech", "Beguiling Influence", "Book of Ancient Secrets", "Devil’s Sight", "Eldritch Sight", "Eldritch Spear", "Eyes of the Rune Keeper", "Fiendish Vigor", "Mask of Many Faces", "Misty Visions", "Repelling Blast", "Thirsting Blade", "Voice of the Chain Master", "Whispers of the Grave"],
+    invocation: ["Agonizing Blast", "Armor of Shadows", "Beast Speech", "Beguiling Influence", "Book of Ancient Secrets", "Devil's Sight", "Eldritch Sight", "Eldritch Spear", "Eyes of the Rune Keeper", "Fiendish Vigor", "Mask of Many Faces", "Misty Visions", "Repelling Blast", "Thirsting Blade", "Voice of the Chain Master", "Whispers of the Grave"],
   };
   const eligibleLevelUpChoices = levelUpChoiceCategory
     ? classChoiceOptions[levelUpChoiceCategory].filter((name) =>
         !(character.sheet.classChoices ?? []).some((choice) => choice.category === levelUpChoiceCategory && choice.name.toLowerCase() === name.toLowerCase())
         && classChoiceEligibility(previewCharacter, levelUpChoiceCategory, name).eligible)
     : [];
+  useEffect(() => {
+    setSelectedClassChoices([]);
+  }, [targetId, newClassName, levelUpChoiceCategory, levelUpChoiceCount]);
   const featEntries = entries.filter((entry) => entry.category === "feat");
   const selectedFeatEntry = featEntries.find((entry) => entry.name === featName);
   const featEligibility = featPrerequisiteEligibility(character, selectedFeatEntry?.description ?? selectedFeatEntry?.notes ?? "");

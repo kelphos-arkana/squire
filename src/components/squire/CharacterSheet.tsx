@@ -405,7 +405,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       </Section>
 
       <Section title="Backpack">
-        <Button type="button" className="squire-btn mb-4 w-full" onClick={() => window.dispatchEvent(new CustomEvent("squire:new-custom-item"))}>New Item</Button>
+        <Button type="button" className="squire-btn mb-4 w-full" onClick={() => window.dispatchEvent(new CustomEvent("squire:new-custom-item", { detail: { manual: true } }))}>New Item</Button>
         <fieldset className="mb-4 border border-border p-3">
           <legend className="px-1 font-display text-lg font-semibold">Carrying capacity</legend>
           <label className="flex min-h-11 items-center gap-2 text-sm">
@@ -447,7 +447,9 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
                 }}>{item.attuned ? "Attuned" : "Attune"}</Button>}
                 {item.maxCharges !== undefined && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={(item.charges ?? 0) <= 0} onClick={() => set({ items: s.items.map(entry => entry.id === item.id ? { ...entry, charges: Math.max(0, (entry.charges ?? 0) - 1) } : entry) })}>Use charge ({item.charges ?? 0}/{item.maxCharges})</Button>}
                 {item.consumable && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={!validQuantity || quantity <= 0} onClick={() => {
-                  const inferredHealing = healingConsumableFormula(item.name, item.healingFormula);
+                  const catalogEntry = getItemCatalogEntry(item);
+                  const catalogText = [catalogEntry?.description, catalogEntry?.effects, ...(catalogEntry?.details ?? []).map(([label, value]) => `${label}: ${value}`), item.notes].filter(Boolean).join(" ");
+                  const inferredHealing = healingConsumableFormula(item.name, item.healingFormula) || catalogText.match(/\b\d+d\d+(?:[+-]\d+)?\b/i)?.[0] || "";
                   const remaining = Math.max(0, quantity - 1);
                   if (inferredHealing) {
                     try {

@@ -56,6 +56,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const pendingAttackRef = useRef<AttackCommand | null>(null);
   const pendingSpellRef = useRef<SpellCommand | null>(null);
   const pendingConcentrationRef = useRef<string | null>(null);
+  const pendingSpellConcentrationRef = useRef<SpellCommand | null>(null);
   const pendingWeaponAbilityRef = useRef<{ itemId: string; itemName: string } | null>(null);
   const lastAttackRef = useRef<string | null>(null);
   const lastSpellRef = useRef<string | null>(null);
@@ -100,7 +101,14 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       if (/^(yes|yeah|confirm|correct|si|confirmo|correcto)$/.test(normalizedTranscript)) {
         pendingConcentrationRef.current = null;
         onChange({ ...character, sheet: { ...character.sheet, concentrationSpell: pendingConcentration } });
-        speak("Concentration replaced. You are now concentrating on " + pendingConcentration + ".");
+        const pendingCast = pendingSpellConcentrationRef.current;
+        pendingSpellConcentrationRef.current = null;
+        if (pendingCast) {
+          pendingSpellRef.current = pendingCast;
+          speak("Concentration replaced with " + pendingConcentration + ". Say yes to confirm casting " + pendingCast.spellName + ", or no to cancel.");
+        } else {
+          speak("Concentration replaced. You are now concentrating on " + pendingConcentration + ".");
+        }
         return;
       }
       if (/^(no|nope|cancel|cancelar)$/.test(normalizedTranscript)) {
@@ -279,6 +287,14 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           return;
         }
         const spell = entry.spell;
+        const requiresConcentration = /\\bconcentration\\b/i.test(spell.description ?? "");
+        const currentConcentration = character.sheet.concentrationSpell ?? "";
+        if (requiresConcentration && currentConcentration && currentConcentration.toLowerCase() !== spell.name.toLowerCase()) {
+          pendingSpellConcentrationRef.current = pendingSpell;
+          pendingConcentrationRef.current = spell.name;
+          speak("You are already concentrating on " + currentConcentration + ". Replace it with " + spell.name + "? Say yes to replace it, or no to cancel casting. No spell slot has been spent.");
+          return;
+        }
         const mode = spell.rollMode ?? "neither";
         const baseLevel = pendingSpell.spellLevel;
         let slotToSpend: { type: "regular" | "pact"; level: number } | null = null;
@@ -324,24 +340,25 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           }
         }
         const spendSlot = () => {
-          if (!slotToSpend) return;
-          if (slotToSpend.type === "regular") {
-            const levels = character.sheet.spellLevels.map((level, index) =>
-              index === slotToSpend!.level
-                ? { ...level, current: String(Math.max(0, (Number.parseInt(level.current, 10) || 0) - 1)) }
-                : level,
-            );
-            onChange({ ...character, sheet: { ...character.sheet, spellLevels: levels } });
-          } else {
-            const pact = character.sheet.pactSlots ?? { level: String(slotToSpend.level), max: "0", current: "0" };
-            onChange({
-              ...character,
-              sheet: {
-                ...character.sheet,
-                pactSlots: { ...pact, current: String(Math.max(0, (Number.parseInt(pact.current, 10) || 0) - 1)) },
-              },
-            });
+          let nextSheet = { ...character.sheet };
+          if (slotToSpend?.type === "regular") {
+            nextSheet = {
+              ...nextSheet,
+              spellLevels: nextSheet.spellLevels.map((level, index) =>
+                index === slotToSpend!.level
+                  ? { ...level, current: String(Math.max(0, (Number.parseInt(level.current, 10) || 0) - 1)) }
+                  : level,
+              ),
+            };
+          } else if (slotToSpend?.type === "pact") {
+            const pact = nextSheet.pactSlots ?? { level: String(slotToSpend.level), max: "0", current: "0" };
+            nextSheet = {
+              ...nextSheet,
+              pactSlots: { ...pact, current: String(Math.max(0, (Number.parseInt(pact.current, 10) || 0) - 1)) },
+            };
           }
+          if (requiresConcentration) nextSheet = { ...nextSheet, concentrationSpell: spell.name };
+          onChange({ ...character, sheet: nextSheet });
         };
         const slotNote = slotToSpend
           ? " Using " + (slotToSpend.type === "pact" ? "Pact Magic" : "a") + " level " + slotToSpend.level + " slot."

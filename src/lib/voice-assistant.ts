@@ -294,6 +294,7 @@ export type SpellCommand = {
   spellLevel: number;
   requestedSlotLevel: number | null;
   requestedPactSlot: boolean;
+  metamagicName?: string;
 };
 
 const spokenLevel = (value: string): number | null => {
@@ -310,6 +311,12 @@ export function parseSpellCommand(character: Character, transcript: string): Spe
   let requested = castMatch[1];
   let requestedSlotLevel: number | null = null;
   let requestedPactSlot = false;
+  let metamagicName: string | undefined;
+  const metamagicMatch = requested.match(/\s+(?:with|using|con)\s+(careful|distant|empowered|extended|heightened|quickened|subtle|twinned)\s+spell$/);
+  if (metamagicMatch) {
+    metamagicName = metamagicMatch[1]!.replace(/^./, (letter) => letter.toUpperCase()) + " Spell";
+    requested = requested.slice(0, metamagicMatch.index).trim();
+  }
   const slotMatch = requested.match(/\s+(?:using|with|at|usando|con|utilizando)\s+(?:a\s+)?(?:level\s+)?([a-z0-9]+)\s+(?:level\s+)?(?:spell\s+)?(pact(?:\s+magic)?\s+)?slot(?:s)?$/);
   if (slotMatch) {
     requestedSlotLevel = spokenLevel(slotMatch[1]);
@@ -336,6 +343,7 @@ export function parseSpellCommand(character: Character, transcript: string): Spe
     spellLevel: found.level,
     requestedSlotLevel,
     requestedPactSlot,
+    ...(metamagicName ? { metamagicName } : {}),
   } : null;
 }
 

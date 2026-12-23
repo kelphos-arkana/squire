@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ABILITIES, uid, type AbilityKey, type Character, type ClassEntry } from "@/lib/character";
+import { ABILITIES, uid, type AbilityKey, type Character, type ClassChoice, type ClassChoiceCategory, type ClassEntry } from "@/lib/character";
 import { allEntries, homebrewStore } from "@/lib/catalog";
 import { SUBCLASS_LEVELS } from "@/lib/srd";
 import { calculateSpellSlots, synchronizeSpellSlots } from "@/lib/spell-slots";
 import { abilityModifier } from "@/lib/statistics";
 import { getSpellcastingProgress } from "@/lib/spell-progression";
 import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
-import { featPrerequisiteEligibility } from "@/lib/class-choice-rules";
+import { classChoiceEligibility, featPrerequisiteEligibility, pactBoonDescription } from "@/lib/class-choice-rules";
 
 const ASI_LEVELS: Record<string, number[]> = {
   Barbarian: [4, 8, 12, 16, 19], Bard: [4, 8, 12, 16, 19], Cleric: [4, 8, 12, 16, 19],
@@ -42,6 +42,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
   const [asiAmount, setAsiAmount] = useState<"2" | "1+1">("2");
   const [featName, setFeatName] = useState("");
   const [customFeatName, setCustomFeatName] = useState("");
+  const [selectedClassChoices, setSelectedClassChoices] = useState<string[]>([]);
   const [spellSearch, setSpellSearch] = useState("");
   const [selectedSpellIds, setSelectedSpellIds] = useState<string[]>([]);
   const [selectedCantripIds, setSelectedCantripIds] = useState<string[]>([]);
@@ -60,6 +61,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
     setAsiAmount("2");
     setFeatName("");
     setCustomFeatName("");
+    setSelectedClassChoices([]);
     setSpellSearch("");
     setSelectedSpellIds([]);
     setSelectedCantripIds([]);
@@ -86,6 +88,30 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
   const subclassLevel = SUBCLASS_LEVELS[className] ?? (availableSubclasses.length ? 1 : 99);
   const needsSubclass = availableSubclasses.length > 0 && newClassLevel >= subclassLevel && (!targetClass?.subclass || isNewClass);
   const asiDue = (ASI_LEVELS[className] ?? []).includes(newClassLevel);
+  const levelUpChoiceCategory: ClassChoiceCategory | null =
+    className === "Fighter" && (newClassLevel === 1 || newClassLevel === 10) ? "fighting-style"
+      : (className === "Paladin" || className === "Ranger") && newClassLevel === 2 ? "fighting-style"
+      : className === "Sorcerer" && [3, 10, 17].includes(newClassLevel) ? "metamagic"
+      : className === "Warlock" && newClassLevel === 3 ? "pact-boon"
+      : className === "Warlock" && [2, 5, 7, 9, 12, 15, 18].includes(newClassLevel) ? "invocation"
+      : null;
+  const levelUpChoiceCount = levelUpChoiceCategory === "invocation" && newClassLevel === 2 ? 2
+    : levelUpChoiceCategory === "metamagic" && newClassLevel === 3 ? 2 : levelUpChoiceCategory ? 1 : 0;
+  const previewClasses = isNewClass
+    ? [...character.classes, { id: "level-up-preview", name: className, level: String(newClassLevel) }]
+    : character.classes.map((entry) => entry.id === targetId ? { ...entry, level: String(newClassLevel) } : entry);
+  const previewCharacter = { ...character, classes: previewClasses };
+  const classChoiceOptions: Record<ClassChoiceCategory, string[]> = {
+    "fighting-style": ["Archery", "Defense", "Dueling", "Great Weapon Fighting", "Protection", "Two-Weapon Fighting"],
+    metamagic: ["Careful Spell", "Distant Spell", "Empowered Spell", "Extended Spell", "Heightened Spell", "Quickened Spell", "Subtle Spell", "Twinned Spell"],
+    "pact-boon": ["Pact of the Chain", "Pact of the Blade", "Pact of the Tome"],
+    invocation: ["Agonizing Blast", "Armor of Shadows", "Beast Speech", "Beguiling Influence", "Book of Ancient Secrets", "Devil’s Sight", "Eldritch Sight", "Eldritch Spear", "Eyes of the Rune Keeper", "Fiendish Vigor", "Mask of Many Faces", "Misty Visions", "Repelling Blast", "Thirsting Blade", "Voice of the Chain Master", "Whispers of the Grave"],
+  };
+  const eligibleLevelUpChoices = levelUpChoiceCategory
+    ? classChoiceOptions[levelUpChoiceCategory].filter((name) =>
+        !(character.sheet.classChoices ?? []).some((choice) => choice.category === levelUpChoiceCategory && choice.name.toLowerCase() === name.toLowerCase())
+        && classChoiceEligibility(previewCharacter, levelUpChoiceCategory, name).eligible)
+    : [];
   const featEntries = entries.filter((entry) => entry.category === "feat");
   const selectedFeatEntry = featEntries.find((entry) => entry.name === featName);
   const featEligibility = featPrerequisiteEligibility(character, selectedFeatEntry?.description ?? selectedFeatEntry?.notes ?? "");
@@ -126,7 +152,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
     setReplaceSpellId("");
     setSpellSearch("");
   }, [targetId, newClassName, open, character.id]);
-  const steps = ["Class", "Hit points", ...(needsSubclass ? ["Subclass"] : []), ...(asiDue ? ["ASI / Feat"] : []), "Features & magic", ...(needsSpellSelection ? ["Spell selection"] : []), "Confirm"];
+  const steps = ["Class", "Hit points", ...(needsSubclass ? ["Subclass"] : []), ...(asiDue ? ["ASI / Feat"] : []), ...(levelUpChoiceCategory ? ["Class choices"] : []), "Features & magic", ...(needsSpellSelection ? ["Spell selection"] : []), "Confirm"];
   const actualStep = Math.min(step, steps.length - 1);
   const currentStepName = steps[actualStep];
   useEffect(() => {
@@ -141,6 +167,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
       const second = num(character.sheet.abilities[asiSecond].score, 10);
       return asiAmount === "2" ? first <= 18 : asiFirst !== asiSecond && first <= 19 && second <= 19;
     }
+    if (steps[actualStep] === "Class choices") return selectedClassChoices.length === levelUpChoiceCount;
     if (steps[actualStep] === "Spell selection") {
       if (spellProgress.mode === "prepared") return selectedSpellIds.length <= spellProgress.preparedLimit && selectedCantripIds.length === newCantripCount;
       return selectedSpellIds.length === requiredSpellCount && selectedCantripIds.length === newCantripCount;
@@ -164,6 +191,16 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
       classes: isNewClass ? [...character.classes, selectedClass] : character.classes.map((entry) => entry.id === targetId ? selectedClass : entry),
       level: String(nextTotalLevel),
     };
+
+    if (levelUpChoiceCategory && selectedClassChoices.length === levelUpChoiceCount) {
+      const additions: ClassChoice[] = selectedClassChoices.map((name) => ({
+        id: uid(),
+        category: levelUpChoiceCategory,
+        name,
+        description: levelUpChoiceCategory === "pact-boon" ? pactBoonDescription(name) : "",
+      }));
+      next = { ...next, sheet: { ...next.sheet, classChoices: [...(next.sheet.classChoices ?? []), ...additions] } };
+    }
 
     const gainedRoll = firstCharacterLevel ? dieSides(hitDie) : hpMethod === "rolled" ? (hpRoll ?? rollDie(hitDie)) : averageDie(hitDie);
     const hpGain = Math.max(1, gainedRoll + conMod);
@@ -416,6 +453,22 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
           {asiMode === "feat" && featEntries.length === 0 && <p className="text-sm text-muted-foreground">No catalog feats are available; you can enter a custom feat name.</p>}
         </div>}
 
+        {steps[actualStep] === "Class choices" && levelUpChoiceCategory && <div className="flex flex-col gap-3">
+          <div className="border border-border p-3">
+            <strong>{levelUpChoiceCategory === "fighting-style" ? "Fighting Style" : levelUpChoiceCategory === "metamagic" ? "Metamagic" : levelUpChoiceCategory === "pact-boon" ? "Pact Boon" : "Eldritch Invocations"}</strong>
+            <p className="mt-1 text-sm text-muted-foreground">Choose {levelUpChoiceCount} option{levelUpChoiceCount === 1 ? "" : "s"} for {className} level {newClassLevel}. Choices are checked against your class level and recorded on your character.</p>
+          </div>
+          <ul className="flex flex-col gap-2">
+            {eligibleLevelUpChoices.map((name) => <li key={name} className="border-b border-border py-2">
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-1" checked={selectedClassChoices.includes(name)} disabled={!selectedClassChoices.includes(name) && selectedClassChoices.length >= levelUpChoiceCount} onChange={(event) => setSelectedClassChoices((current) => event.target.checked ? [...current, name] : current.filter((entry) => entry !== name))} />
+                <span><strong>{name}</strong>{levelUpChoiceCategory === "pact-boon" && <span className="block text-muted-foreground">{pactBoonDescription(name)}</span>}</span>
+              </label>
+            </li>)}
+          </ul>
+          {eligibleLevelUpChoices.length === 0 && <p className="text-sm text-destructive">No eligible options are available. Check the character's recorded prerequisites and existing choices.</p>}
+          <p className="text-sm font-semibold" role="status">Selected: {selectedClassChoices.length} / {levelUpChoiceCount}</p>
+        </div>}
         {actualStep === steps.indexOf("Features & magic") && <div className="flex flex-col gap-3">
           <div className="border border-border p-3"><strong>Class features</strong>
             {classFeaturesEarned.length || subclassFeaturesEarned.length ? <ul className="mt-2 list-disc pl-5 text-sm">{classFeaturesEarned.map((feature) => <li key={"class-" + feature.name}>{feature.name}</li>)}{subclassFeaturesEarned.map((feature) => <li key={"subclass-" + feature.name}>{feature.name} (subclass)</li>)}</ul> : <p className="text-sm text-muted-foreground">No new level-tagged features are present in this class's catalog entry. Add any missing table-specific or homebrew features in Traits & Abilities.</p>}

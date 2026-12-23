@@ -203,8 +203,11 @@ export function classChoiceEligibility(
 ): ClassChoiceEligibility {
   const level = (className: string) => classLevel(character, className);
   if (category === "fighting-style") {
-    if (Math.max(level("Fighter"), level("Paladin"), level("Ranger")) < 1) {
-      return { eligible: false, reason: "Fighting Styles require Fighter, Paladin or Ranger levels." };
+    const fighter = level("Fighter") >= 1;
+    const paladin = level("Paladin") >= 2;
+    const ranger = level("Ranger") >= 2;
+    if (!fighter && !paladin && !ranger) {
+      return { eligible: false, reason: "Fighting Styles require Fighter level 1, or Paladin/Ranger level 2." };
     }
   }
   if (category === "metamagic" && level("Sorcerer") < 3) {

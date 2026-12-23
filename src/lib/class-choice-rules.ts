@@ -161,3 +161,25 @@ export function pactBoonDescription(name: string): string {
       return "";
   }
 }
+
+
+/** Spend Sorcery Points for a selected Metamagic option without silently casting or altering a spell. */
+export function spendMetamagicPoints(
+  character: Character,
+  name: string,
+  spellLevel = 0,
+): { character: Character; spent: number } {
+  const cost = metamagicPointCost(name, spellLevel);
+  if (cost === null) throw new Error("Unknown Metamagic option.");
+  const resource = (character.sheet.classResources ?? []).find(
+    (entry) => entry.name.toLowerCase() === "sorcery points",
+  );
+  if (!resource || resource.current < cost) throw new Error("Not enough Sorcery Points.");
+  const resources = (character.sheet.classResources ?? []).map((entry) =>
+    entry.id === resource.id ? { ...entry, current: entry.current - cost } : entry,
+  );
+  return {
+    character: { ...character, sheet: { ...character.sheet, classResources: resources } },
+    spent: cost,
+  };
+}

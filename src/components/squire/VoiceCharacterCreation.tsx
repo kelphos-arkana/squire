@@ -202,10 +202,11 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
   const finish = (next: VoiceCreationDraft) => {
     const spellCount = next.spellSelections.reduce((sum, selection) => sum + selection.spellIds.length + selection.cantripIds.length, 0);
     const message = next.name + ". Level " + next.level + " " + next.race + " " + next.className + ". " + (next.subclass ? next.subclass + ". " : "") + "Hit points: " + (next.hitPoints?.total ?? "not set") + ". " + (spellCount ? spellCount + " spell choices entered. " : "") + "Your choices are ready. Review the remaining details, then create your character.";
-    setNotice(message);
+    const localizedMessage = localizeVoiceMessage(message, language);
+    setNotice(localizedMessage);
     if ("speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined") {
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(message);
+      const utterance = new SpeechSynthesisUtterance(localizedMessage);
       utterance.lang = language;
       utterance.onend = () => { onComplete(next); close(); };
       window.speechSynthesis.speak(utterance);

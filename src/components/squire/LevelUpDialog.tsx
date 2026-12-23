@@ -8,6 +8,7 @@ import { calculateSpellSlots, synchronizeSpellSlots } from "@/lib/spell-slots";
 import { abilityModifier } from "@/lib/statistics";
 import { getSpellcastingProgress } from "@/lib/spell-progression";
 import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
+import { featPrerequisiteEligibility } from "@/lib/class-choice-rules";
 
 const ASI_LEVELS: Record<string, number[]> = {
   Barbarian: [4, 8, 12, 16, 19], Bard: [4, 8, 12, 16, 19], Cleric: [4, 8, 12, 16, 19],
@@ -87,12 +88,8 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
   const asiDue = (ASI_LEVELS[className] ?? []).includes(newClassLevel);
   const featEntries = entries.filter((entry) => entry.category === "feat");
   const selectedFeatEntry = featEntries.find((entry) => entry.name === featName);
-  const featPrerequisite = (selectedFeatEntry?.description ?? selectedFeatEntry?.notes ?? "").match(/prerequisite:\s*strength\s*(\d+)/i);
-  const featRequiredStrength = featPrerequisite ? Number(featPrerequisite[1]) : null;
-  const featStrength = num(character.sheet.abilities.str.score, 10);
-  const featRequirementMessage = featRequiredStrength !== null && featStrength < featRequiredStrength
-    ? "This feat requires Strength " + featRequiredStrength + ". Your current Strength is " + featStrength + "."
-    : "";
+  const featEligibility = featPrerequisiteEligibility(character, selectedFeatEntry?.description ?? selectedFeatEntry?.notes ?? "");
+  const featRequirementMessage = featEligibility.eligible ? "" : featEligibility.reason ?? "This feat's prerequisites are not met.";
   const selectedSubclassEntry = needsSubclass
     ? availableSubclasses.find((entry) => entry.name === subclassName)
     : targetClass?.subclass ? entries.find((entry) => entry.category === "subclass" && entry.name === targetClass.subclass && (entry.parent ?? "").toLowerCase() === className.toLowerCase()) : undefined;

@@ -125,6 +125,14 @@ describe("Class choice eligibility and resource spending", () => {
     expect(classChoiceEligibility(character, "fighting-style", "Defense").eligible).toBe(false);
     character.classes = [{ id: "fighter", name: "Fighter", level: "1" }];
     expect(classChoiceEligibility(character, "fighting-style", "Defense").eligible).toBe(true);
+    character.classes = [{ id: "paladin", name: "Paladin", level: "1" }];
+    expect(classChoiceEligibility(character, "fighting-style", "Defense").eligible).toBe(false);
+    character.classes[0].level = "2";
+    expect(classChoiceEligibility(character, "fighting-style", "Defense").eligible).toBe(true);
+    character.classes = [{ id: "ranger", name: "Ranger", level: "1" }];
+    expect(classChoiceEligibility(character, "fighting-style", "Defense").eligible).toBe(false);
+    character.classes[0].level = "2";
+    expect(classChoiceEligibility(character, "fighting-style", "Defense").eligible).toBe(true);
     expect(classChoiceEligibility(character, "metamagic", "Quickened Spell").eligible).toBe(false);
     character.classes.push({ id: "sorcerer", name: "Sorcerer", level: "3" });
     expect(classChoiceEligibility(character, "metamagic", "Quickened Spell").eligible).toBe(true);

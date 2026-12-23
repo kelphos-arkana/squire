@@ -164,6 +164,20 @@ export function localizeVoiceMessage(message: string, language: VoiceLanguage): 
   }
 
   const patterns: Array<[RegExp, (...groups: string[]) => string]> = [
+    [/^Available options are: (.+?)\\. Say the option number or its name\\.$/, (options) => "Las opciones disponibles son: " + options + ". Di el número de la opción o su nombre."],
+    [/^Available skills: (.+?)\\. Already selected: (.+?)\\. Choose (\\d+) more\\.$/, (available, selected, count) => "Habilidades disponibles: " + available + ". Ya elegidas: " + selected + ". Elige " + count + " más."],
+    [/^Choose (\\d+) class skills\\. Already selected: (.+?)\\. You need (\\d+) more\\. Say Options to hear the numbered list\\.$/, (count, selected, remaining) => "Elige " + count + " habilidades de clase. Ya elegidas: " + selected + ". Te faltan " + remaining + ". Di Opciones para escuchar la lista numerada."],
+    [/^Available choices are: (.+?)\\.$/, (choices) => "Las opciones disponibles son: " + choices + "."],
+    [/^Available abilities are: (.+?)\\.$/, (abilities) => "Las características disponibles son: " + abilities + "."],
+    [/^Choose (\\d+) (cantrips|spells)\\. Say Options to hear the available spells\\. Say Done when finished if the choice is optional\\.$/, (count, type) => "Elige " + count + (type === "cantrips" ? " trucos." : " conjuros.") + " Di Opciones para escuchar los conjuros disponibles. Di Listo al terminar si la elección es opcional."],
+    [/^Choose a class level from 1 to 20\\.$/, () => "Elige un nivel de clase del 1 al 20."],
+    [/^Hit point method\\? Say Average or Roll hit dice\\.$/, () => "¿Método para los puntos de golpe? Di Promedio o Tirar dados de golpe."],
+    [/^Ability score method\\? Say Manual assignment, Standard array, Point buy, or Roll 4d6 drop the lowest\\.$/, () => "¿Método para generar las puntuaciones? Di Asignación manual, Arreglo estándar, Compra de puntos o Tirar 4d6 y descartar el más bajo."],
+    [/^You can say your choice, Information, Options, Repeat, Go back, or Cancel creation\\.$/, () => "Puedes decir tu elección, Información, Opciones, Repetir, Volver atrás o Cancelar creación."],
+    [/^I couldn't match that to an available (.+?)\\. Say Options to hear the list, or try again\\.$/, (label) => "No pude encontrar una opción de " + label + " que coincida. Di Opciones para escuchar la lista o inténtalo de nuevo."],
+    [/^Please say a number for (.+?)\\.$/, (label) => "Di un número para " + label + ", por favor."],
+    [/^You can choose only (\\d+) skills\\.$/, (count) => "Solo puedes elegir " + count + " habilidades."],
+    [/^(.+?) selected\\. Already selected: (.+?)\\. Choose (\\d+) more\\.$/, (choice, selected, count) => choice + " seleccionado. Ya elegidas: " + selected + ". Elige " + count + " más."],
     [/^You have (\d+) (.+?) Hit Dice available\. How many do you want to roll(?: for healing)?\?$/, (count, cls) => `Tienes ${count} Dados de Golpe de ${cls} disponibles. ¿Cuántos quieres tirar para curarte?`],
     [/^Please confirm: roll (\d+) (.+?) Hit Dice for healing\? Say yes to confirm or no to cancel\.$/, (count, cls) => `Confirma: ¿tiro ${count} Dados de Golpe de ${cls} para curarte? Di sí para confirmar o no para cancelar.`],
     [/^Short rest complete\. You recovered (\d+) hit points\. You have (\d+) (.+?) Hit Dice remaining\. Warlock Pact Magic slots have been restored when applicable\.$/, (healing, remaining, cls) => `Descanso corto completado. Recuperaste ${healing} puntos de golpe. Te quedan ${remaining} Dados de Golpe de ${cls}. Los espacios de magia de pacto del Brujo se recuperaron si correspondía.`],

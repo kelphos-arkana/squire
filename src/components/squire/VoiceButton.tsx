@@ -40,6 +40,11 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const [error, setError] = useState("");
   const [customItemOpen, setCustomItemOpen] = useState(false);
   const [customItemVoiceMode, setCustomItemVoiceMode] = useState(true);
+  const [attentiveMode, setAttentiveMode] = useState(false);
+  const attentiveModeRef = useRef(false);
+  const waitingForCommandRef = useRef(false);
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressTriggeredRef = useRef(false);
   const { language: voiceLanguage } = useAppLanguage();
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const stateRef = useRef<VoiceState>("idle");
@@ -74,8 +79,8 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     const utterance = new SpeechSynthesisUtterance(spokenMessage);
     utterance.lang = voiceLanguage;
     utterance.rate = 1;
-    utterance.onend = () => updateState("idle");
-    utterance.onerror = () => updateState("idle");
+    utterance.onend = () => { updateState("idle"); if (attentiveModeRef.current) startListening(true); };
+    utterance.onerror = () => { updateState("idle"); if (attentiveModeRef.current) startListening(true); };
     updateState("speaking");
     window.speechSynthesis.speak(utterance);
   };
@@ -937,7 +942,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     }
   };
 
-  const startListening = () => {
+  const startListening = (continuous = attentiveModeRef.current) => {
     const SpeechRecognition = (window as SpeechWindow).SpeechRecognition ?? (window as SpeechWindow).webkitSpeechRecognition;
     if (!SpeechRecognition) {
       const message = "Speech recognition is not available in this browser. Please try the latest version of Chrome on Android.";
@@ -947,13 +952,39 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     }
     if (!("speechSynthesis" in window)) setError("Speech output is not available in this browser.");
     setError("");
-    setNotice((pendingRef.current || pendingHpRef.current || pendingAttackRef.current || pendingSpellRef.current) ? "Listening for confirmation. Say yes or no." : "Listening. Ask about your character, inventory, attacks, or spell slots.");
+    setNotice(continuous
+      ? (voiceLanguage === "es-MX" ? "Modo atento activo. Di «Squire» para llamar al asistente." : "Attentive mode is active. Say “Squire” to call me.")
+      : (pendingRef.current || pendingHpRef.current || pendingAttackRef.current || pendingSpellRef.current)
+        ? (voiceLanguage === "es-MX" ? "Escuchando confirmación. Di sí o no." : "Listening for confirmation. Say yes or no.")
+        : (voiceLanguage === "es-MX" ? "Te escucho. Pregunta por tu personaje, inventario, ataques o conjuros." : "Listening. Ask about your character, inventory, attacks, or spell slots."));
     const recognition = new SpeechRecognition();
     recognition.lang = voiceLanguage;
-    recognition.continuous = false;
+    recognition.continuous = continuous;
     recognition.interimResults = false;
     recognition.onresult = (event) => {
-      const transcript = event.results[0]?.[0]?.transcript?.trim() ?? "";
+      const transcript = event.results[event.results.length - 1]?.[0]?.transcript?.trim() ?? "";
+      if (!transcript) return;
+      if (attentiveModeRef.current) {
+        const wakePattern = /\b(?:squire|esquire|escudero)\b/i;
+        if (!waitingForCommandRef.current && !wakePattern.test(transcript)) return;
+        let command = transcript;
+        if (!waitingForCommandRef.current) {
+          command = transcript.replace(wakePattern, "").replace(/^[,.:;\s-]+/, "").trim();
+          if (!command) {
+            waitingForCommandRef.current = true;
+            recognition.stop();
+            speak(voiceLanguage === "es-MX" ? "Te escucho. ¿Qué necesitas?" : "I am listening. What do you need?");
+            return;
+          }
+        }
+        waitingForCommandRef.current = false;
+        recognition.stop();
+        try { handleTranscript(command); } catch {
+          const message = "I could not process that command. Please try again.";
+          setError(message); setNotice(message); updateState("idle");
+        }
+        return;
+      }
       try {
         handleTranscript(transcript);
       } catch {
@@ -976,9 +1007,15 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       setError(message);
       setNotice(message);
       updateState("idle");
+      if (attentiveModeRef.current && event.error !== "no-speech") {
+        attentiveModeRef.current = false;
+        waitingForCommandRef.current = false;
+        setAttentiveMode(false);
+      }
     };
     recognition.onend = () => {
       if (stateRef.current === "listening") updateState("idle");
+      if (attentiveModeRef.current && stateRef.current === "idle") startListening(true);
     };
     recognitionRef.current = recognition;
     try {
@@ -991,7 +1028,27 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     }
   };
 
+  const setAttentive = (enabled: boolean) => {
+    attentiveModeRef.current = enabled;
+    waitingForCommandRef.current = false;
+    setAttentiveMode(enabled);
+    if (!enabled) {
+      recognitionRef.current?.abort(); window.speechSynthesis?.cancel(); updateState("idle");
+      setNotice(voiceLanguage === "es-MX" ? "Modo atento desactivado." : "Attentive mode is off."); return;
+    }
+    setNotice(voiceLanguage === "es-MX" ? "Modo atento activado. Di «Squire» para dar una instrucción." : "Attentive mode is on. Say “Squire” to give a command.");
+    startListening(true);
+  };
+  const beginHold = () => {
+    longPressTriggeredRef.current = false;
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+    holdTimerRef.current = setTimeout(() => { longPressTriggeredRef.current = true; setAttentive(!attentiveModeRef.current); }, 5000);
+  };
+  const endHold = () => { if (holdTimerRef.current) clearTimeout(holdTimerRef.current); holdTimerRef.current = null; };
+
   const activate = () => {
+    if (longPressTriggeredRef.current) { longPressTriggeredRef.current = false; return; }
+    if (attentiveModeRef.current) { setAttentive(false); return; }
     if (state === "listening") {
       recognitionRef.current?.stop();
       updateState("idle");
@@ -1005,6 +1062,12 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     if (state === "processing") return;
     startListening();
   };
+
+  useEffect(() => {
+    const stopWhenHidden = () => { if (document.visibilityState !== "visible" && attentiveModeRef.current) setAttentive(false); };
+    document.addEventListener("visibilitychange", stopWhenHidden);
+    return () => document.removeEventListener("visibilitychange", stopWhenHidden);
+  }, []);
 
   useEffect(() => {
     const openCustomItemCreator = (event: Event) => {
@@ -1025,6 +1088,8 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   }, [voiceLanguage]);
 
   useEffect(() => () => {
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+    attentiveModeRef.current = false;
     recognitionRef.current?.abort();
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }, []);
@@ -1052,15 +1117,21 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       </div>
       <button
         type="button"
-        data-state={state}
-        aria-label={state === "listening" ? (voiceLanguage === "es-MX" ? "Dejar de escuchar" : "Stop listening") : state === "speaking" ? (voiceLanguage === "es-MX" ? "Dejar de hablar" : "Stop speaking") : (voiceLanguage === "es-MX" ? "A la orden. Iniciar asistente de voz" : "A la orden. Start voice assistant")}
+        data-state={attentiveMode ? "attentive" : state}
+        aria-pressed={attentiveMode}
+        aria-label={attentiveMode ? (voiceLanguage === "es-MX" ? "Desactivar modo atento" : "Turn off attentive mode") : state === "listening" ? (voiceLanguage === "es-MX" ? "Dejar de escuchar" : "Stop listening") : state === "speaking" ? (voiceLanguage === "es-MX" ? "Dejar de hablar" : "Stop speaking") : (voiceLanguage === "es-MX" ? "A la orden. Iniciar asistente de voz" : "A la orden. Start voice assistant")}
         aria-live="off"
+        onPointerDown={beginHold}
+        onPointerUp={endHold}
+        onPointerLeave={endHold}
+        onPointerCancel={endHold}
+        onContextMenu={(event) => event.preventDefault()}
         onClick={activate}
-        className="squire-voice pointer-events-auto flex min-h-20 w-full max-w-md items-center justify-center gap-3 font-display text-4xl font-bold sm:text-5xl"
+        className={`squire-voice pointer-events-auto flex min-h-20 w-full max-w-md items-center justify-center gap-3 font-display text-4xl font-bold sm:text-5xl ${attentiveMode ? "ring-4 ring-emerald-500 ring-offset-2" : ""}`}
       >
         <Icon aria-hidden className={`size-8 shrink-0 ${state === "processing" || state === "speaking" ? "motion-safe:animate-spin" : ""}`} />
         <span>{state === "listening" ? (voiceLanguage === "es-MX" ? "Escuchando" : "Listening") : state === "processing" ? (voiceLanguage === "es-MX" ? "Un momento" : "One moment") : state === "speaking" ? (voiceLanguage === "es-MX" ? "Respondiendo" : "Responding") : (voiceLanguage === "es-MX" ? "A la orden" : "At your service")}</span>
-        {state === "listening" && <Square aria-hidden className="size-5" />}
+        {attentiveMode ? <span className="size-3 rounded-full bg-emerald-500" aria-label="Attentive mode active" /> : state === "listening" && <Square aria-hidden className="size-5" />}
       </button>
     </div>
     </>

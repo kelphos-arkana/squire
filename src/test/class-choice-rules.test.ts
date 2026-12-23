@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptySheet, newCharacter } from "@/lib/character";
 import { calculations } from "@/lib/statistics";
+import { parseSpellCommand } from "@/lib/voice-assistant";
 import {
   applyGreatWeaponFighting,
   canSpendMetamagic,
@@ -182,5 +183,21 @@ describe("Defense Fighting Style armor class", () => {
     expect(calculations(character).find((entry) => entry.key === "sheet:ac")?.value).toBe("17");
     character.statistics!.armor.itemId = "";
     expect(calculations(character).find((entry) => entry.key === "sheet:ac")?.value).toBe("16");
+  });
+});
+
+
+describe("Voice Metamagic casting commands", () => {
+  it("parses an option before or after a spell slot request", () => {
+    const character = newCharacter({ name: "Sorcerer", image: "" });
+    character.sheet.spellLevels[3]!.spells.push({
+      id: "fireball", name: "Fireball", description: "A burst of flame.", level: "3",
+      damage: "8d6", damageType: "fire", rollMode: "save",
+    });
+    const direct = parseSpellCommand(character, "cast Fireball with Empowered Spell");
+    expect(direct?.metamagicName).toBe("Empowered Spell");
+    const withSlot = parseSpellCommand(character, "cast Fireball using level 3 slot with Empowered Spell");
+    expect(withSlot?.metamagicName).toBe("Empowered Spell");
+    expect(withSlot?.requestedSlotLevel).toBe(3);
   });
 });

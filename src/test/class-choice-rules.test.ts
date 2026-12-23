@@ -158,6 +158,42 @@ describe("Class choice eligibility and resource spending", () => {
 });
 
 
+describe("Class choice limits", () => {
+  it("limits Fighting Styles and Metamagic to the choices granted by class level", () => {
+    const character = newCharacter({ name: "Fighter/Sorcerer", image: "" });
+    character.classes = [
+      { id: "fighter", name: "Fighter", level: "1" },
+      { id: "sorcerer", name: "Sorcerer", level: "3" },
+    ];
+    character.sheet.classChoices = [
+      { id: "archery", category: "fighting-style", name: "Archery", description: "" },
+      { id: "careful", category: "metamagic", name: "Careful Spell", description: "" },
+      { id: "quickened", category: "metamagic", name: "Quickened Spell", description: "" },
+    ];
+    expect(classChoiceEligibility(character, "fighting-style", "Defense").eligible).toBe(false);
+    expect(classChoiceEligibility(character, "metamagic", "Twinned Spell").eligible).toBe(false);
+    character.classes[0]!.level = "10";
+    character.classes[1]!.level = "10";
+    expect(classChoiceEligibility(character, "fighting-style", "Defense").eligible).toBe(true);
+    expect(classChoiceEligibility(character, "metamagic", "Twinned Spell").eligible).toBe(true);
+  });
+
+  it("limits Pact Boons to one and Eldritch Invocations to the Warlock level allowance", () => {
+    const character = newCharacter({ name: "Warlock", image: "" });
+    character.classes = [{ id: "warlock", name: "Warlock", level: "2" }];
+    character.sheet.classChoices = [
+      { id: "one", category: "invocation", name: "Armor of Shadows", description: "" },
+      { id: "two", category: "invocation", name: "Beast Speech", description: "" },
+    ];
+    expect(classChoiceEligibility(character, "invocation", "Devil's Sight").eligible).toBe(false);
+    character.classes[0]!.level = "5";
+    expect(classChoiceEligibility(character, "invocation", "Devil's Sight").eligible).toBe(true);
+    character.classes[0]!.level = "3";
+    character.sheet.classChoices?.push({ id: "pact", category: "pact-boon", name: "Pact of the Tome", description: "" });
+    expect(classChoiceEligibility(character, "pact-boon", "Pact of the Blade").eligible).toBe(false);
+  });
+});
+
 describe("Feat prerequisites and concentration detection", () => {
   it("enforces Grappler's Strength 13 prerequisite", () => {
     const character = newCharacter({ name: "Grappler", image: "" });

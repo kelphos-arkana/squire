@@ -64,7 +64,16 @@ export function ClassFeatures({ character, onChange }: { character: Character; o
         {!selectedEligibility.eligible && <p className="text-sm text-destructive" role="status">{selectedEligibility.reason}</p>}
         {selectedDescription && <p className="text-sm text-muted-foreground">{selectedDescription}</p>}
         {choiceNotice && <p className="text-sm" role="status" aria-live="polite">{choiceNotice}</p>}
-        {choices.length ? <ul className="flex flex-col gap-2">{choices.map((choice) => <li key={choice.id} className="flex items-center justify-between gap-2 border-t border-border pt-2"><div><strong>{choice.name}</strong><p className="text-xs text-muted-foreground">{choice.category}</p>{(choice.description || (choice.category === "invocation" ? eldritchInvocationDescription(choice.name) : "")) && <p className="mt-1 text-sm text-muted-foreground">{choice.description || eldritchInvocationDescription(choice.name)}</p>}</div><Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => onChange({ ...character, sheet: { ...character.sheet, classChoices: choices.filter((entry) => entry.id !== choice.id) } })}>Remove</Button></li>)}</ul> : <p className="text-sm text-muted-foreground">No class choices recorded yet.</p>}
+        {choices.length ? <ul className="flex flex-col gap-2">{choices.map((choice) => <li key={choice.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
+          <div className="min-w-0 flex-1"><strong>{choice.name}</strong><p className="text-xs text-muted-foreground">{choice.category}</p>{(choice.description || (choice.category === "invocation" ? eldritchInvocationDescription(choice.name) : "")) && <p className="mt-1 text-sm text-muted-foreground">{choice.description || eldritchInvocationDescription(choice.name)}</p>}
+            {choice.category === "invocation" && choice.name.toLowerCase() === "armor of shadows" && <div className="mt-2 flex flex-col items-start gap-1">
+              <Button type="button" variant="outline" className="squire-btn h-auto" disabled={Boolean(character.statistics?.armor?.itemId)} onClick={() => onChange({ ...character, sheet: { ...character.sheet, mageArmorActive: character.sheet.mageArmorActive !== true } })}>{character.sheet.mageArmorActive ? "Deactivate Mage Armor" : "Activate Mage Armor"}</Button>
+              {character.statistics?.armor?.itemId && <p className="text-xs text-muted-foreground">Mage Armor cannot be active while wearing armor.</p>}
+              {character.sheet.mageArmorActive && <p className="text-xs text-muted-foreground">Armor Class uses 13 + Dexterity modifier while unarmored.</p>}
+            </div>}
+          </div>
+          <Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => onChange({ ...character, sheet: { ...character.sheet, classChoices: choices.filter((entry) => entry.id !== choice.id), ...(choice.category === "invocation" && choice.name.toLowerCase() === "armor of shadows" ? { mageArmorActive: false } : {}) } })}>Remove</Button>
+        </li>)}</ul> : <p className="text-sm text-muted-foreground">No class choices recorded yet.</p>}
       </fieldset>
       {features.length === 0 && <p className="text-sm text-muted-foreground">No class features or feats added yet.</p>}
       <ul className="flex flex-col gap-3">

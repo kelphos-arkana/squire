@@ -17,7 +17,7 @@ function characterWithChoices(names: string[]) {
       ...emptySheet(),
       classChoices: names.map((name, index) => ({
         id: String(index),
-        category: name === "Careful Spell" || name === "Twinned Spell" ? "metamagic" as const : "fighting-style" as const,
+        category: name.toLowerCase().endsWith("spell") ? "metamagic" as const : "fighting-style" as const,
         name,
         description: "",
       })),

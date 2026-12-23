@@ -1,3 +1,4 @@
+# CI verification for the class-growth patch.
 name: Squire CI
 
 on:

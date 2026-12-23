@@ -1814,6 +1814,10 @@ function translated(value: string, language: AppLanguage): string {
   return value.replace(trimmed, result);
 }
 
+export function translateAppText(value: string, language: AppLanguage): string {
+  return translated(value, language);
+}
+
 function translateNode(node: Text, language: AppLanguage) {
   const current = node.nodeValue ?? "";
   const previous = sourceNodes.get(node);

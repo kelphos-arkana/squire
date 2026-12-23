@@ -100,6 +100,22 @@ describe("Pact Boons and Eldritch Invocation prerequisites", () => {
     });
     expect(eldritchInvocationEligibility(character, "Thirsting Blade").eligible).toBe(true);
   });
+
+  it("enforces prerequisites for invocations tied to Pact Boons, Eldritch Blast and Warlock level", () => {
+    const character = newCharacter({ name: "Warlock", image: "" });
+    character.classes = [{ id: "w", name: "Warlock", level: "8" }];
+    character.sheet.spellLevels[0].spells.push({ id: "eb", name: "Eldritch Blast", description: "", level: "0" });
+
+    expect(eldritchInvocationEligibility(character, "Eldritch Spear").eligible).toBe(true);
+    expect(eldritchInvocationEligibility(character, "Repelling Blast").eligible).toBe(true);
+    expect(eldritchInvocationEligibility(character, "Voice of the Chain Master").eligible).toBe(false);
+    expect(eldritchInvocationEligibility(character, "Whispers of the Grave").eligible).toBe(false);
+
+    character.sheet.classChoices?.push({ id: "chain", category: "pact-boon", name: "Pact of the Chain", description: "" });
+    expect(eldritchInvocationEligibility(character, "Voice of the Chain Master").eligible).toBe(true);
+    character.classes[0].level = "9";
+    expect(eldritchInvocationEligibility(character, "Whispers of the Grave").eligible).toBe(true);
+  });
 });
 
 

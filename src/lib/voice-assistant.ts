@@ -306,7 +306,7 @@ export function parseAbilityRollCommand(character: Character, transcript: string
   const isSave = /\b(?:saving throw|saving throws|save|salvacion|salvaciones)\b/.test(normalized);
   const withoutSavePrefix = normalized
     .replace(/^(?:haz|tira|lanza|realiza|usa|utiliza)\s+(?:una?\s+)?(?:tirada\s+de\s+)?(?:salvacion\s+de\s+|salvacion\s+|saving\s+throw\s+|save\s+)?/, "");
-  const query = stripRollIntent(withoutSavePrefix.replace(/^(?:saving throws?|saves?|salvacion(?:es)?)\s+(?:de|of)?\s*/, ""));
+  const query = stripRollIntent(withoutSavePrefix).replace(/^(?:saving throws?|saves?|salvacion(?:es)?)\s+(?:de|of)?\s*/, "").trim();
   if (!query) return null;
   const abilityKey = (Object.keys(abilityAliases) as AbilityRollCommand["abilityKey"][])
     .find(key => abilityAliases[key].some(alias => query === normalize(alias)));

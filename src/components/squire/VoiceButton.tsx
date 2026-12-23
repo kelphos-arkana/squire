@@ -1003,6 +1003,11 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       setError(message);
       setNotice(message);
       updateState("idle");
+      if (attentiveModeRef.current && event.error !== "no-speech") {
+        attentiveModeRef.current = false;
+        waitingForCommandRef.current = false;
+        setAttentiveMode(false);
+      }
     };
     recognition.onend = () => {
       if (stateRef.current === "listening") updateState("idle");

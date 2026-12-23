@@ -49,7 +49,7 @@ export function getFightingStyleEffects(
       && context.wieldingOtherWeapon !== true
       ? 2 : 0,
     armorClassBonus: has("defense") && context.wearingArmor === true ? 1 : 0,
-    addAbilityModifierToOffhandDamage: has("two-weapon fighting") && context.offhandAttack === true,
+    addAbilityModifierToOffhandDamage: has("two-weapon fighting") && context.offhandAttack === true && context.wieldingOtherWeapon === true,
     rerollDamageOnesAndTwos: has("great weapon fighting") && context.meleeWeaponAttack === true && context.wieldingWithTwoHands === true,
     protectionReactionAvailable,
     imposeDisadvantageWithProtection: protectionReactionAvailable,

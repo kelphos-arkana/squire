@@ -952,7 +952,11 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     }
     if (!("speechSynthesis" in window)) setError("Speech output is not available in this browser.");
     setError("");
-    setNotice((pendingRef.current || pendingHpRef.current || pendingAttackRef.current || pendingSpellRef.current) ? "Listening for confirmation. Say yes or no." : "Listening. Ask about your character, inventory, attacks, or spell slots.");
+    setNotice(continuous
+      ? (voiceLanguage === "es-MX" ? "Modo atento activo. Di «Squire» para llamar al asistente." : "Attentive mode is active. Say “Squire” to call me.")
+      : (pendingRef.current || pendingHpRef.current || pendingAttackRef.current || pendingSpellRef.current)
+        ? (voiceLanguage === "es-MX" ? "Escuchando confirmación. Di sí o no." : "Listening for confirmation. Say yes or no.")
+        : (voiceLanguage === "es-MX" ? "Te escucho. Pregunta por tu personaje, inventario, ataques o conjuros." : "Listening. Ask about your character, inventory, attacks, or spell slots."));
     const recognition = new SpeechRecognition();
     recognition.lang = voiceLanguage;
     recognition.continuous = continuous;

@@ -272,6 +272,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           setNotice(message);
           speak(message);
         } catch {
+          pendingEmpoweredSpellRef.current = null;
           speak("I couldn't roll this damage because its dice or modifiers are invalid. Nothing was changed.");
         }
         return;

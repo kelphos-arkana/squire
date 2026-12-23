@@ -74,3 +74,30 @@ describe("Metamagic costs", () => {
     expect(canSpendMetamagic(character, "Quickened Spell")).toBe(true);
   });
 });
+
+import { eldritchInvocationEligibility, pactBoonDescription } from "@/lib/class-choice-rules";
+
+describe("Pact Boons and Eldritch Invocation prerequisites", () => {
+  it("describes the three SRD Pact Boons", () => {
+    expect(pactBoonDescription("Pact of the Chain")).toContain("find familiar");
+    expect(pactBoonDescription("Pact of the Blade")).toContain("pact weapon");
+    expect(pactBoonDescription("Pact of the Tome")).toContain("three cantrips");
+  });
+
+  it("checks Warlock level and named invocation prerequisites", () => {
+    const character = newCharacter({ name: "Warlock", image: "" });
+    character.classes = [{ id: "w", name: "Warlock", level: "2" }];
+    expect(eldritchInvocationEligibility(character, "Agonizing Blast").eligible).toBe(false);
+    character.sheet.spellLevels[0].spells.push({
+      id: "eb", name: "Eldritch Blast", description: "", level: "0",
+    });
+    expect(eldritchInvocationEligibility(character, "Agonizing Blast").eligible).toBe(true);
+    expect(eldritchInvocationEligibility(character, "Thirsting Blade").eligible).toBe(false);
+    character.classes[0].level = "5";
+    expect(eldritchInvocationEligibility(character, "Thirsting Blade").eligible).toBe(false);
+    character.sheet.classChoices?.push({
+      id: "blade", category: "pact-boon", name: "Pact of the Blade", description: "",
+    });
+    expect(eldritchInvocationEligibility(character, "Thirsting Blade").eligible).toBe(true);
+  });
+});

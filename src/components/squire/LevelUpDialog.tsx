@@ -100,7 +100,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
   const previewClasses = isNewClass
     ? [...character.classes, { id: "level-up-preview", name: className, level: String(newClassLevel) }]
     : character.classes.map((entry) => entry.id === targetId ? { ...entry, level: String(newClassLevel) } : entry);
-  const previewCharacter = { ...character, classes: previewClasses };
+  const choicePreviewCharacter = { ...character, classes: previewClasses };
   const classChoiceOptions: Record<ClassChoiceCategory, string[]> = {
     "fighting-style": ["Archery", "Defense", "Dueling", "Great Weapon Fighting", "Protection", "Two-Weapon Fighting"],
     metamagic: ["Careful Spell", "Distant Spell", "Empowered Spell", "Extended Spell", "Heightened Spell", "Quickened Spell", "Subtle Spell", "Twinned Spell"],
@@ -110,7 +110,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
   const eligibleLevelUpChoices = levelUpChoiceCategory
     ? classChoiceOptions[levelUpChoiceCategory].filter((name) =>
         !(character.sheet.classChoices ?? []).some((choice) => choice.category === levelUpChoiceCategory && choice.name.toLowerCase() === name.toLowerCase())
-        && classChoiceEligibility(previewCharacter, levelUpChoiceCategory, name).eligible)
+        && classChoiceEligibility(choicePreviewCharacter, levelUpChoiceCategory, name).eligible)
     : [];
   useEffect(() => {
     setSelectedClassChoices([]);

@@ -961,11 +961,11 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       const transcript = event.results[event.results.length - 1]?.[0]?.transcript?.trim() ?? "";
       if (!transcript) return;
       if (attentiveModeRef.current) {
-        const wakePattern = /\\b(?:squire|esquire|escudero)\\b/i;
+        const wakePattern = /\b(?:squire|esquire|escudero)\b/i;
         if (!waitingForCommandRef.current && !wakePattern.test(transcript)) return;
         let command = transcript;
         if (!waitingForCommandRef.current) {
-          command = transcript.replace(wakePattern, "").replace(/^[,.:;\\s-]+/, "").trim();
+          command = transcript.replace(wakePattern, "").replace(/^[,.:;\s-]+/, "").trim();
           if (!command) {
             waitingForCommandRef.current = true;
             recognition.stop();

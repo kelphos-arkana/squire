@@ -85,7 +85,6 @@ export function AdvancedCharacterTools({ character, onChange }: { character: Cha
   const s = character.sheet;
   const announce = useAccessibilityAnnouncer();
   const [info, setInfo] = useState("");
-  const [damage, setDamage] = useState("10");
   const [saveAbility, setSaveAbility] = useState<keyof Dnd5eSheet["saves"]>("con");
   const update = (patch: Partial<Dnd5eSheet>) => onChange({ ...character, sheet: { ...s, ...patch } });
   const active = s.activeConditions ?? [];

@@ -56,7 +56,24 @@ export function getFightingStyleEffects(
   };
 }
 
-/** Great Weapon Fighting rerolls each damage die result of 1 or 2 once. */
+/** Select the lowest-level available slot across a multiclass caster's shared slots and Pact Magic. */
+export function chooseLowestSpellSlot(
+  baseLevel: number,
+  regularSlots: { level: number; current: number }[],
+  pactSlot?: { level: number; current: number },
+): { type: "regular" | "pact"; level: number } | null {
+  if (!Number.isInteger(baseLevel) || baseLevel < 1 || baseLevel > 9) return null;
+  const candidates: { type: "regular" | "pact"; level: number }[] = regularSlots
+    .filter((slot) => Number.isInteger(slot.level) && slot.level >= baseLevel && slot.level <= 9 && slot.current > 0)
+    .map((slot) => ({ type: "regular", level: slot.level }));
+  if (pactSlot && Number.isInteger(pactSlot.level) && pactSlot.level >= baseLevel && pactSlot.level <= 9 && pactSlot.current > 0) {
+    candidates.push({ type: "pact", level: pactSlot.level });
+  }
+  candidates.sort((a, b) => a.level - b.level || (a.type === "regular" ? -1 : 1));
+  return candidates[0] ?? null;
+}
+
+/** Great Weapon Fighting rerolls each eligible weapon damage die result of 1 or 2 once. */
 export function applyGreatWeaponFighting(
   rolls: number[],
   rollAgain: () => number,

@@ -274,6 +274,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       }
       lastAttackRef.current = null;
       lastSpellRef.current = null;
+      pendingEmpoweredSpellRef.current = null;
     }
 
     const pendingWeaponAbility = pendingWeaponAbilityRef.current;

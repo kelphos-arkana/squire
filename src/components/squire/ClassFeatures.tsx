@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { uid, type Character, type ClassFeature, type ClassChoice, type ClassChoiceCategory } from "@/lib/character";
 import { Grid, TextField } from "./fields";
-import { classChoiceEligibility, pactBoonDescription } from "@/lib/class-choice-rules";
+import { classChoiceEligibility, eldritchInvocationDescription, pactBoonDescription } from "@/lib/class-choice-rules";
 
 const CHOICES: Record<ClassChoiceCategory, string[]> = {
   "fighting-style": ["Archery", "Defense", "Dueling", "Great Weapon Fighting", "Protection", "Two-Weapon Fighting"],
@@ -23,7 +23,7 @@ export function ClassFeatures({ character, onChange }: { character: Character; o
   const [choiceNotice, setChoiceNotice] = useState("");
   const choices = character.sheet.classChoices ?? [];
   const selectedEligibility = classChoiceEligibility(character, choiceCategory, choiceName);
-  const selectedDescription = choiceCategory === "pact-boon" ? pactBoonDescription(choiceName) : "";
+  const selectedDescription = choiceCategory === "pact-boon" ? pactBoonDescription(choiceName) : choiceCategory === "invocation" ? eldritchInvocationDescription(choiceName) : "";
   const addChoice = () => {
     const eligibility = classChoiceEligibility(character, choiceCategory, choiceName);
     if (!eligibility.eligible) {
@@ -64,7 +64,7 @@ export function ClassFeatures({ character, onChange }: { character: Character; o
         {!selectedEligibility.eligible && <p className="text-sm text-destructive" role="status">{selectedEligibility.reason}</p>}
         {selectedDescription && <p className="text-sm text-muted-foreground">{selectedDescription}</p>}
         {choiceNotice && <p className="text-sm" role="status" aria-live="polite">{choiceNotice}</p>}
-        {choices.length ? <ul className="flex flex-col gap-2">{choices.map((choice) => <li key={choice.id} className="flex items-center justify-between gap-2 border-t border-border pt-2"><div><strong>{choice.name}</strong><p className="text-xs text-muted-foreground">{choice.category}</p></div><Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => onChange({ ...character, sheet: { ...character.sheet, classChoices: choices.filter((entry) => entry.id !== choice.id) } })}>Remove</Button></li>)}</ul> : <p className="text-sm text-muted-foreground">No class choices recorded yet.</p>}
+        {choices.length ? <ul className="flex flex-col gap-2">{choices.map((choice) => <li key={choice.id} className="flex items-center justify-between gap-2 border-t border-border pt-2"><div><strong>{choice.name}</strong><p className="text-xs text-muted-foreground">{choice.category}</p>{(choice.description || (choice.category === "invocation" ? eldritchInvocationDescription(choice.name) : "")) && <p className="mt-1 text-sm text-muted-foreground">{choice.description || eldritchInvocationDescription(choice.name)}</p>}</div><Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => onChange({ ...character, sheet: { ...character.sheet, classChoices: choices.filter((entry) => entry.id !== choice.id) } })}>Remove</Button></li>)}</ul> : <p className="text-sm text-muted-foreground">No class choices recorded yet.</p>}
       </fieldset>
       {features.length === 0 && <p className="text-sm text-muted-foreground">No class features or feats added yet.</p>}
       <ul className="flex flex-col gap-3">

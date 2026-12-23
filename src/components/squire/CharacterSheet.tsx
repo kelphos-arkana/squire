@@ -352,6 +352,12 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
         <h3 className="mt-6 mb-2 font-display text-xl font-semibold">Damage spells</h3>
         <ManagedActions spell actions={damageSpells.map(({ spell, level }) => fromSpell(spell, level))}
           renderStatistics={(action) => <ActionStatistics spell character={character} onChange={onChange} id={action.id} name={action.name} />}
+          getDamageBonus={(action) => {
+            const hasAgonizingBlast = (character.sheet.classChoices ?? []).some((choice) => choice.category === "invocation" && choice.name.trim().toLowerCase() === "agonizing blast");
+            return hasAgonizingBlast && action.name.trim().toLowerCase() === "eldritch blast"
+              ? Number.parseInt(character.sheet.abilities.cha.mod, 10) || 0
+              : 0;
+          }}
           getDamageAbilityModifier={(action) => {
             if (!action.damageAbilityModifier) return "";
             const link = character.statistics?.links?.[action.id];

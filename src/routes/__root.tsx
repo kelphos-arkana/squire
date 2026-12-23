@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { AccessibilitySettings } from "../components/squire/AccessibilitySettings";
 import { AccessibilityAnnouncerProvider } from "../components/squire/AccessibilityAnnouncer";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { AppLanguageProvider } from "../lib/app-language";
 
 function NotFoundComponent() {
   return (
@@ -128,14 +129,16 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AccessibilityAnnouncerProvider>
-      <AccessibilitySettings>
-        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <main className="min-h-screen pb-44">
-          <Outlet />
-        </main>
-      </AccessibilitySettings>
-      </AccessibilityAnnouncerProvider>
+      <AppLanguageProvider>
+        <AccessibilityAnnouncerProvider>
+          <AccessibilitySettings>
+            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+            <main className="min-h-screen pb-44">
+              <Outlet />
+            </main>
+          </AccessibilitySettings>
+        </AccessibilityAnnouncerProvider>
+      </AppLanguageProvider>
     </QueryClientProvider>
   );
 }

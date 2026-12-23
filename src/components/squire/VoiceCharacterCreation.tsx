@@ -11,6 +11,7 @@ import { abilityModifier } from "@/lib/statistics";
 import type { InitialSpellSelectionData } from "./InitialSpellSelection";
 import { CustomRaceForm, CustomSubraceForm, CustomClassForm, CustomSubclassForm, CustomBackgroundForm } from "./CustomContentForms";
 import { useAppLanguage } from "@/lib/app-language";
+import { localizeVoiceMessage } from "@/lib/voice-localization";
 import { CustomContentManager } from "./CustomContentManager";
 
 type AbilityKey = "str" | "dex" | "con" | "int" | "wis" | "cha";
@@ -146,22 +147,24 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
   useEffect(() => {
     if (listening) recognitionRef.current?.abort();
     setListening(false);
+    setNotice(language === "es-MX" ? "Creando personaje. ¿Nombre?" : "Creating character. Name?");
   }, [language]);
 
   useEffect(() => {
     if (!open || !srdNoticeAccepted || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance("Creating character. Name?");
+    const utterance = new SpeechSynthesisUtterance(language === "es-MX" ? "Creando personaje. ¿Nombre?" : "Creating character. Name?");
     utterance.lang = language;
     window.speechSynthesis.speak(utterance);
     return () => window.speechSynthesis.cancel();
   }, [open, language, srdNoticeAccepted]);
 
   const speak = (message: string) => {
-    setNotice(message);
+    const localizedMessage = localizeVoiceMessage(message, language);
+    setNotice(localizedMessage);
     if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(message);
+    const utterance = new SpeechSynthesisUtterance(localizedMessage);
     utterance.lang = language;
     window.speechSynthesis.speak(utterance);
   };

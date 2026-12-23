@@ -35,7 +35,8 @@ export interface Attack { id: string; name: string; sourceItemId?: string; bonus
 export interface Item { id: string; name: string; quantity: string; notes: string; origin?: Origin; equipped?: boolean; weaponAbility?: AbilityKey; requiresAttunement?: boolean; attuned?: boolean; charges?: number; maxCharges?: number; weight?: number; consumable?: boolean; healingFormula?: string; recoverChargesOnLongRest?: boolean }
 export interface NamedEntry { id: string; name: string; description: string }
 export interface ClassFeature { id: string; name: string; source: "class" | "subclass" | "feat" | "racial" | "other"; description: string; activation: string; usesMax: number; usesCurrent: number; recharge: "short" | "long" | "none"; }
-export type ClassChoiceCategory = "fighting-style" | "metamagic" | "pact-boon" | "invocation";\nexport interface ClassChoice { id: string; category: ClassChoiceCategory; name: string; description: string; }
+export type ClassChoiceCategory = "fighting-style" | "metamagic" | "pact-boon" | "invocation";
+export interface ClassChoice { id: string; category: ClassChoiceCategory; name: string; description: string; }
 export interface Spell { id: string; name: string; description: string; level?: string; castingAttribute?: string; attackDie?: string; bonus?: string; saveAbility?: string; saveDC?: string; damage?: string; damageType?: string; rollMode?: "attack" | "save" | "both" | "neither"; attackModifier?: string; damageModifier?: string; damageAbilityModifier?: boolean; spellcastingClass?: string; spellKind?: "known" | "prepared" | "spellbook"; prepared?: boolean; origin?: Origin }
 export interface SpellList { id: string; className: string; ability: string; saveDC: string; attackBonus: string; abilityKey?: AbilityKey | undefined; origin?: Origin }
 export interface SpellLevel { max: string; current: string; spells: Spell[] }

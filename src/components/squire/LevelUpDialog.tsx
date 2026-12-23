@@ -86,6 +86,13 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
   const needsSubclass = availableSubclasses.length > 0 && newClassLevel >= subclassLevel && (!targetClass?.subclass || isNewClass);
   const asiDue = (ASI_LEVELS[className] ?? []).includes(newClassLevel);
   const featEntries = entries.filter((entry) => entry.category === "feat");
+  const selectedFeatEntry = featEntries.find((entry) => entry.name === featName);
+  const featPrerequisite = (selectedFeatEntry?.description ?? selectedFeatEntry?.notes ?? "").match(/prerequisite:\s*strength\s*(\d+)/i);
+  const featRequiredStrength = featPrerequisite ? Number(featPrerequisite[1]) : null;
+  const featStrength = num(character.sheet.abilities.str.score, 10);
+  const featRequirementMessage = featRequiredStrength !== null && featStrength < featRequiredStrength
+    ? "This feat requires Strength " + featRequiredStrength + ". Your current Strength is " + featStrength + "."
+    : "";
   const selectedSubclassEntry = needsSubclass
     ? availableSubclasses.find((entry) => entry.name === subclassName)
     : targetClass?.subclass ? entries.find((entry) => entry.category === "subclass" && entry.name === targetClass.subclass && (entry.parent ?? "").toLowerCase() === className.toLowerCase()) : undefined;
@@ -132,7 +139,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
     if (actualStep === 0) return isNewClass ? Boolean(newClassName) && !character.classes.some((entry) => entry.name.toLowerCase() === newClassName.toLowerCase()) : Boolean(targetClass);
     if (actualStep === 2 && needsSubclass) return Boolean(subclassName);
     if (steps[actualStep] === "ASI / Feat") {
-      if (asiMode === "feat") return featName === "__custom__" ? Boolean(customFeatName.trim()) : Boolean(featName.trim());
+      if (asiMode === "feat") return featName === "__custom__" ? Boolean(customFeatName.trim()) : Boolean(featName.trim()) && !featRequirementMessage;
       const first = num(character.sheet.abilities[asiFirst].score, 10);
       const second = num(character.sheet.abilities[asiSecond].score, 10);
       return asiAmount === "2" ? first <= 18 : asiFirst !== asiSecond && first <= 19 && second <= 19;
@@ -406,13 +413,15 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
           </> : <label className="flex flex-col gap-1 text-sm font-semibold">Feat
             <select className="squire-input" value={featName} onChange={(event) => setFeatName(event.target.value)}><option value="">Choose a feat…</option>{featEntries.map((entry) => <option key={entry.id} value={entry.name}>{entry.name}</option>)}<option value="__custom__">Enter a custom feat…</option></select>
             {featName === "__custom__" && <input className="squire-input" value={customFeatName} onChange={(event) => setCustomFeatName(event.target.value)} placeholder="Feat name" />}
+            {selectedFeatEntry?.description && <p className="text-sm text-muted-foreground">{selectedFeatEntry.description}</p>}
+            {featRequirementMessage && <p className="text-sm font-semibold text-destructive" role="alert">{featRequirementMessage}</p>}
           </label>}
           {asiMode === "feat" && featEntries.length === 0 && <p className="text-sm text-muted-foreground">No catalog feats are available; you can enter a custom feat name.</p>}
         </div>}
 
         {actualStep === steps.indexOf("Features & magic") && <div className="flex flex-col gap-3">
           <div className="border border-border p-3"><strong>Class features</strong>
-            {classFeaturesEarned.length || subclassFeaturesEarned.length ? <ul className="mt-2 list-disc pl-5 text-sm">{classFeaturesEarned.map((feature) => <li key={"class-" + feature.name}>{feature.name}</li>)}{subclassFeaturesEarned.map((feature) => <li key={"subclass-" + feature.name}>{feature.name} (subclass)</li>)}</ul> : <p className="text-sm text-muted-foreground">No new level-tagged features are present in this class's catalog entry. The SRD class catalog currently contains starting features only; later features can be recorded in Traits & Abilities or added as level-tagged homebrew class features.</p>}
+            {classFeaturesEarned.length || subclassFeaturesEarned.length ? <ul className="mt-2 list-disc pl-5 text-sm">{classFeaturesEarned.map((feature) => <li key={"class-" + feature.name}>{feature.name}</li>)}{subclassFeaturesEarned.map((feature) => <li key={"subclass-" + feature.name}>{feature.name} (subclass)</li>)}</ul> : <p className="text-sm text-muted-foreground">No new level-tagged features are present in this class's catalog entry. Add any missing table-specific or homebrew features in Traits & Abilities.</p>}
           </div>
           <div className="border border-border p-3"><strong>Magic and spell slots</strong><p className="text-sm text-muted-foreground">Spell slots and Pact Magic recalculate automatically from the updated class levels. {spellcastingClass ? "Spell choices for this class are handled in the next step when its rules grant them." : "No spellcasting list is associated with this class."}</p>
             <p className="mt-2 text-sm">Normal slots: {currentSlotInfo.normal.map((value, index) => { const nextValue = nextSlotInfo.normal[index] ?? 0; return value > 0 || nextValue > 0 ? "L" + (index + 1) + " " + value + "→" + nextValue : null; }).filter(Boolean).join(" · ") || "No change"}{currentSlotInfo.pact.max > 0 || nextSlotInfo.pact.max > 0 ? " · Pact Magic: " + currentSlotInfo.pact.max + "→" + nextSlotInfo.pact.max + " (level " + currentSlotInfo.pact.level + "→" + nextSlotInfo.pact.level + ")" : ""}</p>

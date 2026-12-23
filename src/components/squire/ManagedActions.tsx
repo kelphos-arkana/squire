@@ -16,6 +16,9 @@ export function ManagedActions({
   getDamageAbilityModifier,
   canAttack,
   onAttackRoll,
+  getAttackBonus,
+  getDamageBonus,
+  shouldRerollGreatWeaponDamage,
 }: {
   actions: Action[];
   spell?: boolean;
@@ -26,6 +29,9 @@ export function ManagedActions({
   getDamageAbilityModifier?: (action: Action) => string;
   canAttack?: (action: Action) => string | null;
   onAttackRoll?: (action: Action) => void;
+  getAttackBonus?: (action: Action) => number;
+  getDamageBonus?: (action: Action) => number;
+  shouldRerollGreatWeaponDamage?: (action: Action) => boolean;
 }) {
   const [draft, setDraft] = useState<Action | null>(null);
   const [selected, setSelected] = useState<Action | null>(null);
@@ -147,7 +153,7 @@ export function ManagedActions({
         {notice}
       </p>
       {selected && (
-        <ActionDialog action={selected} spell={spell} damageAbilityModifier={getDamageAbilityModifier?.(selected) ?? ""} canAttack={() => canAttack?.(selected) ?? null} onAttackRoll={() => onAttackRoll?.(selected)} onClose={() => setSelected(null)} />
+        <ActionDialog action={selected} spell={spell} damageAbilityModifier={getDamageAbilityModifier?.(selected) ?? ""} attackBonus={getAttackBonus?.(selected) ?? 0} damageBonus={getDamageBonus?.(selected) ?? 0} rerollDamageOnesAndTwos={shouldRerollGreatWeaponDamage?.(selected) ?? false} canAttack={() => canAttack?.(selected) ?? null} onAttackRoll={() => onAttackRoll?.(selected)} onClose={() => setSelected(null)} />
       )}
       {deleting && (
         <Dialog
@@ -203,7 +209,7 @@ function ActionEditor({
 }) {
   const [draft, setDraft] = useState(initial);
   const id = useId();
-  const field = (key: Exclude<keyof Action, "rollMode">, label: string, multiline = false) => (
+  const field = (key: Exclude<keyof Action, "rollMode" | "offhandAttack" | "sourceItemId">, label: string, multiline = false) => (
     <TextField
       label={label}
       value={draft[key]}
@@ -231,6 +237,10 @@ function ActionEditor({
           </>
         )}
       </Grid>
+      {!spell && <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
+        <input type="checkbox" checked={draft.offhandAttack === true} onChange={(event) => setDraft({ ...draft, offhandAttack: event.target.checked })} />
+        This is an off-hand attack
+      </label>}
       <div className="flex flex-col gap-1">
         <label htmlFor={id} className="text-sm font-semibold uppercase text-muted-foreground">
           Roll requirements

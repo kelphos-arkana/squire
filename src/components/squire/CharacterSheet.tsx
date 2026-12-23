@@ -21,6 +21,7 @@ import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHit
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { AdvancedCharacterTools, ConcentrationPanel, QuickRollButtons, RecentRollsPanel } from "./AdvancedCharacterTools";
 import { ClassFeatures } from "./ClassFeatures";
+import { getFightingStyleEffects } from "@/lib/class-choice-rules";
 
 type Upd = (patch: Partial<Dnd5eSheet>) => void;
 
@@ -43,6 +44,27 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
   const equipmentCatalog = [...SRD, ...homebrewStore.list()];
   const getItemCatalogEntry = (item: (typeof s.items)[number]) => equipmentCatalog.find(entry => entry.id === item.origin?.entryId) ?? equipmentCatalog.find(entry => entry.name.toLowerCase().replace(/[^a-z0-9]/g, "") === item.name.toLowerCase().replace(/[^a-z0-9]/g, ""));
   const getEquippedCatalogEntry = getItemCatalogEntry;
+  const hasProtectionStyle = (s.classChoices ?? []).some((choice) => choice.category === "fighting-style" && choice.name.trim().toLowerCase() === "protection");
+  const hasEquippedShield = equippedItems.some((item) => getItemCatalogEntry(item)?.category === "shield");
+  const fightingStyleEffectsForAction = (action: Action) => {
+    const weaponItem = s.items.find((item) => item.id === action.sourceItemId);
+    const weaponEntry = weaponItem ? getItemCatalogEntry(weaponItem) : undefined;
+    const category = weaponEntry?.details?.find(([label]) => label.toLowerCase() === "category")?.[1]?.toLowerCase() ?? "";
+    const properties = weaponEntry?.details?.find(([label]) => label.toLowerCase() === "properties")?.[1]?.toLowerCase() ?? "";
+    const otherEquippedWeapon = equippedItems.some((item) => {
+      if (item.id === weaponItem?.id) return false;
+      return getItemCatalogEntry(item)?.category === "weapon";
+    });
+    return getFightingStyleEffects(character, {
+      rangedWeaponAttack: category.includes("ranged"),
+      meleeWeaponAttack: category.includes("melee"),
+      oneHandedMeleeWeapon: category.includes("melee") && !properties.includes("two-handed") && !(properties.includes("versatile") && weaponItem?.wieldedTwoHanded === true),
+      wieldingOtherWeapon: otherEquippedWeapon,
+      wearingArmor: equippedItems.some((item) => getItemCatalogEntry(item)?.category === "armor"),
+      offhandAttack: action.offhandAttack === true || /off[ -]?hand/i.test(action.name),
+      wieldingWithTwoHands: properties.includes("two-handed") || (properties.includes("versatile") && weaponItem?.wieldedTwoHanded === true),
+    });
+  };
   const isEquippableItem = (item: (typeof s.items)[number]) => {
     const entry = getItemCatalogEntry(item);
     const isAmmo = entry?.category === "gear" && (entry.details?.some(([label, value]) => label.toLowerCase() === "item type" && value.toLowerCase() === "ammo") || /arrow|crossbow bolt|blowgun needle|sling bullet/i.test(entry.name)) || /arrow|crossbow bolt|blowgun needle|sling bullet/i.test(item.name);
@@ -309,6 +331,14 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
 
       <Section title="Combat">
         <ManagedActions actions={s.attacks.map(fromAttack)}
+          getAttackBonus={(action) => fightingStyleEffectsForAction(action).attackBonus}
+          getDamageBonus={(action) => {
+            const effects = fightingStyleEffectsForAction(action);
+            const ability = character.statistics?.links?.[action.id]?.ability;
+            const abilityMod = ability ? Number.parseInt(character.sheet.abilities[ability]?.mod ?? "0", 10) || 0 : 0;
+            return effects.damageBonus + (effects.addAbilityModifierToOffhandDamage ? abilityMod : 0);
+          }}
+          shouldRerollGreatWeaponDamage={(action) => fightingStyleEffectsForAction(action).rerollDamageOnesAndTwos}
           canAttack={(action) => ammoError(character, action.id)}
           onAttackRoll={(action) => {
             const next = consumeWeaponAmmo(character, action.id);
@@ -321,9 +351,18 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
           }}
           onSave={(action) => set({ attacks: upsertAction(s.attacks, toAttack(action)) })}
           onDelete={(id) => set({ attacks: s.attacks.filter((a) => a.id !== id) })} />
+        {hasProtectionStyle && <p className="border border-border p-3 text-sm text-muted-foreground">
+          <strong>Protection:</strong> {hasEquippedShield ? "With your shield equipped, when a creature attacks an ally within 5 feet, you can use your reaction to impose disadvantage on that attack." : "Equip a shield to use this style."} Squire does not yet track enemy turns or spend reactions automatically, so apply this reaction manually.
+        </p>}
         <h3 className="mt-6 mb-2 font-display text-xl font-semibold">Damage spells</h3>
         <ManagedActions spell actions={damageSpells.map(({ spell, level }) => fromSpell(spell, level))}
           renderStatistics={(action) => <ActionStatistics spell character={character} onChange={onChange} id={action.id} name={action.name} />}
+          getDamageBonus={(action) => {
+            const hasAgonizingBlast = (character.sheet.classChoices ?? []).some((choice) => choice.category === "invocation" && choice.name.trim().toLowerCase() === "agonizing blast");
+            return hasAgonizingBlast && action.name.trim().toLowerCase() === "eldritch blast"
+              ? Number.parseInt(character.sheet.abilities.cha.mod, 10) || 0
+              : 0;
+          }}
           getDamageAbilityModifier={(action) => {
             if (!action.damageAbilityModifier) return "";
             const link = character.statistics?.links?.[action.id];
@@ -361,6 +400,16 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
                     return descriptor ? <span className="ml-2 text-sm text-muted-foreground">{descriptor}</span> : null;
                   })()}
                   {Number(item.quantity) > 1 && <span className="ml-2 text-muted-foreground">× {item.quantity}</span>}
+                  {(() => {
+                    const entry = getEquippedCatalogEntry(item);
+                    const properties = entry?.details?.find(([label]) => label.toLowerCase() === "properties")?.[1]?.toLowerCase() ?? "";
+                    return entry?.category === "weapon" && properties.includes("versatile") ? (
+                      <label className="mt-2 flex min-h-10 items-center gap-2 text-sm">
+                        <input type="checkbox" checked={item.wieldedTwoHanded === true} onChange={(event) => set({ items: s.items.map((current) => current.id === item.id ? { ...current, wieldedTwoHanded: event.target.checked } : current) })} />
+                        Wield with two hands (versatile)
+                      </label>
+                    ) : null;
+                  })()}
                 </div>
                 {item.requiresAttunement && <Button type="button" variant={item.attuned ? "default" : "outline"} className="squire-btn h-auto" aria-pressed={Boolean(item.attuned)} onClick={() => {
                   const attunedCount = s.items.filter(entry => entry.attuned && entry.id !== item.id).length;

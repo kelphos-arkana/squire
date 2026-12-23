@@ -145,7 +145,9 @@ describe("initial character setup", () => {
     const low = setup({ className: "Warlock", classLevel: "3", classEntry: withFeat("Warlock") });
     expect(low.classes[0]!.level).toBe("3");
     expect(low.sheet.traits.some((t) => t.name === "Signature Feature")).toBe(false);
+    expect(low.sheet.classFeatures?.some((feature) => feature.name === "Signature Feature")).toBe(false);
     const high = setup({ className: "Warlock", classLevel: "5", classEntry: withFeat("Warlock") });
     expect(high.sheet.traits.filter((t) => t.name === "Signature Feature")).toHaveLength(1);
+    expect(high.sheet.classFeatures?.filter((feature) => feature.name === "Signature Feature" && feature.source === "class")).toHaveLength(1);
   });
 });

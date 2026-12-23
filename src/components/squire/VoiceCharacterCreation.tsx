@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Languages, Mic, Square } from "lucide-react";
+import { Mic, Square } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SUBCLASS_LEVELS } from "@/lib/srd";
 import { SKILLS } from "@/lib/character";
@@ -10,6 +10,8 @@ import { getSpellcastingProgress } from "@/lib/spell-progression";
 import { abilityModifier } from "@/lib/statistics";
 import type { InitialSpellSelectionData } from "./InitialSpellSelection";
 import { CustomRaceForm, CustomSubraceForm, CustomClassForm, CustomSubclassForm, CustomBackgroundForm } from "./CustomContentForms";
+import { useAppLanguage } from "@/lib/app-language";
+import { localizeVoiceMessage } from "@/lib/voice-localization";
 import { CustomContentManager } from "./CustomContentManager";
 
 type AbilityKey = "str" | "dex" | "con" | "int" | "wis" | "cha";
@@ -135,7 +137,7 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
   const [heard, setHeard] = useState("");
   const [typedName, setTypedName] = useState("");
   const [error, setError] = useState("");
-  const [language, setLanguage] = useState<"en-US" | "es-MX">(() => typeof window !== "undefined" && window.localStorage.getItem("squire.voice-language") === "es-MX" ? "es-MX" : "en-US");
+  const { language } = useAppLanguage();
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef<Recognition | null>(null);
   const stepRef = useRef<Step>("name");
@@ -143,19 +145,26 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
   const options = useMemo(() => choicesFor(step, draft), [step, draft]);
 
   useEffect(() => {
+    if (listening) recognitionRef.current?.abort();
+    setListening(false);
+    setNotice(language === "es-MX" ? "Creando personaje. ¿Nombre?" : "Creating character. Name?");
+  }, [language]);
+
+  useEffect(() => {
     if (!open || !srdNoticeAccepted || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance("Creating character. Name?");
+    const utterance = new SpeechSynthesisUtterance(language === "es-MX" ? "Creando personaje. ¿Nombre?" : "Creating character. Name?");
     utterance.lang = language;
     window.speechSynthesis.speak(utterance);
     return () => window.speechSynthesis.cancel();
   }, [open, language, srdNoticeAccepted]);
 
   const speak = (message: string) => {
-    setNotice(message);
+    const localizedMessage = localizeVoiceMessage(message, language);
+    setNotice(localizedMessage);
     if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(message);
+    const utterance = new SpeechSynthesisUtterance(localizedMessage);
     utterance.lang = language;
     window.speechSynthesis.speak(utterance);
   };
@@ -193,10 +202,11 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
   const finish = (next: VoiceCreationDraft) => {
     const spellCount = next.spellSelections.reduce((sum, selection) => sum + selection.spellIds.length + selection.cantripIds.length, 0);
     const message = next.name + ". Level " + next.level + " " + next.race + " " + next.className + ". " + (next.subclass ? next.subclass + ". " : "") + "Hit points: " + (next.hitPoints?.total ?? "not set") + ". " + (spellCount ? spellCount + " spell choices entered. " : "") + "Your choices are ready. Review the remaining details, then create your character.";
-    setNotice(message);
+    const localizedMessage = localizeVoiceMessage(message, language);
+    setNotice(localizedMessage);
     if ("speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined") {
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(message);
+      const utterance = new SpeechSynthesisUtterance(localizedMessage);
       utterance.lang = language;
       utterance.onend = () => { onComplete(next); close(); };
       window.speechSynthesis.speak(utterance);
@@ -204,6 +214,10 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
   };
   const handleTranscript = (raw: string) => {
     const text = normalize(raw);
+    const englishCommand = /^(please|can you|could you|show|open|close|what|how|who|which|where|tell me|list|use|create|new|cancel|stop|repeat|again|back|previous|information|info|options|option|help|choose|say|roll|cast|equip|add|remove|confirm|yes|no)\b/;
+    const spanishCommand = /^(por favor|puedes|podrias|muestra|abre|cierra|que|como|quien|cual|donde|dime|lista|usa|crear|nueva|nuevo|cancelar|cancela|repite|repetir|atras|regresar|anterior|informacion|opciones|opcion|ayuda|elige|di|tira|lanza|equipa|agrega|quita|confirmar|si|no)\b/;
+    if (language === "es-MX" && englishCommand.test(text) && !spanishCommand.test(text)) { speak("Squire is set to Spanish. Please give the command in Spanish."); return; }
+    if (language === "en-US" && spanishCommand.test(text) && !englishCommand.test(text)) { speak("Squire is set to English. Please give the command in English."); return; }
     setHeard(raw);
     setError("");
     if (!srdNoticeAccepted) {
@@ -505,9 +519,6 @@ export function VoiceCharacterCreation({ open, onOpenChange, onComplete }: Props
           </div>
           <button type="button" className="squire-btn self-start" onClick={() => setCustomManagerOpen(true)}>Manage saved custom content</button>
           <button type="button" className="squire-btn self-start" onClick={close}>Cancel creation</button>
-          <button type="button" aria-label="Change voice language" className="squire-btn self-start" onClick={() => { const next = language === "en-US" ? "es-MX" : "en-US"; setLanguage(next); window.localStorage.setItem("squire.voice-language", next); }}>
-            <Languages aria-hidden className="size-4" /> {language === "en-US" ? "English" : "Español"}
-          </button>
         </div>
       </DialogContent>
     </Dialog>

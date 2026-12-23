@@ -340,3 +340,33 @@ html[data-color-vision="tritanopia"]:not([data-contrast="high"]):not([data-contr
   --chart-4: oklch(0.62 0.12 285);
   --chart-5: oklch(0.68 0.14 45);
 }
+
+
+/* Longer Spanish labels and SRD descriptions must wrap instead of overflowing controls. */
+.squire-card,
+[role="dialog"],
+[role="alert"],
+fieldset,
+label,
+button,
+select,
+option,
+[data-radix-collection-item] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.squire-card p,
+.squire-card li,
+[role="dialog"] p,
+[role="dialog"] li,
+[data-radix-collection-item] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.squire-input,
+input,
+textarea,
+select {
+  max-width: 100%;
+}

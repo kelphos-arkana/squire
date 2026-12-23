@@ -329,7 +329,9 @@ export function parseSpellCommand(character: Character, transcript: string): Spe
 
   const available = character.sheet.spellLevels.flatMap((level, index) =>
     level.spells
-      .filter((spell) => spell.spellKind !== "prepared" && spell.spellKind !== "spellbook" || spell.prepared)
+      .filter((spell) => (spell.spellKind !== "prepared" && spell.spellKind !== "spellbook" || spell.prepared)
+        && (spell.damageType ?? "").toLowerCase() !== "healing"
+        && (spell.damageType ?? "").toLowerCase() !== "hit points affected")
       .map((spell) => ({ spell, level: index })),
   );
   const found = [...available].sort((a, b) => normalize(b.spell.name).length - normalize(a.spell.name).length)

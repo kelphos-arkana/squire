@@ -413,7 +413,7 @@ export function parseAttackCommand(character: Character, transcript: string): At
     return found ? { attackId: found.id, attackName: found.name } : null;
   }
 
-  const match = query.match(/^(?:please\s+)?(?:attack with|make an attack with|use|ataco con|atacar con|ataca con|golpea con|haz un ataque con)\s+(.+?)\s*$/);
+  const match = query.match(/^(?:please\s+)?(?:attack with|make an attack with|make an attack|roll an attack with|roll to attack with|attack|use|tira con|tira ataque con|tira un ataque con|lanza con|lanza ataque con|lanza un ataque con|ataco con|atacar con|ataca con|golpea con|haz un ataque con|haz ataque con|haz una tirada de ataque con|haz tirada de ataque con|usa|utiliza)\s+(.+?)\s*$/);
   if (!match) return null;
   const requested = match[1].replace(/^(?:my|the|a|an|mi|la|el)\s+/, "").trim();
   if (!requested) return null;
@@ -511,6 +511,32 @@ export function answerCharacterQuestion(character: Character, transcript: string
   if (!query) return { error: "I didn't catch that. Please try again." };
 
   if (isBackpackSummaryQuestion(transcript)) return { text: "Which category? Weapons, armor, shields, magic items, consumables, other equipment, or everything?" };
+
+  const asksForDetail = /\b(what|which|how much|how many|what is|show|tell me|bonus|modifier|proficiency|cuanto|cuantos|cuantas|cual|cuales|muestra|dime|bonificador|modificador|competencia|valor|puntuacion|tengo)\b/.test(query);
+  if (asksForDetail) {
+    const requestedSkill = SKILLS.map(skill => ({
+      skill,
+      aliases: skillAliases[skill.key] ?? [normalize(skill.label)],
+    })).sort((a, b) => Math.max(...b.aliases.map(alias => alias.length)) - Math.max(...a.aliases.map(alias => alias.length)))
+      .find(({ aliases }) => aliases.some(alias => query.includes(normalize(alias))));
+    if (requestedSkill) {
+      const saved = sheet.skills[requestedSkill.skill.key];
+      if (saved) return { text: requestedSkill.skill.label + ": " + (saved.value || "no bonus recorded") + (saved.proficient ? ", proficient." : ", not proficient.") };
+    }
+
+    const requestedAbility = (Object.keys(abilityAliases) as AbilityRollCommand["abilityKey"][])
+      .find(key => abilityAliases[key].some(alias => query.includes(normalize(alias))));
+    if (requestedAbility) {
+      const name = ({ str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" } as const)[requestedAbility];
+      if (/\b(saving throw|saving throws|save|salvacion|salvaciones)\b/.test(query)) {
+        const saved = sheet.saves[requestedAbility];
+        return { text: name + " saving throw: " + (saved?.value || "no bonus recorded") + (saved?.proficient ? ", proficient." : ", not proficient.") };
+      }
+      const ability = sheet.abilities[requestedAbility];
+      return { text: name + ": score " + (ability?.score || "not set") + ", modifier " + (ability?.mod || "not set") + "." };
+    }
+  }
+
 
   const asksEquippedArmor = /\b(armor|armour|armadura)\b/.test(query) && /\b(wearing|equipped|wear|llevo|llevas|puesto|puesta|equipada|equipado|uso|usando)\b/.test(query);
   const asksEquippedShield = /\b(shield|escudo)\b/.test(query) && /\b(wearing|equipped|wear|llevo|llevas|puesto|puesta|equipada|equipado|uso|usando)\b/.test(query);

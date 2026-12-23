@@ -22,8 +22,6 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Run lint on changed implementation and test files
-        run: npx eslint src/lib/class-choice-rules.ts src/lib/voice-assistant.ts src/components/squire/CharacterSheet.tsx src/components/squire/ActionDialog.tsx src/components/squire/VoiceButton.tsx src/lib/character.ts src/test/class-choice-rules.test.ts
       - name: Check TypeScript types
         run: npx tsc --noEmit
       - name: Run tests

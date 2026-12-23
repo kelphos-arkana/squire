@@ -76,7 +76,10 @@ export function ActionDialog({
       const bonus = damageBonus ? String(damageBonus) : "";
       if (action.damageParts?.length) {
         const results = action.damageParts.map((part, index) => ({
-          result: applyWeaponDamageRules(rollDice(part.damage, index === 0 ? [action.damageModifier, damageAbilityModifier, bonus] : [])),
+          // Great Weapon Fighting applies to the weapon's damage dice, not separate bonus damage.
+          result: index === 0
+            ? applyWeaponDamageRules(rollDice(part.damage, [action.damageModifier, damageAbilityModifier, bonus]))
+            : rollDice(part.damage),
           damageType: part.damageType,
         }));
         setDamageResults(results);

@@ -8,7 +8,7 @@ import { calculateSpellSlots, synchronizeSpellSlots } from "@/lib/spell-slots";
 import { abilityModifier } from "@/lib/statistics";
 import { getSpellcastingProgress } from "@/lib/spell-progression";
 import { useAccessibilityAnnouncer } from "./AccessibilityAnnouncer";
-import { classChoiceEligibility, featPrerequisiteEligibility, pactBoonDescription } from "@/lib/class-choice-rules";
+import { classChoiceEligibility, eldritchInvocationDescription, featPrerequisiteEligibility, pactBoonDescription } from "@/lib/class-choice-rules";
 
 const ASI_LEVELS: Record<string, number[]> = {
   Barbarian: [4, 8, 12, 16, 19], Bard: [4, 8, 12, 16, 19], Cleric: [4, 8, 12, 16, 19],
@@ -486,7 +486,7 @@ export function LevelUpDialog({ character, open, onOpenChange, onComplete }: Pro
             {eligibleLevelUpChoices.map((name) => <li key={name} className="border-b border-border py-2">
               <label className="flex items-start gap-2 text-sm">
                 <input type="checkbox" className="mt-1" checked={selectedClassChoices.includes(name)} disabled={!selectedClassChoices.includes(name) && selectedClassChoices.length >= levelUpChoiceCount} onChange={(event) => setSelectedClassChoices((current) => event.target.checked ? [...current, name] : current.filter((entry) => entry !== name))} />
-                <span><strong>{name}</strong>{levelUpChoiceCategory === "pact-boon" && <span className="block text-muted-foreground">{pactBoonDescription(name)}</span>}</span>
+                <span><strong>{name}</strong>{levelUpChoiceCategory === "pact-boon" && <span className="block text-muted-foreground">{pactBoonDescription(name)}</span>}{levelUpChoiceCategory === "invocation" && <span className="block text-muted-foreground">{eldritchInvocationDescription(name)}</span>}</span>
               </label>
             </li>)}
           </ul>

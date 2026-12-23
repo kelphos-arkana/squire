@@ -180,6 +180,84 @@ const translations: Record<string, string> = {
   "Dead characters": "Personajes fallecidos",
   "Alive": "Con vida",
   "Deceased": "Fallecido",
+  "Barbarian": "Bárbaro",
+  "Bard": "Bardo",
+  "Cleric": "Clérigo",
+  "Druid": "Druida",
+  "Fighter": "Guerrero",
+  "Monk": "Monje",
+  "Paladin": "Paladín",
+  "Ranger": "Explorador",
+  "Rogue": "Pícaro",
+  "Sorcerer": "Hechicero",
+  "Warlock": "Brujo",
+  "Wizard": "Mago",
+  "Dwarf": "Enano",
+  "Elf": "Elfo",
+  "Halfling": "Mediano",
+  "Human": "Humano",
+  "Dragonborn": "Dracónido",
+  "Gnome": "Gnomo",
+  "Half-Elf": "Semielfo",
+  "Half-Orc": "Semiorco",
+  "Tiefling": "Tiefling",
+  "Acrobatics": "Acrobacias",
+  "Animal Handling": "Trato con animales",
+  "Arcana": "Arcanos",
+  "Athletics": "Atletismo",
+  "Deception": "Engaño",
+  "History": "Historia",
+  "Insight": "Perspicacia",
+  "Intimidation": "Intimidación",
+  "Investigation": "Investigación",
+  "Medicine": "Medicina",
+  "Nature": "Naturaleza",
+  "Perception": "Percepción",
+  "Performance": "Interpretación",
+  "Persuasion": "Persuasión",
+  "Religion": "Religión",
+  "Sleight of Hand": "Juego de manos",
+  "Stealth": "Sigilo",
+  "Survival": "Supervivencia",
+  "Blinded": "Cegado",
+  "Charmed": "Hechizado",
+  "Deafened": "Ensordecido",
+  "Frightened": "Asustado",
+  "Grappled": "Agarrado",
+  "Incapacitated": "Incapacitado",
+  "Invisible": "Invisible",
+  "Paralyzed": "Paralizado",
+  "Petrified": "Petrificado",
+  "Poisoned": "Envenenado",
+  "Prone": "Derribado",
+  "Restrained": "Restringido",
+  "Stunned": "Aturdido",
+  "Unconscious": "Inconsciente",
+  "Acid": "Ácido",
+  "Bludgeoning": "Contundente",
+  "Cold": "Frío",
+  "Fire": "Fuego",
+  "Force": "Fuerza",
+  "Lightning": "Relámpago",
+  "Necrotic": "Necrótico",
+  "Piercing": "Perforante",
+  "Poison": "Veneno",
+  "Psychic": "Psíquico",
+  "Radiant": "Radiante",
+  "Slashing": "Cortante",
+  "Thunder": "Trueno",
+  "Light armor": "Armadura ligera",
+  "Medium armor": "Armadura intermedia",
+  "Heavy armor": "Armadura pesada",
+  "Simple weapons": "Armas sencillas",
+  "Martial weapons": "Armas marciales",
+  "Saving throw proficiency": "Competencia en tiradas de salvación",
+  "Character — Squire": "Personaje — Squire",
+  "Choose or create your tabletop RPG character.": "Elige o crea tu personaje de rol de mesa.",
+  "Squire — an accessible digital character sheet for tabletop RPGs.": "Squire — una hoja de personaje digital accesible para juegos de rol de mesa.",
+  "Before creating your character": "Antes de crear tu personaje",
+  "I understand": "Lo entiendo",
+  "Add feat": "Agregar dote",
   "Total level": "Nivel total",
   "Classes": "Clases",
   "No classes added.": "No se han añadido clases.",
@@ -350,7 +428,7 @@ function translateNode(node: Text, language: AppLanguage) {
 }
 
 function translateElement(element: Element, language: AppLanguage) {
-  const attrs = ["placeholder", "title", "aria-label", "alt"];
+  const attrs = ["placeholder", "title", "aria-label", "alt", "content"];
   let saved = sourceAttributes.get(element);
   if (!saved) { saved = new Map(); sourceAttributes.set(element, saved); }
   for (const attr of attrs) {
@@ -395,6 +473,7 @@ export function AppLanguageProvider({ children }: { children: ReactNode }) {
       window.localStorage.setItem(STORAGE_KEY, language);
       window.localStorage.setItem("squire.voice-language", language);
     } catch { /* Language remains active for this session. */ }
+    translateTree(document.head, language);
     translateTree(document.body, language);
     const observer = new MutationObserver((records) => {
       for (const record of records) {
@@ -403,7 +482,9 @@ export function AppLanguageProvider({ children }: { children: ReactNode }) {
         if (record.type === "attributes" && record.target instanceof Element) translateElement(record.target, language);
       }
     });
-    observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title", "aria-label", "alt"] });
+    const options = { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title", "aria-label", "alt", "content"] };
+    observer.observe(document.head, options);
+    observer.observe(document.body, options);
     return () => observer.disconnect();
   }, [language]);
 

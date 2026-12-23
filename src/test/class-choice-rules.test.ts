@@ -40,8 +40,8 @@ describe("Fighting Style rules", () => {
 
   it("limits Protection to a shield, nearby ally and available reaction", () => {
     const character = characterWithChoices(["Protection"]);
-    expect(getFightingStyleEffects(character, { hasShield: true, allyWithin5Feet: true, reactionAvailable: true }).protectionReactionAvailable).toBe(true);
-    expect(getFightingStyleEffects(character, { hasShield: true, allyWithin5Feet: true, reactionAvailable: false }).protectionReactionAvailable).toBe(false);
+    expect(getFightingStyleEffects(character, { hasShield: true, allyWithin5Feet: true, attackTargetsAlly: true, reactionAvailable: true }).protectionReactionAvailable).toBe(true);
+    expect(getFightingStyleEffects(character, { hasShield: true, allyWithin5Feet: true, attackTargetsAlly: true, reactionAvailable: false }).protectionReactionAvailable).toBe(false);
   });
 
   it("rerolls only damage dice showing 1 or 2 for Great Weapon Fighting", () => {

@@ -89,8 +89,8 @@ export function VoiceCustomItemCreation({ open, onOpenChange, language, onComple
   };
   const handleTranscript = (raw: string) => {
     const value = normalize(raw);
-    const englishCommand = /^(please|can you|could you|show|open|close|what|how|who|which|where|tell me|list|use|create|new|cancel|stop|repeat|again|back|previous|information|info|options|option|help|choose|say|roll|cast|equip|add|remove|confirm|yes|no)\\b/;
-    const spanishCommand = /^(por favor|puedes|podrias|muestra|abre|cierra|que|como|quien|cual|donde|dime|lista|usa|crear|nueva|nuevo|cancelar|cancela|repite|repetir|atras|regresar|anterior|informacion|opciones|opcion|ayuda|elige|di|tira|lanza|equipa|agrega|quita|confirmar|si|no)\\b/;
+    const englishCommand = /^(please|can you|could you|show|open|close|what|how|who|which|where|tell me|list|use|create|new|cancel|stop|repeat|again|back|previous|information|info|options|option|help|choose|say|roll|cast|equip|add|remove|confirm|yes|no)\b/;
+    const spanishCommand = /^(por favor|puedes|podrias|muestra|abre|cierra|que|como|quien|cual|donde|dime|lista|usa|crear|nueva|nuevo|cancelar|cancela|repite|repetir|atras|regresar|anterior|informacion|opciones|opcion|ayuda|elige|di|tira|lanza|equipa|agrega|quita|confirmar|si|no)\b/;
     if (spanish && englishCommand.test(value) && !spanishCommand.test(value)) { speak("Squire is set to Spanish. Please give the command in Spanish."); return; }
     if (!spanish && spanishCommand.test(value) && !englishCommand.test(value)) { speak("Squire is set to English. Please give the command in English."); return; }
     if (/^(information|info|informacion)$/.test(value)) { information(); return; }

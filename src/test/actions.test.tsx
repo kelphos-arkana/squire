@@ -54,7 +54,7 @@ describe("Combat and spell rules", () => {
     const onSave = vi.fn();
     const action = { ...blankAction(false), name: "Sword" };
     render(<ManagedActions actions={[action]} onSave={onSave} onDelete={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Edit Sword" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show controls for Sword" }));
     fireEvent.change(screen.getByLabelText("Attack name"), { target: { value: "Longsword" } });
     expect(onSave).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Save Attack" }));
@@ -74,12 +74,12 @@ describe("Combat and spell rules", () => {
     const engine = vi.spyOn(DiceRoll.prototype, "roll");
     render(<ActionDialog action={{ ...blankAction(false), name: "Sword", bonus: "+5", damage: "2d6+2", damageType: "fire" }} spell={false} onClose={vi.fn()} />);
     expect(engine).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: "Roll Damage" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Roll" }));
+    expect(screen.queryByRole("button", { name: "Roll fire for Sword" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Roll attack with Sword" }));
     expect(engine).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Roll Damage" }));
     expect(engine).toHaveBeenCalledTimes(2);
-    fireEvent.click(screen.getByRole("button", { name: "Roll Damage Again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Roll fire for Sword" }));
     expect(engine).toHaveBeenCalledTimes(3);
   });
   it("Burning Hands communicates Dexterity DC 15 and rolls only 2d6 fire when confirmed", () => {
@@ -87,7 +87,7 @@ describe("Combat and spell rules", () => {
     render(<ActionDialog action={{ ...blankAction(true, "1"), name: "Burning Hands", rollMode: "save", saveAbility: "Dexterity", saveDC: "15", damage: "2d6", damageType: "fire" }} spell onClose={vi.fn()} />);
     expect(screen.getByText(/Dexterity/)).toBeInTheDocument();
     expect(screen.getByText(/15/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Roll" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Roll attack with Burning Hands" })).not.toBeInTheDocument();
     expect(engine).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Roll Damage" }));
     expect(engine).toHaveBeenCalledTimes(1);
@@ -95,7 +95,7 @@ describe("Combat and spell rules", () => {
   it("both mechanics show the saving throw while rolling the attack separately", () => {
     const engine = vi.spyOn(DiceRoll.prototype, "roll");
     render(<ActionDialog action={{ ...blankAction(true), name: "Hybrid", rollMode: "both", saveAbility: "Wisdom", saveDC: "13" }} spell onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Roll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Roll attack with Hybrid" }));
     expect(engine).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/Wisdom/)).toBeInTheDocument();
   });
@@ -108,7 +108,7 @@ describe("Combat and spell rules", () => {
   it("a spell with neither mechanic can confirm damage without an attack", () => {
     const engine = vi.spyOn(DiceRoll.prototype, "roll");
     render(<ActionDialog action={{ ...blankAction(true), name: "Pulse", damage: "1d8" }} spell onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Roll Damage" }));
+    fireEvent.click(screen.getByRole("button", { name: "Roll damage for Pulse" }));
     expect(engine).toHaveBeenCalledTimes(1);
   });
   it("persists and deletes attacks and spells without mixing characters", () => {

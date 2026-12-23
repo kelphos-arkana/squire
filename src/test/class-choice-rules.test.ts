@@ -77,13 +77,15 @@ describe("Metamagic costs", () => {
   });
 });
 
-import { classChoiceEligibility, eldritchInvocationEligibility, featPrerequisiteEligibility, pactBoonDescription, spendMetamagicPoints, spellRequiresConcentration } from "@/lib/class-choice-rules";
+import { classChoiceEligibility, eldritchInvocationDescription, eldritchInvocationEligibility, featPrerequisiteEligibility, pactBoonDescription, spendMetamagicPoints, spellRequiresConcentration } from "@/lib/class-choice-rules";
 
 describe("Pact Boons and Eldritch Invocation prerequisites", () => {
   it("describes the three SRD Pact Boons", () => {
     expect(pactBoonDescription("Pact of the Chain")).toContain("find familiar");
     expect(pactBoonDescription("Pact of the Blade")).toContain("pact weapon");
     expect(pactBoonDescription("Pact of the Tome")).toContain("three cantrips");
+    expect(eldritchInvocationDescription("Agonizing Blast")).toContain("Charisma modifier");
+    expect(eldritchInvocationDescription("Thirsting Blade")).toContain("attack twice");
   });
 
   it("checks Warlock level and named invocation prerequisites", () => {

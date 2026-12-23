@@ -225,6 +225,21 @@ describe("Defense Fighting Style armor class", () => {
 });
 
 
+describe("Armor of Shadows", () => {
+  it("uses Mage Armor's base AC only while the invocation is active and the character is unarmored", () => {
+    const character = newCharacter({ name: "Warlock", image: "" });
+    character.sheet.classChoices?.push({ id: "armor", category: "invocation", name: "Armor of Shadows", description: "" });
+    character.statistics!.armor = { rule: "unarmored", base: "10", shield: "0", itemId: "" };
+    character.sheet.mageArmorActive = true;
+    expect(calculations(character).find((entry) => entry.key === "sheet:ac")?.value).toBe("13");
+    character.sheet.mageArmorActive = false;
+    expect(calculations(character).find((entry) => entry.key === "sheet:ac")?.value).toBe("10");
+    character.sheet.mageArmorActive = true;
+    character.statistics!.armor.itemId = "chain-mail";
+    expect(calculations(character).find((entry) => entry.key === "sheet:ac")?.value).toBe("10");
+  });
+});
+
 describe("Voice Metamagic casting commands", () => {
   it("parses an option before or after a spell slot request", () => {
     const character = newCharacter({ name: "Sorcerer", image: "" });

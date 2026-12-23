@@ -165,9 +165,9 @@ describe("Source-change confirmation", () => {
   it("asks about +5 initiative, keeps it, then lets the player recalculate", () => {
     function Harness() { const [c, set] = useState(fresh()); return <ConnectedSheet character={c} onChange={set} />; }
     render(<Harness />);
-    fireEvent.click(screen.getByRole("button", { name: /^Status \(collapsed\)$/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Status" }));
     fireEvent.change(screen.getByLabelText("Initiative", { exact: true }), { target: { value: "+5" } }); fireEvent.blur(screen.getByLabelText("Initiative", { exact: true }));
-    fireEvent.click(screen.getByRole("button", { name: /^Attributes \(collapsed\)$/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Attributes" }));
     const dex = screen.getByRole("heading", { name: "Dexterity" }).closest("li"); if (!dex) throw new Error("Dexterity missing");
     fireEvent.change(within(dex).getByLabelText("Score"), { target: { value: "14" } }); fireEvent.blur(within(dex).getByLabelText("Score"));
     expect(screen.getByRole("dialog")).toHaveTextContent("Current: +5 · Calculated: +2");

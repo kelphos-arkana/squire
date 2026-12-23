@@ -165,6 +165,28 @@ export function eldritchInvocationEligibility(
   return { eligible: true };
 }
 
+export function eldritchInvocationDescription(name: string): string {
+  switch (name.trim().toLowerCase()) {
+    case "agonizing blast": return "When Eldritch Blast hits, add your Charisma modifier to its damage.";
+    case "armor of shadows": return "You can cast Mage Armor on yourself at will without spending a spell slot or material components.";
+    case "beast speech": return "You can cast Speak with Animals at will without spending a spell slot.";
+    case "beguiling influence": return "You gain proficiency in Deception and Persuasion.";
+    case "book of ancient secrets": return "Your Book of Shadows contains two 1st-level ritual spells; you can add other eligible rituals as you discover them.";
+    case "devil's sight": return "You can see normally in darkness, including magical darkness, out to 120 feet.";
+    case "eldritch sight": return "You can cast Detect Magic at will without spending a spell slot.";
+    case "eldritch spear": return "Eldritch Blast has a range of 300 feet.";
+    case "eyes of the rune keeper": return "You can read all writing.";
+    case "fiendish vigor": return "You can cast False Life on yourself at will as a 1st-level spell.";
+    case "mask of many faces": return "You can cast Disguise Self at will without spending a spell slot.";
+    case "misty visions": return "You can cast Silent Image at will without spending a spell slot or material components.";
+    case "repelling blast": return "When Eldritch Blast hits a creature, you can push it up to 10 feet away.";
+    case "thirsting blade": return "When you take the Attack action with your pact weapon, you can attack twice instead of once.";
+    case "voice of the chain master": return "You can communicate telepathically with your familiar and perceive through its senses while on the same plane.";
+    case "whispers of the grave": return "You can cast Speak with Dead at will without spending a spell slot.";
+    default: return "";
+  }
+}
+
 export function pactBoonDescription(name: string): string {
   switch (name.trim().toLowerCase()) {
     case "pact of the chain":

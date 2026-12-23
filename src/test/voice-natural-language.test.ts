@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newCharacter } from "@/lib/character";
-import { answerCharacterQuestion, parseAbilityRollCommand, parseSkillCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, parseAbilityRollCommand, parseSimpleDiceCommand, parseSkillCommand } from "@/lib/voice-assistant";
 
 function character() {
   const result = newCharacter({ name: "Test", image: "" });
@@ -87,4 +87,52 @@ describe("spoken questions about character statistics", () => {
       text: "Strength saving throw: +6, not proficient.",
     });
   });
+});
+
+describe("spoken questions about additional combat stats", () => {
+  it("answers initiative and movement speed questions", () => {
+    const c = character();
+    c.sheet.initiative = "+4";
+    c.sheet.speed = "30 ft";
+    expect(answerCharacterQuestion(c, "What is my initiative?")).toEqual({ text: "Test's initiative modifier is +4." });
+    expect(answerCharacterQuestion(c, "¿Cuál es mi velocidad?")).toEqual({ text: "Test's speed is 30 ft." });
+  });
+
+  it("answers inspiration, death save, and Hit Die questions", () => {
+    const c = character();
+    c.sheet.inspiration = true;
+    c.sheet.deathSuccesses = 2;
+    c.sheet.deathFailures = 1;
+    c.sheet.hitDice = "7d10";
+    expect(answerCharacterQuestion(c, "Do I have inspiration?")).toEqual({ text: "You have inspiration available." });
+    expect(answerCharacterQuestion(c, "How many death saves?")).toEqual({ text: "Death saves: 2 successes and 1 failure." });
+    expect(answerCharacterQuestion(c, "How many Hit Dice do I have?")).toEqual({ text: "Your Hit Dice are 7d10." });
+  });
+
+  it("answers currency questions without changing inventory", () => {
+    const c = character();
+    c.sheet.currency.gp = "42";
+    expect(answerCharacterQuestion(c, "How much gold do I have?")).toEqual({ text: "You have 42 gold pieces." });
+  });
+});
+
+
+describe("simple spoken dice rolls", () => {
+  it.each([
+    ["Lanza un d20", "d20"],
+    ["Lanza 2 d4", "2d4"],
+    ["Roll a d20", "d20"],
+    ["Roll 2d6", "2d6"],
+    ["Tira dos dados de seis", "2d6"],
+    ["Lanza 2d8+3", "2d8+3"],
+  ])("recognizes %s", (transcript, expression) => {
+    expect(parseSimpleDiceCommand(transcript)).toEqual({ expression });
+  });
+
+  it.each(["Tira atletismo", "Lanza por fuerza", "Roll for initiative", "Roll a fireball"])(
+    "does not treat character actions as generic dice: %s",
+    (transcript) => {
+      expect(parseSimpleDiceCommand(transcript)).toBeNull();
+    },
+  );
 });

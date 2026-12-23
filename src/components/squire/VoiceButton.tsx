@@ -10,7 +10,7 @@ import { homebrewStore } from "@/lib/catalog";
 import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
 import { localizeVoiceMessage } from "@/lib/voice-localization";
 import { useAppLanguage } from "@/lib/app-language";
-import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseClassFeatureVoiceCommand, parseAbilityRollCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseClassFeatureVoiceCommand, parseAbilityRollCommand, parseSimpleDiceCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 
@@ -764,6 +764,26 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
             : "Closing " + navigationCommand.section + ".";
       setNotice(message);
       speak(message);
+      return;
+    }
+
+    const simpleDiceCommand = parseSimpleDiceCommand(transcript);
+    if (simpleDiceCommand) {
+      try {
+        const result = rollDice(simpleDiceCommand.expression);
+        const breakdown = result.dice.map((die) => die.notation + ": " + die.values.join(", ")).join("; ");
+        const message = voiceLanguage === "es-MX"
+          ? "Tirada de " + simpleDiceCommand.expression + ". Resultados: " + breakdown + ". Total: " + result.total + "."
+          : "Dice roll " + simpleDiceCommand.expression + ". Results: " + breakdown + ". Total: " + result.total + ".";
+        setNotice(message);
+        speak(message);
+      } catch {
+        const message = voiceLanguage === "es-MX"
+          ? "No pude realizar esa tirada. Revisa la expresión de dados."
+          : "I couldn't make that roll. Please check the dice expression.";
+        setNotice(message);
+        speak(message);
+      }
       return;
     }
 

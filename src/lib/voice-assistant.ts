@@ -118,6 +118,35 @@ const spokenNumbers: Record<string, number> = {
   once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20,
 };
 
+export type SimpleDiceCommand = { expression: string };
+
+export function parseSimpleDiceCommand(transcript: string): SimpleDiceCommand | null {
+  let query = normalize(transcript)
+    .replace(/^(please|por favor)\s+/, "")
+    .replace(/^(?:roll|throw|tira|tirar|lanza|lanzar|haz|hacer|realiza|realizar)\s+/, "")
+    .replace(/^(?:a|an|the|un|una|unos|unas|los|las)\s+/, "")
+    .replace(/^(?:dice|die|dados?|tirada(?: de dados?)?|de)\s+/, "")
+    .trim();
+
+  // Natural spoken forms: "two d six", "2 d 6", and "dos dados de seis".
+  query = query.replace(/\b(dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|two|three|four|five|six|seven|eight|nine|ten|one|uno|una)\s+dados?\s+de\s+(diez|veinte|cien|four|six|eight|ten|twelve|twenty|hundred|\d+)\b/g, (_match, count, sides) => {
+    const numbers: Record<string, string> = {
+      one: "1", uno: "1", una: "1", two: "2", dos: "2", three: "3", tres: "3",
+      four: "4", cuatro: "4", five: "5", cinco: "5", six: "6", seis: "6",
+      seven: "7", siete: "7", eight: "8", ocho: "8", nine: "9", nueve: "9", ten: "10", diez: "10",
+      twelve: "12", twenty: "20", veinte: "20", hundred: "100", cien: "100",
+    };
+    return (numbers[count] ?? count) + "d" + (numbers[sides] ?? sides);
+  });
+  const numbers: Record<string, string> = {};
+  for (const [word, value] of Object.entries(spokenNumbers)) numbers[word] = String(value);
+  query = query.replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte)\s+d\s*(\d+)\b/g, (_match, count, sides) => (numbers[count] ?? count) + "d" + sides);
+  query = query.replace(/\b(\d+)\s+d\s*(\d+)\b/g, "$1d$2");
+  if (!/^(?:\d*)d\d+(?:[+-](?:\d*d\d+|\d+(?:\.\d+)?))*$/.test(query)) return null;
+  return { expression: query };
+}
+
+
 // Common speech-recognition substitutions for D&D inventory vocabulary.
 // Aliases only resolve to items that already exist in the backpack.
 const itemSpeechAliases: Record<string, string> = {
@@ -584,6 +613,42 @@ export function answerCharacterQuestion(character: Character, transcript: string
     const details = resources.map((resource) => `${resource.name}: ${resource.current} of ${resource.max} available`).join("; ");
     const pact = sheet.pactSlots ? `Pact Magic slots: ${sheet.pactSlots.current} of ${sheet.pactSlots.max} available` : "";
     return { text: details || pact ? [details, pact].filter(Boolean).join(". ") + "." : "No class resources are currently recorded for this character." };
+  }
+  if (/\b(initiative|iniciativa)\b/.test(query)) {
+    return { text: `${character.name}'s initiative modifier is ${sheet.initiative || "not set"}.` };
+  }
+  if (/\b(speed|movement speed|velocidad|movimiento)\b/.test(query)) {
+    return { text: `${character.name}'s speed is ${sheet.speed || "not set"}.` };
+  }
+  if (/\b(inspiration|inspiracion)\b/.test(query)) {
+    return { text: sheet.inspiration ? "You have inspiration available." : "You do not currently have inspiration." };
+  }
+  if (/\b(death saves?|death saving throws?|salvaciones? contra muerte|tiradas? de muerte)\b/.test(query)) {
+    return { text: `Death saves: ${sheet.deathSuccesses} successes and ${sheet.deathFailures} ${sheet.deathFailures === 1 ? "failure" : "failures"}.` };
+  }
+  if (/\b(hit dice|hit die|dados? de golpe)\b/.test(query)) {
+    const remaining = sheet.hitDiceRemaining
+      ? Object.entries(sheet.hitDiceRemaining).map(([classId, count]) => {
+          const cls = character.classes.find((entry) => entry.id === classId);
+          return `${cls?.name ?? "Class"}: ${count}`;
+        })
+      : [];
+    return { text: remaining.length
+      ? "Remaining Hit Dice: " + remaining.join(", ") + "."
+      : `Your Hit Dice are ${sheet.hitDice || "not recorded"}.` };
+  }
+  if (/\b(gold|silver|copper|platinum|electrum|oro|plata|cobre|platino|electro)\b/.test(query)
+    && /\b(how much|how many|do i have|have i got|tengo|cuanto|cuanta|cuantos|cuantas|monedas|dinero)\b/.test(query)) {
+    const denominations = [
+      { pattern: /\b(gold|oro)\b/, key: "gp", label: "gold pieces" },
+      { pattern: /\b(silver|plata)\b/, key: "sp", label: "silver pieces" },
+      { pattern: /\b(copper|cobre)\b/, key: "cp", label: "copper pieces" },
+      { pattern: /\b(platinum|platino)\b/, key: "pp", label: "platinum pieces" },
+      { pattern: /\b(electrum|electro)\b/, key: "ep", label: "electrum pieces" },
+    ] as const;
+    const denomination = denominations.find((entry) => entry.pattern.test(query));
+    if (denomination) return { text: `You have ${sheet.currency[denomination.key] || "0"} ${denomination.label}.` };
+    return { text: `Your coins: ${sheet.currency.gp} gold, ${sheet.currency.sp} silver, ${sheet.currency.cp} copper, ${sheet.currency.pp} platinum, and ${sheet.currency.ep} electrum.` };
   }
   if (/\b(hit points|health|hp|puntos de golpe|vida|salud)\b/.test(query)) {
     return { text: `${character.name} has ${sheet.hpCurrent || "no current hit points recorded"} hit points out of ${sheet.hpMax || "an unset maximum"}${Number(sheet.hpTemp) > 0 ? `, plus ${sheet.hpTemp} temporary hit points` : ""}.` };

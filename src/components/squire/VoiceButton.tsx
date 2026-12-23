@@ -70,6 +70,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
 
   const speak = (message: string) => {
     const spokenMessage = localizeVoiceMessage(message, voiceLanguage);
+    setNotice(spokenMessage);
     if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
       setNotice(spokenMessage);
       updateState("idle");

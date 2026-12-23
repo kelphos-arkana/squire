@@ -268,7 +268,7 @@ const skillAliases: Record<string, string[]> = {
 function stripRollIntent(value: string): string {
   return value
     .replace(/^(?:please|can you|could you|would you|por favor|puedes|podrias|quiero|me gustaria|oye squire|squire)\s+/, "")
-    .replace(/^(?:hazme|haz|realiza|realizame|tira|tirame|tirar|lanza|lanzame|lanzar|usa|utiliza|hacer|hace|dame|comprueba|checa|revisa|roll|make|do|perform|check|test)\s+(?:(?:una?|the|my|mi|la|el)\s+)?(?:(?:tirada|prueba|test|check|roll)(?:\s+(?:de|por|for|of))?\s+)?/, "")
+    .replace(/^(?:hazme|haz|realiza|realizame|tira|tirame|tirar|lanza|lanzame|lanzar|usa|utiliza|hacer|hace|dame|comprueba|checa|revisa|roll|make|do|perform|check|test|use)\s+(?:(?:una?|the|my|mi|la|el)\s+)?(?:(?:tirada|prueba|test|check|roll)(?:\s+(?:de|por|for|of))?\s+)?/, "")
     .replace(/^(?:a|an|the|my|mi|la|el)\s+/, "")
     .replace(/^(?:por|de|for|of)\s+/, "")
     .replace(/^(?:tirada|prueba|test|check|roll)\s+(?:de|por|for|of)\s+/, "")

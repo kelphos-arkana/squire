@@ -183,3 +183,25 @@ export function spendMetamagicPoints(
     spent: cost,
   };
 }
+
+
+export function classChoiceEligibility(
+  character: Character,
+  category: "fighting-style" | "metamagic" | "pact-boon" | "invocation",
+  name: string,
+): ClassChoiceEligibility {
+  const level = (className: string) => classLevel(character, className);
+  if (category === "fighting-style") {
+    if (Math.max(level("Fighter"), level("Paladin"), level("Ranger")) < 1) {
+      return { eligible: false, reason: "Fighting Styles require Fighter, Paladin or Ranger levels." };
+    }
+  }
+  if (category === "metamagic" && level("Sorcerer") < 3) {
+    return { eligible: false, reason: "Metamagic requires Sorcerer level 3." };
+  }
+  if (category === "pact-boon" && level("Warlock") < 3) {
+    return { eligible: false, reason: "A Pact Boon requires Warlock level 3." };
+  }
+  if (category === "invocation") return eldritchInvocationEligibility(character, name);
+  return { eligible: true };
+}

@@ -209,7 +209,7 @@ function ActionEditor({
 }) {
   const [draft, setDraft] = useState(initial);
   const id = useId();
-  const field = (key: Exclude<keyof Action, "rollMode">, label: string, multiline = false) => (
+  const field = (key: Exclude<keyof Action, "rollMode" | "offhandAttack">, label: string, multiline = false) => (
     <TextField
       label={label}
       value={draft[key]}
@@ -237,6 +237,10 @@ function ActionEditor({
           </>
         )}
       </Grid>
+      {!spell && <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
+        <input type="checkbox" checked={draft.offhandAttack === true} onChange={(event) => setDraft({ ...draft, offhandAttack: event.target.checked })} />
+        This is an off-hand attack
+      </label>}
       <div className="flex flex-col gap-1">
         <label htmlFor={id} className="text-sm font-semibold uppercase text-muted-foreground">
           Roll requirements

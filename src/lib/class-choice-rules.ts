@@ -69,7 +69,7 @@ export function chooseLowestSpellSlot(
   if (pactSlot && Number.isInteger(pactSlot.level) && pactSlot.level >= baseLevel && pactSlot.level <= 9 && pactSlot.current > 0) {
     candidates.push({ type: "pact", level: pactSlot.level });
   }
-  candidates.sort((a, b) => a.level - b.level || (a.type === "regular" ? -1 : 1));
+  candidates.sort((a, b) => a.level - b.level || (a.type === b.type ? 0 : a.type === "regular" ? -1 : 1));
   return candidates[0] ?? null;
 }
 

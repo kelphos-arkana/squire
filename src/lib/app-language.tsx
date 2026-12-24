@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useRouterState } from "@tanstack/react-router";
 
 // Spanish SRD spell text follows Wizards of the Coast’s official SRD 5.1 Spanish translation (CC BY 4.0).
 
@@ -2109,6 +2110,8 @@ function translateTree(root: Node, language: AppLanguage) {
 }
 
 export function AppLanguageProvider({ children }: { children: ReactNode }) {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const isHomePage = pathname === "/";
   const [language, setLanguageState] = useState<AppLanguage>(() => {
     if (typeof window === "undefined") return "en-US";
     try {
@@ -2145,7 +2148,13 @@ export function AppLanguageProvider({ children }: { children: ReactNode }) {
   return (
     <LanguageContext.Provider value={value}>
       {children}
-      <div className="fixed left-3 top-3 z-[60]">
+      <div
+        className={
+          isHomePage
+            ? "fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] left-1/2 z-[60] -translate-x-1/2 sm:bottom-auto sm:left-3 sm:top-3 sm:translate-x-0"
+            : "fixed left-3 top-3 z-[60] hidden sm:block"
+        }
+      >
         <button
           type="button"
           onClick={toggleLanguage}

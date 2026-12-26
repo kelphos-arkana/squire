@@ -9,6 +9,8 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { Capacitor } from "@capacitor/core";
+import { CapacitorUpdater } from "@capgo/capacitor-updater";
 
 import appCss from "../styles.css?url";
 import { AccessibilitySettings } from "../components/squire/AccessibilitySettings";
@@ -126,6 +128,14 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    void CapacitorUpdater.notifyAppReady().catch((error) => {
+      // OTA must never prevent Squire from opening or working offline.
+      console.warn("[Squire] OTA updater could not confirm app readiness:", error);
+    });
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

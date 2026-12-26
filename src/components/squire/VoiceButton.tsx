@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { SpeechRecognition as NativeSpeechRecognition } from "@capacitor-community/speech-recognition";
+import { TextToSpeech as NativeTextToSpeech } from "@capacitor-community/text-to-speech";
 import { Ear, Loader2, Mic, Square } from "lucide-react";
 import { uid, type AbilityKey, type Character } from "@/lib/character";
 import { SRD } from "@/lib/srd";
@@ -73,9 +74,47 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     setState(next);
   };
 
+  const stopSpeaking = () => {
+    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+      void NativeTextToSpeech.stop().catch(() => undefined);
+    }
+    window.speechSynthesis?.cancel();
+  };
+
   const speak = (message: string) => {
     const spokenMessage = localizeVoiceMessage(message, voiceLanguage);
     setNotice(spokenMessage);
+    updateState("speaking");
+
+    // On Android, use the device's default Text-to-Speech engine. If Google
+    // Speech Services is selected in Android settings, its installed voice is used.
+    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+      void NativeTextToSpeech.speak({
+        text: spokenMessage,
+        lang: voiceLanguage,
+        rate: 1,
+        pitch: 1,
+        volume: 1,
+      }).then(() => {
+        updateState("idle");
+        if (attentiveModeRef.current) startListening(true);
+      }).catch(() => {
+        // Keep a browser fallback for devices where the native TTS engine is unavailable.
+        if ("speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined") {
+          const utterance = new SpeechSynthesisUtterance(spokenMessage);
+          utterance.lang = voiceLanguage;
+          utterance.onend = () => { updateState("idle"); if (attentiveModeRef.current) startListening(true); };
+          utterance.onerror = () => { updateState("idle"); if (attentiveModeRef.current) startListening(true); };
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(utterance);
+        } else {
+          setError(voiceLanguage === "es-MX" ? "No se pudo reproducir la respuesta de voz. Revisa el motor de texto a voz de Android." : "Speech output failed. Check Android's text-to-speech engine.");
+          updateState("idle");
+        }
+      });
+      return;
+    }
+
     if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
       setNotice(spokenMessage);
       updateState("idle");
@@ -87,7 +126,6 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     utterance.rate = 1;
     utterance.onend = () => { updateState("idle"); if (attentiveModeRef.current) startListening(true); };
     utterance.onerror = () => { updateState("idle"); if (attentiveModeRef.current) startListening(true); };
-    updateState("speaking");
     window.speechSynthesis.speak(utterance);
   };
 
@@ -1164,7 +1202,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         nativeSpeechCancelledRef.current = true;
         void NativeSpeechRecognition.stop().catch(() => undefined);
       }
-      window.speechSynthesis?.cancel(); updateState("idle");
+      stopSpeaking(); updateState("idle");
       setNotice(voiceLanguage === "es-MX" ? "Modo atento desactivado." : "Attentive mode is off."); return;
     }
     setNotice(voiceLanguage === "es-MX" ? "Modo atento activado. Di «Squire» para dar una instrucción." : "Attentive mode is on. Say “Squire” to give a command.");
@@ -1190,7 +1228,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       return;
     }
     if (state === "speaking") {
-      window.speechSynthesis?.cancel();
+      stopSpeaking();
       updateState("idle");
       return;
     }
@@ -1222,7 +1260,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         void NativeSpeechRecognition.stop().catch(() => undefined);
       }
     }
-    window.speechSynthesis?.cancel();
+    stopSpeaking();
     if (stateRef.current !== "idle") updateState("idle");
     setNotice(voiceLanguage === "es-MX" ? "Te escucho. Pregunta por tu personaje, inventario, ataques o conjuros." : "Tap the button and ask about your character.");
     setError("");
@@ -1236,7 +1274,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       nativeSpeechCancelledRef.current = true;
       void NativeSpeechRecognition.stop().catch(() => undefined);
     }
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    stopSpeaking();
   }, []);
 
   const Icon = state === "listening" ? Ear : state === "processing" || state === "speaking" ? Loader2 : Mic;

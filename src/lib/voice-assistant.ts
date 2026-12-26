@@ -82,20 +82,24 @@ export type CharacterStatusVoiceCommand =
   | { kind: "setConcentration"; spell: string };
 
 const voiceConditionAliases: Record<string, string> = {
-  blinded: "blinded", ciego: "blinded", cegado: "blinded",
-  charmed: "charmed", hechizado: "charmed", encantado: "charmed",
-  deafened: "deafened", ensordecido: "deafened", sordo: "deafened",
-  frightened: "frightened", asustado: "frightened", aterrado: "frightened",
-  grappled: "grappled", agarrado: "grappled",
-  incapacitated: "incapacitated", incapacitado: "incapacitated",
-  invisible: "invisible",
-  paralyzed: "paralyzed", paralizado: "paralyzed",
-  petrified: "petrified", petrificado: "petrified",
-  poisoned: "poisoned", envenenado: "poisoned", intoxicado: "poisoned",
-  prone: "prone", derribado: "prone", tumbado: "prone", caido: "prone",
-  restrained: "restrained", apresado: "restrained", restringido: "restrained", inmovilizado: "restrained",
-  stunned: "stunned", aturdido: "stunned",
-  unconscious: "unconscious", inconsciente: "unconscious",
+  blinded: "Blinded", ciego: "Blinded", cegado: "Blinded",
+  charmed: "Charmed", hechizado: "Charmed", encantado: "Charmed",
+  deafened: "Deafened", ensordecido: "Deafened", sordo: "Deafened",
+  frightened: "Frightened", asustado: "Frightened", aterrado: "Frightened",
+  grappled: "Grappled", agarrado: "Grappled",
+  incapacitated: "Incapacitated", incapacitado: "Incapacitated",
+  invisible: "Invisible",
+  paralyzed: "Paralyzed", paralizado: "Paralyzed",
+  petrified: "Petrified", petrificado: "Petrified",
+  poisoned: "Poisoned", envenenado: "Poisoned", intoxicado: "Poisoned",
+  prone: "Prone", derribado: "Prone", tumbado: "Prone", caido: "Prone",
+  restrained: "Restrained", apresado: "Restrained", restringido: "Restrained", inmovilizado: "Restrained",
+  stunned: "Stunned", aturdido: "Stunned",
+  unconscious: "Unconscious", inconsciente: "Unconscious",
+  blessed: "Blessed", bendecido: "Blessed", bendecida: "Blessed",
+  hasted: "Hasted", acelerado: "Hasted", acelerada: "Hasted",
+  shielded: "Shielded", protegido: "Shielded", protegida: "Shielded",
+  inspired: "Inspired", inspirado: "Inspired", inspirada: "Inspired",
 };
 
 export function parseCharacterStatusVoiceCommand(transcript: string): CharacterStatusVoiceCommand | null {

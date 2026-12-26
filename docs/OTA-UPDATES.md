@@ -10,6 +10,10 @@ Squire uses Capgo's Capacitor updater for web-layer live updates. This keeps the
 
 Native Android changes still require a new APK, including new Capacitor plugins, microphone/Android permissions, native speech behavior, and changes to the Android project.
 
+## Cost note
+
+Capgo Cloud is a hosted service, not a permanently free guarantee. Its current pricing offers pay-as-you-go credits from $5 without a monthly subscription, as well as paid plans. Check https://capgo.app/pricing/ before enabling uploads. Squire itself remains free for players; this is only the developer-side update hosting cost. If zero hosting cost is a requirement, use a self-hosted update server instead of Capgo Cloud.
+
 ## One-time activation
 
 The updater is part of the native Android shell, so the first OTA-enabled APK must be installed once. After that, compatible web changes can arrive as OTA bundles.

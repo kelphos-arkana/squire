@@ -65,6 +65,9 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Declare Android microphone permission
+        run: node scripts/ensure-android-microphone-permission.mjs
+
       - name: Sync web bundle into Android project
         run: npx cap sync android
 

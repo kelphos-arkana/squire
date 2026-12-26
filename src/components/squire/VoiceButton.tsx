@@ -968,6 +968,15 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       }
       return;
     }
+    if (!microphoneGrantedRef.current && !navigator.mediaDevices?.getUserMedia) {
+      const message = voiceLanguage === "es-MX"
+        ? "Android no está exponiendo el acceso al micrófono. Revisa que Squire tenga el permiso de micrófono en los ajustes de la aplicación."
+        : "Android is not exposing microphone access. Check that Squire has microphone permission in the app settings.";
+      setError(message);
+      setNotice(message);
+      updateState("idle");
+      return;
+    }
     const SpeechRecognition = (window as SpeechWindow).SpeechRecognition ?? (window as SpeechWindow).webkitSpeechRecognition;
     if (!SpeechRecognition) {
       const message = "Speech recognition is not available in this browser. Please try the latest version of Chrome on Android.";

@@ -4,5 +4,15 @@
   "webDir": ".output/public",
   "android": {
     "allowMixedContent": false
+  },
+  "plugins": {
+    "CapacitorUpdater": {
+      "appId": "com.arkanacrafts.squire",
+      "autoUpdate": "atBackground",
+      "defaultChannel": "production",
+      "appReadyTimeout": 10000,
+      "autoDeleteFailed": true,
+      "autoDeletePrevious": true
+    }
   }
 }

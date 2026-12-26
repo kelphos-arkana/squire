@@ -1215,7 +1215,13 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   }, []);
 
   useEffect(() => {
-    if (stateRef.current === "listening") recognitionRef.current?.abort();
+    if (stateRef.current === "listening") {
+      recognitionRef.current?.abort();
+      if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+        nativeSpeechCancelledRef.current = true;
+        void NativeSpeechRecognition.stop().catch(() => undefined);
+      }
+    }
     window.speechSynthesis?.cancel();
     if (stateRef.current !== "idle") updateState("idle");
     setNotice(voiceLanguage === "es-MX" ? "Te escucho. Pregunta por tu personaje, inventario, ataques o conjuros." : "Tap the button and ask about your character.");
@@ -1226,7 +1232,10 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
     attentiveModeRef.current = false;
     recognitionRef.current?.abort();
-    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") void NativeSpeechRecognition.stop().catch(() => undefined);
+    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+      nativeSpeechCancelledRef.current = true;
+      void NativeSpeechRecognition.stop().catch(() => undefined);
+    }
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }, []);
 

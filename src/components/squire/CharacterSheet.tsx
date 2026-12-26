@@ -162,7 +162,6 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       </Section>
 
       <Section title="Status">
-        <AdvancedCharacterTools character={character} onChange={onChange} />
         <Grid>
           <div className="flex min-w-0 flex-col gap-1">
             <span className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Hit Dice</span>
@@ -290,7 +289,6 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             <Button type="button" variant="outline" className="squire-btn min-h-12 w-full" onClick={() => setRestDialog(null)}>Cancel</Button>
           </DialogContent>
         </Dialog>
-        <StatisticsConfiguration character={character} onChange={onChange} kind="status" />
         <StatisticsConfiguration character={character} onChange={onChange} kind="modifiers" />
       </Section>
 
@@ -378,6 +376,8 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
           }}
           onDelete={(id) => set({ spellLevels: s.spellLevels.map((level) => ({ ...level, spells: level.spells.filter((spell) => spell.id !== id) })) })} />
         <ConcentrationPanel character={character} onChange={onChange} />
+        <AdvancedCharacterTools character={character} onChange={onChange} />
+        <StatisticsConfiguration character={character} onChange={onChange} kind="status" />
       </Section>
       <Section title="Recent Rolls">
         <RecentRollsPanel character={character} />

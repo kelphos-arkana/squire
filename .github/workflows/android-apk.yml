@@ -57,7 +57,7 @@ jobs:
         run: npm ci
 
       - name: Install Capacitor tooling
-        run: npm install --package-lock=false @capacitor/cli@8 @capacitor/core@8 @capacitor/android@8 @capacitor-community/speech-recognition@8.0.0
+        run: npm install --package-lock=false --legacy-peer-deps @capacitor/cli@8 @capacitor/core@8 @capacitor/android@8 @capacitor-community/speech-recognition@8.0.0
 
       - name: Build offline web bundle
         run: npm run build:mobile

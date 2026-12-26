@@ -80,9 +80,9 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
   const carriedWeight = s.items.reduce((total, item) => total + (Number.isFinite(item.weight) ? Math.max(0, item.weight ?? 0) * Math.max(0, item.quantity.trim() === "" ? 1 : Number.parseFloat(item.quantity) || 0) : 0), 0);
   const carryingCapacity = Math.max(0, Number.parseInt(s.abilities.str.score, 10) || 0) * 15;
   const hasWeightData = s.items.some(item => item.weight !== undefined && Number.isFinite(item.weight));
-  const damageSpells = s.spellLevels.flatMap((level, index) =>
+  const combatSpells = s.spellLevels.flatMap((level, index) =>
     level.spells
-      .filter((spell) => (spell.spellKind !== "prepared" && spell.spellKind !== "spellbook" || spell.prepared) && spell.damage.trim() && !spell.damageType.toLowerCase().includes("healing") && spell.damageType.toLowerCase() !== "hit points affected")
+      .filter((spell) => spell.spellKind !== "prepared" && spell.spellKind !== "spellbook" || spell.prepared)
       .map((spell) => ({ spell, level: index })),
   );
   useEffect(() => {
@@ -423,8 +423,8 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
         )}
       </Section>
 
-        <h3 className="mt-6 mb-2 font-display text-xl font-semibold">Damage spells</h3>
-        <ManagedActions spell actions={damageSpells.map(({ spell, level }) => fromSpell(spell, level))}
+        <h3 className="mt-6 mb-2 font-display text-xl font-semibold">Combat spells</h3>
+        <ManagedActions spell actions={combatSpells.map(({ spell, level }) => fromSpell(spell, level))}
           renderStatistics={(action) => <ActionStatistics spell character={character} onChange={onChange} id={action.id} name={action.name} />}
           getDamageBonus={(action) => {
             const hasAgonizingBlast = (character.sheet.classChoices ?? []).some((choice) => choice.category === "invocation" && choice.name.trim().toLowerCase() === "agonizing blast");
@@ -440,7 +440,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             return ability ? character.sheet.abilities[ability]?.mod ?? "" : "";
           }}
           onSave={(action) => {
-            const sourceLevel = damageSpells.find(({ spell }) => spell.id === action.id)?.level ?? Math.max(0, Number.parseInt(action.level, 10) || 0);
+            const sourceLevel = combatSpells.find(({ spell }) => spell.id === action.id)?.level ?? Math.max(0, Number.parseInt(action.level, 10) || 0);
             set({ spellLevels: saveSpell(s.spellLevels, sourceLevel, action) });
           }}
           onDelete={(id) => set({ spellLevels: s.spellLevels.map((level) => ({ ...level, spells: level.spells.filter((spell) => spell.id !== id) })) })} />

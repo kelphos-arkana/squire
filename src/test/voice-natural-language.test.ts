@@ -127,6 +127,7 @@ describe("spoken spell casting in Spanish", () => {
 describe("spoken condition management", () => {
   it.each([
     ["Agrega envenenado", { kind: "condition", operation: "add", name: "poisoned" }],
+    ["Agrega la condición de envenenado", { kind: "condition", operation: "add", name: "poisoned" }],
     ["Quita cegado", { kind: "condition", operation: "remove", name: "blinded" }],
     ["Aplica derribado", { kind: "condition", operation: "add", name: "prone" }],
     ["Remove frightened", { kind: "condition", operation: "remove", name: "frightened" }],
@@ -147,10 +148,16 @@ describe("spoken spell management", () => {
     ["Agrega Escudo", { action: "add", name: "escudo" }],
     ["Olvida Invisibilidad", { action: "remove", name: "invisibilidad" }],
   ] as const)("recognizes %s", (transcript, expected) => expect(parseSpellManagementVoiceCommand(transcript)).toEqual(expected));
+  it("does not confuse a condition command with spell removal", () => {
+    expect(parseSpellManagementVoiceCommand("Agrega la condición de envenenado")).toBeNull();
+    expect(parseSpellManagementVoiceCommand("Quita cegado")).toBeNull();
+  });
 });
 describe("spoken class choice management", () => {
   it.each([
     ["Elige Archery", { action: "add", category: "fighting-style", name: "Archery" }],
+    ["Agrega defensa", { action: "add", category: "fighting-style", name: "Defense" }],
+    ["Activa armadura de sombras", { action: "activate", category: "invocation", name: "Armor Of Shadows" }],
     ["Agrega Quickened Spell", { action: "add", category: "metamagic", name: "Quickened Spell" }],
     ["Quita Armor of Shadows", { action: "remove", category: "invocation", name: "Armor Of Shadows" }],
     ["Activa Armor of Shadows", { action: "activate", category: "invocation", name: "Armor Of Shadows" }],

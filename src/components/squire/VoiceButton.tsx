@@ -1353,7 +1353,10 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           if (!transcript) {
             if (attentiveModeRef.current) {
               updateState("idle");
-              startListening(true);
+              // Defer until this native start promise reaches finally.
+              window.setTimeout(() => {
+                if (attentiveModeRef.current && !nativeSpeechCancelledRef.current) startListening(true);
+              }, 0);
             } else {
               const message = voiceLanguage === "es-MX" ? "No escuché nada. Inténtalo de nuevo." : "I didn't hear anything. Please try again.";
               setError(message); setNotice(message); updateState("idle");
@@ -1364,7 +1367,10 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
             const wakePattern = /\b(?:squire|esquire|escudero)\b/i;
             if (!waitingForCommandRef.current && !wakePattern.test(transcript)) {
               updateState("idle");
-              startListening(true);
+              // Defer until this native start promise reaches finally.
+              window.setTimeout(() => {
+                if (attentiveModeRef.current && !nativeSpeechCancelledRef.current) startListening(true);
+              }, 0);
               return;
             }
             let command = transcript;

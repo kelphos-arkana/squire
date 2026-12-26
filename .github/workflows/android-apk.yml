@@ -6,8 +6,6 @@ on:
   push:
     branches: [main, "feature/android-apk-build"]
     paths:
-      - "src/**"
-      - "public/**"
       - "scripts/**"
       - "package.json"
       - "package-lock.json"
@@ -17,8 +15,6 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "src/**"
-      - "public/**"
       - "scripts/**"
       - "package.json"
       - "package-lock.json"
@@ -57,7 +53,7 @@ jobs:
         run: npm ci
 
       - name: Install Capacitor tooling
-        run: npm install --package-lock=false --legacy-peer-deps @capacitor/cli@8 @capacitor/core@8 @capacitor/android@8 @capacitor-community/speech-recognition@8.0.0 @capacitor-community/text-to-speech@8.0.2
+        run: npm install --package-lock=false --legacy-peer-deps @capacitor/cli@8 @capacitor/core@8 @capacitor/android@8 @capacitor-community/speech-recognition@8.0.0 @capacitor-community/text-to-speech@8.0.2 @capgo/capacitor-updater@8.54.10
 
       - name: Build offline web bundle
         run: npm run build:mobile

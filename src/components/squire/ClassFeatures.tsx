@@ -67,12 +67,12 @@ export function ClassFeatures({ character, onChange }: { character: Character; o
         {choices.length ? <ul className="flex flex-col gap-2">{choices.map((choice) => <li key={choice.id} className="flex flex-col gap-3 border-t border-border pt-2 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1"><strong>{choice.name}</strong><p className="text-xs text-muted-foreground">{choice.category}</p>{(choice.description || (choice.category === "invocation" ? eldritchInvocationDescription(choice.name) : "")) && <p className="mt-1 text-sm text-muted-foreground">{choice.description || eldritchInvocationDescription(choice.name)}</p>}
             {choice.category === "invocation" && choice.name.toLowerCase() === "armor of shadows" && <div className="mt-2 flex flex-col items-start gap-1">
-              <Button type="button" variant="outline" className="squire-btn h-auto" disabled={Boolean(character.statistics?.armor?.itemId)} onClick={() => onChange({ ...character, sheet: { ...character.sheet, mageArmorActive: character.sheet.mageArmorActive !== true } })}>{character.sheet.mageArmorActive ? "Deactivate Mage Armor" : "Activate Mage Armor"}</Button>
+              <Button type="button" variant="outline" className="squire-btn h-auto whitespace-nowrap" disabled={Boolean(character.statistics?.armor?.itemId)} onClick={() => onChange({ ...character, sheet: { ...character.sheet, mageArmorActive: character.sheet.mageArmorActive !== true } })}>{character.sheet.mageArmorActive ? "Deactivate Mage Armor" : "Activate Mage Armor"}</Button>
               {character.statistics?.armor?.itemId && <p className="text-xs text-muted-foreground">Mage Armor cannot be active while wearing armor.</p>}
               {character.sheet.mageArmorActive && <p className="text-xs text-muted-foreground">Armor Class uses 13 + Dexterity modifier while unarmored.</p>}
             </div>}
           </div>
-          <Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => onChange({ ...character, sheet: { ...character.sheet, classChoices: choices.filter((entry) => entry.id !== choice.id), ...(choice.category === "invocation" && choice.name.toLowerCase() === "armor of shadows" ? { mageArmorActive: false } : {}) } })}>Remove</Button>
+          <Button type="button" variant="outline" className="squire-btn h-auto whitespace-nowrap" onClick={() => onChange({ ...character, sheet: { ...character.sheet, classChoices: choices.filter((entry) => entry.id !== choice.id), ...(choice.category === "invocation" && choice.name.toLowerCase() === "armor of shadows" ? { mageArmorActive: false } : {}) } })}>Remove</Button>
         </li>)}</ul> : <p className="text-sm text-muted-foreground">No class choices recorded yet.</p>}
       </fieldset>
       {features.length === 0 && <p className="text-sm text-muted-foreground">No class features or feats added yet.</p>}
@@ -86,11 +86,11 @@ export function ClassFeatures({ character, onChange }: { character: Character; o
                 {feature.description && <p className="mt-2 whitespace-pre-wrap text-sm">{feature.description}</p>}
                 {feature.usesMax > 0 && <p className="mt-2 text-sm font-semibold">Uses: {feature.usesCurrent} / {feature.usesMax} · {feature.recharge === "short" ? "Short rest" : feature.recharge === "long" ? "Long rest" : "Manual recovery"}</p>}
               </div>
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                {feature.usesMax > 0 && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={feature.usesCurrent <= 0} onClick={() => update({ ...feature, usesCurrent: Math.max(0, feature.usesCurrent - 1) })}>Use</Button>}
-                {feature.usesMax > 0 && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={feature.usesCurrent >= feature.usesMax} onClick={() => update({ ...feature, usesCurrent: Math.min(feature.usesMax, feature.usesCurrent + 1) })}>Restore 1</Button>}
-                <Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => setDraft({ ...feature })}>Edit</Button>
-                <Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => onChange({ ...character, sheet: { ...character.sheet, classFeatures: features.filter((entry) => entry.id !== feature.id) } })}>Delete</Button>
+              <div className="flex flex-wrap gap-2">
+                {feature.usesMax > 0 && <Button type="button" variant="outline" className="squire-btn h-auto whitespace-nowrap" disabled={feature.usesCurrent <= 0} onClick={() => update({ ...feature, usesCurrent: Math.max(0, feature.usesCurrent - 1) })}>Use</Button>}
+                {feature.usesMax > 0 && <Button type="button" variant="outline" className="squire-btn h-auto whitespace-nowrap" disabled={feature.usesCurrent >= feature.usesMax} onClick={() => update({ ...feature, usesCurrent: Math.min(feature.usesMax, feature.usesCurrent + 1) })}>Restore 1</Button>}
+                <Button type="button" variant="outline" className="squire-btn h-auto whitespace-nowrap" onClick={() => setDraft({ ...feature })}>Edit</Button>
+                <Button type="button" variant="outline" className="squire-btn h-auto whitespace-nowrap" onClick={() => onChange({ ...character, sheet: { ...character.sheet, classFeatures: features.filter((entry) => entry.id !== feature.id) } })}>Delete</Button>
               </div>
             </div>
           </li>
@@ -107,9 +107,9 @@ export function ClassFeatures({ character, onChange }: { character: Character; o
             {draft.usesMax > 0 && <><TextField label="Current uses" value={String(draft.usesCurrent)} inputMode="numeric" onChange={(value) => setDraft({ ...draft, usesCurrent: Math.max(0, Math.min(draft.usesMax, Number.parseInt(value, 10) || 0)) })} /><div className="flex flex-col gap-1"><label className="text-sm font-semibold">Recovery</label><select className="squire-input min-h-11" value={draft.recharge} onChange={(event) => setDraft({ ...draft, recharge: event.target.value as ClassFeature["recharge"] })}><option value="short">Short rest</option><option value="long">Long rest</option><option value="none">Manual</option></select></div></>}
           </Grid>
           <TextField label="Description / rules" value={draft.description} multiline onChange={(description) => setDraft({ ...draft, description })} />
-          <div className="flex flex-wrap gap-2"><Button type="submit" className="squire-btn squire-btn-primary h-auto" disabled={!draft.name.trim()}>Save</Button><Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => setDraft(null)}>Cancel</Button></div>
+          <div className="flex flex-wrap gap-2"><Button type="submit" className="squire-btn squire-btn-primary h-auto" disabled={!draft.name.trim()}>Save</Button><Button type="button" variant="outline" className="squire-btn h-auto whitespace-nowrap" onClick={() => setDraft(null)}>Cancel</Button></div>
         </form>
-      ) : <div className="flex flex-wrap gap-2 self-start"><Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => setDraft(emptyFeature())}>Add class feature</Button><Button type="button" variant="outline" className="squire-btn h-auto" onClick={startFeat}>Agregar feat</Button></div>}
+      ) : <div className="flex flex-wrap gap-2 self-start"><Button type="button" variant="outline" className="squire-btn h-auto whitespace-nowrap" onClick={() => setDraft(emptyFeature())}>Add class feature</Button><Button type="button" variant="outline" className="squire-btn h-auto whitespace-nowrap" onClick={startFeat}>Agregar feat</Button></div>}
     </div>
   );
 }

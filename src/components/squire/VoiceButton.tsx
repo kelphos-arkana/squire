@@ -6,6 +6,7 @@ import { Ear, Loader2, Mic, Square } from "lucide-react";
 import { ABILITIES, uid, type AbilityKey, type Character } from "@/lib/character";
 import { SRD } from "@/lib/srd";
 import { getSpellcastingProgress } from "@/lib/spell-progression";
+import { abilityModifier } from "@/lib/statistics";
 import { rollDice } from "@/lib/actions";
 import { canSpendMetamagic, chooseLowestSpellSlot, metamagicPointCost, spellRequiresConcentration, classChoiceEligibility, eldritchInvocationDescription, pactBoonDescription } from "@/lib/class-choice-rules";
 import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, totalHitDiceAvailable, synchronizeClassResources, changeClassResource } from "@/lib/rest-rules";
@@ -749,7 +750,10 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         }
         const { entry, cls } = eligible[0];
         const levelIndex = Math.max(0, Math.min(9, Number.parseInt(entry.spell!.level, 10) || 0));
-        const progress = getSpellcastingProgress(cls.name, Number.parseInt(cls.level, 10) || 0, 0);
+        const classLevel = Number.parseInt(cls.level, 10) || 0;
+        const baseProgress = getSpellcastingProgress(cls.name, classLevel, 0);
+        const abilityScore = Number.parseInt(character.sheet.abilities[baseProgress.ability].score, 10) || 10;
+        const progress = getSpellcastingProgress(cls.name, classLevel, abilityModifier(abilityScore));
         if (progress.mode === "none" || levelIndex > progress.maxSpellLevel) {
           const message = entry.name + " is above your current spell level limit or your class cannot cast spells.";
           setNotice(message); speak(message); return;
@@ -810,7 +814,10 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         const shouldPrepare = spellManagementCommand.action === "prepare";
         const ownerClass = target.spell.spellcastingClass ?? "";
         const owner = character.classes.find((cls) => normalizeName(cls.name) === normalizeName(ownerClass));
-        const progress = owner ? getSpellcastingProgress(owner.name, Number.parseInt(owner.level, 10) || 0, 0) : null;
+        const ownerLevel = owner ? Number.parseInt(owner.level, 10) || 0 : 0;
+        const ownerBaseProgress = owner ? getSpellcastingProgress(owner.name, ownerLevel, 0) : null;
+        const ownerAbilityScore = ownerBaseProgress ? Number.parseInt(character.sheet.abilities[ownerBaseProgress.ability].score, 10) || 10 : 10;
+        const progress = owner && ownerBaseProgress ? getSpellcastingProgress(owner.name, ownerLevel, abilityModifier(ownerAbilityScore)) : null;
         const preparedCount = allSpells.filter(({ spell }) => normalizeName(spell.spellcastingClass ?? "") === normalizeName(ownerClass)
           && (spell.spellKind === "prepared" || spell.spellKind === "spellbook") && spell.prepared).length;
         if (shouldPrepare && !target.spell.prepared && progress && preparedCount >= progress.preparedLimit) {

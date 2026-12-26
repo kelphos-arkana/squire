@@ -146,6 +146,11 @@ export function parseCharacterTrackingVoiceCommand(transcript: string): Characte
   return null;
 }
 
+export function isDeathSaveRollCommand(transcript: string): boolean {
+  const q = normalize(transcript);
+  return /^(?:please )?(?:roll|make|do|tira|tirar|lanza|lanzar|haz|hazme|realiza|realizar) (?:a |an |una |la )?(?:death saving throw|death save|salvacion contra muerte|salvacion de muerte|tirada de salvacion contra muerte|tirada de muerte)$/.test(q);
+}
+
 export function isInitiativeRollCommand(transcript: string): boolean {
   const q = normalize(transcript);
   return /^(?:please )?(?:roll|make|do|tira|tirar|lanza|lanzar|haz|hazme|realiza|realizar) (?:a |an |una |la )?(?:(?:initiative|iniciativa)(?: check| roll| throw| tirada)?|(?:tirada|prueba) de iniciativa)$/.test(q)

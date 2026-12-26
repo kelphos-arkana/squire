@@ -546,7 +546,8 @@ export function parseSpellManagementVoiceCommand(transcript: string): SpellManag
     const match = q.match(pattern);
     if (match?.[1]) {
       const name = match[1].replace(/^(?:the|my|a|an|el|la|mi)\s+/, "").trim();
-      if ((action === "add" || action === "remove") && voiceConditionAliases[name.replace(/^(?:(?:the|la|my|mi)\\s+)?(?:condition|condicion(?: de)?|estado de)\\s+/, "")]) return null;
+      const conditionName = name.replace(/^(?:(?:the|la|my|mi)\s+)?(?:condition|condicion(?: de)?|estado de)\s+/, "");
+      if ((action === "add" || action === "remove") && voiceConditionAliases[conditionName]) return null;
       if (action === "prepare" && /^(?:wizard spells|conjuros de mago|hechizos de mago)$/.test(name)) return null;
       return { action, name };
     }
@@ -596,7 +597,6 @@ const voiceClassChoiceCanonical: Record<string, string> = {
   "estallido repelente": "repelling blast", "hoja sedienta": "thirsting blade", "voz del amo de la cadena": "voice of the chain master",
   "susurros de la tumba": "whispers of the grave",
 };
-};
 export function parseClassChoiceVoiceCommand(transcript: string): ClassChoiceVoiceCommand | null {
   const q = normalize(transcript);
   if (/^(?:what|which|show|list|que|cuales|muestra|lista)\s+(?:are |my |mis |tengo )?(?:class choices|class options|choices|options|opciones de clase|elecciones de clase)$/.test(q)
@@ -605,8 +605,8 @@ export function parseClassChoiceVoiceCommand(transcript: string): ClassChoiceVoi
   if (!match?.[2]) return null;
   const requested = match[2].trim();
   const name = Object.keys(voiceClassChoices).find((candidate) => candidate === requested || candidate.replace(/'/g, "") === requested);
-  const canonicalName = voiceClassChoiceCanonical[name] ?? name;
   if (!name) return null;
+  const canonicalName = voiceClassChoiceCanonical[name] ?? name;
   const action = /^(remove|delete|quita|elimina)$/.test(match[1]) ? "remove"
     : /^(activate|turn on|activa|activar)$/.test(match[1]) ? "activate"
     : /^(deactivate|turn off|desactiva|desactivar)$/.test(match[1]) ? "deactivate" : "add";

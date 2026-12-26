@@ -1345,6 +1345,9 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
             partialResults: false,
             popup: false,
           });
+          // Release the native-start lock as soon as Android returns a result.
+          // The result handler may immediately schedule the next listening cycle.
+          nativeSpeechStartRef.current = false;
           if (nativeSpeechCancelledRef.current) return;
           const transcript = result.matches?.[0]?.trim() ?? "";
           if (!transcript) {
@@ -1389,10 +1392,12 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
               ? (voiceLanguage === "es-MX" ? "Este dispositivo no tiene un servicio de reconocimiento de voz disponible. Instala o activa un servicio de voz de Android." : "This device has no available speech recognition service. Install or enable an Android speech service.")
               : (voiceLanguage === "es-MX" ? "No se pudo iniciar el reconocimiento de voz. Revisa el servicio de voz de Android e inténtalo de nuevo." : "Speech recognition couldn't start. Check Android's speech service and try again.");
           setError(message); setNotice(message); updateState("idle");
-          if (attentiveModeRef.current) {
-            attentiveModeRef.current = false;
-            waitingForCommandRef.current = false;
-            setAttentiveMode(false);
+          // Temporary Android recognizer failures must not silently turn off
+          // attentive mode. Retry after the current start promise has settled.
+          if (attentiveModeRef.current && !nativeSpeechCancelledRef.current) {
+            window.setTimeout(() => {
+              if (attentiveModeRef.current && !nativeSpeechCancelledRef.current) startListening(true);
+            }, 900);
           }
         } finally {
           nativeSpeechStartRef.current = false;
@@ -1497,11 +1502,8 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       setError(message);
       setNotice(message);
       updateState("idle");
-      if (attentiveModeRef.current && event.error !== "no-speech") {
-        attentiveModeRef.current = false;
-        waitingForCommandRef.current = false;
-        setAttentiveMode(false);
-      }
+      // Browser recognition can end after silence or a transient service error.
+      // Keep the session enabled; onend restarts the recognizer while it remains active.
     };
     recognition.onend = () => {
       if (stateRef.current === "listening") updateState("idle");

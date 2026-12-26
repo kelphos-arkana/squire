@@ -536,7 +536,7 @@ export function parseSpellCommand(character: Character, transcript: string): Spe
 }
 
 
-export type SpellManagementVoiceCommand = { action: "add" | "prepare" | "unprepare" | "remove"; name: string };
+export type SpellManagementVoiceCommand = { action: "add" | "prepare" | "unprepare" | "remove"; name: string; className?: string };
 export function parseSpellManagementVoiceCommand(transcript: string): SpellManagementVoiceCommand | null {
   const q = normalize(transcript).replace(/^(?:please|por favor)\s+/, "");
   const patterns: [SpellManagementVoiceCommand["action"], RegExp][] = [
@@ -548,12 +548,15 @@ export function parseSpellManagementVoiceCommand(transcript: string): SpellManag
   for (const [action, pattern] of patterns) {
     const match = q.match(pattern);
     if (match?.[1]) {
-      const name = match[1].replace(/^(?:the|my|a|an|el|la|mi)\s+/, "").trim();
+      let name = match[1].replace(/^(?:the|my|a|an|el|la|mi)\s+/, "").trim();
+      const classMatch = name.match(/\s+(?:for my|for the|for|to|para mi|para)\s+(.+?)$/);
+      const className = classMatch?.[1]?.trim();
+      if (classMatch) name = name.slice(0, classMatch.index).trim();
       const conditionName = name.replace(/^(?:(?:the|la|my|mi)\s+)?(?:condition|condicion(?: de)?|estado de)\s+/, "");
       if ((action === "add" || action === "remove") && voiceConditionAliases[conditionName]) return null;
       if ((action === "add" || action === "remove") && voiceClassChoices[name]) return null;
       if (action === "prepare" && /^(?:wizard spells|conjuros de mago|hechizos de mago)$/.test(name)) return null;
-      return { action, name };
+      return { action, name, ...(className ? { className } : {}) };
     }
   }
   return null;

@@ -872,13 +872,16 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       const conditionLabelsEs: Record<string, string> = {
         blinded: "cegado", charmed: "hechizado", deafened: "ensordecido", frightened: "asustado",
         grappled: "agarrado", incapacitated: "incapacitado", invisible: "invisible", paralyzed: "paralizado",
-        petrified: "petrificado", poisoned: "envenenado", prone: "derribado", restrained: "restringido",
-        stunned: "aturdido", unconscious: "inconsciente",
+        petrified: "petrificado", poisoned: "envenenado", prone: "derribado", restrained: "apresado",
+        stunned: "aturdido", unconscious: "inconsciente", blessed: "bendecido", hasted: "acelerado",
+        shielded: "protegido", inspired: "inspirado",
       };
       const conditionLabel = (name: string) => voiceLanguage === "es-MX" ? (conditionLabelsEs[name.toLowerCase()] ?? name) : name;
       if (statusCommand.kind === "conditions") {
         const current = sheet.activeConditions ?? [];
-        const message = current.length ? "Your active conditions are: " + current.map(conditionLabel).join(", ") + "." : "You have no active conditions.";
+        const message = voiceLanguage === "es-MX"
+          ? (current.length ? "Tus condiciones activas son: " + current.map(conditionLabel).join(", ") + "." : "No tienes condiciones activas.")
+          : (current.length ? "Your active conditions are: " + current.join(", ") + "." : "You have no active conditions.");
         setNotice(message); speak(message); return;
       }
       if (statusCommand.kind === "condition") {
@@ -890,9 +893,13 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           onChange({ ...character, sheet: { ...sheet, activeConditions: current.filter(name => name !== statusCommand.name) } });
         }
         const label = conditionLabel(statusCommand.name);
-        const message = statusCommand.operation === "add"
-          ? (exists ? label + " is already active." : label + " condition added.")
-          : (exists ? label + " condition removed." : label + " was not active.");
+        const message = voiceLanguage === "es-MX"
+          ? statusCommand.operation === "add"
+            ? (exists ? label + " ya estaba activa." : "Condición " + label + " añadida.")
+            : (exists ? "Condición " + label + " eliminada." : label + " no estaba activa.")
+          : statusCommand.operation === "add"
+            ? (exists ? label + " is already active." : label + " condition added.")
+            : (exists ? label + " condition removed." : label + " was not active.");
         setNotice(message); speak(message); return;
       }
       if (statusCommand.kind === "exhaustion") {

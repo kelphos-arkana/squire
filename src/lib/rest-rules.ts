@@ -55,7 +55,20 @@ export function applyShortRestHealing(character: Character, classId: string, cou
 }
 export function applyLongRest(character: Character): Character {
  const maximumHp = Number.parseInt(character.sheet.hpMax, 10); if (!Number.isFinite(maximumHp) || maximumHp < 1) throw new Error("Hit point maximum is invalid.");
- const nextRemaining = Object.fromEntries(character.classes.map((entry) => [entry.id, Math.max(0, Number.parseInt(entry.level, 10) || 0)]));
+ // D&D 5e: after a long rest, regain expended Hit Dice up to
+ // half the character's total Hit Dice (minimum one), not all of them.
+ // For multiclass characters, allocate recovered dice in class-list order;
+ // the sheet stores per-class pools and does not yet expose a class-choice prompt.
+ const maximumHitDice = character.classes.reduce((sum, entry) => sum + Math.max(0, Number.parseInt(entry.level, 10) || 0), 0);
+ const availableHitDice = character.classes.reduce((sum, entry) => sum + classHitDiceAvailable(character, entry), 0);
+ let diceToRecover = Math.min(maximumHitDice - availableHitDice, Math.max(1, Math.floor(maximumHitDice / 2)));
+ const nextRemaining = Object.fromEntries(character.classes.map((entry) => {
+  const maximum = Math.max(0, Number.parseInt(entry.level, 10) || 0);
+  const current = classHitDiceAvailable(character, entry);
+  const recovered = Math.min(maximum - current, diceToRecover);
+  diceToRecover -= recovered;
+  return [entry.id, current + recovered];
+ }));
  const synced = synchronizeClassResources(character);
  return { ...synced, sheet: { ...synced.sheet, classFeatures: (synced.sheet.classFeatures ?? []).map((feature) => feature.recharge === "long" ? { ...feature, usesCurrent: feature.usesMax } : feature), hpCurrent: String(maximumHp), spellLevels: synced.sheet.spellLevels.map((level, index) => index === 0 ? level : { ...level, current: level.max }), ...(synced.sheet.pactSlots ? { pactSlots: { ...synced.sheet.pactSlots, current: synced.sheet.pactSlots.max } } : {}), hitDiceRemaining: nextRemaining, classResources: (synced.sheet.classResources ?? []).map((r) => ({ ...r, current: r.max })), items: synced.sheet.items.map((item) => item.recoverChargesOnLongRest && item.maxCharges !== undefined ? { ...item, charges: item.maxCharges } : item), deathSuccesses: 0, deathFailures: 0 } };
 }

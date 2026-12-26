@@ -60,6 +60,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const pendingRef = useRef<InventoryCommand | null>(null);
   const pendingBackpackCategoryRef = useRef(false);
   const pendingHpRef = useRef<HitPointCommand | null>(null);
+  const pendingConcentrationSaveRef = useRef<{ dc: number; spell: string } | null>(null);
   const pendingAttackRef = useRef<AttackCommand | null>(null);
   const pendingSpellRef = useRef<SpellCommand | null>(null);
   const pendingConcentrationRef = useRef<string | null>(null);
@@ -208,7 +209,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         pendingRestRef.current = null;
         try {
           onChange(applyLongRest(character));
-          const message = "Long rest complete. Your hit points, spell slots, Pact Magic slots, all Hit Dice, and long-rest class resources have been restored.";
+          const message = "Long rest complete. Your hit points, spell slots, Pact Magic slots, and long-rest class resources have been restored. You also regained up to half of your total Hit Dice.";
           setNotice(message); speak(message);
         } catch { speak("I couldn't complete the long rest because your hit point maximum is invalid. Nothing was changed."); }
         return;
@@ -231,7 +232,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
 
     if (/^(?:i took a )?long rest$|^(?:take a )?long rest$|^(?:tom[eé]|he tomado) un descanso largo$|^(?:toma|tomar|inicia|iniciar) (?:un )?descanso largo$|^descanso largo$/.test(normalizedTranscript)) {
       pendingRestRef.current = { type: "long", step: "confirm" };
-      speak("Please confirm: take a long rest? This restores hit points, spell slots, Pact Magic slots, and all spent Hit Dice and class resources. Say yes to confirm or no to cancel.");
+      speak("Please confirm: take a long rest? This restores hit points, spell slots, Pact Magic slots, long-rest class resources, and up to half your total Hit Dice. Say yes to confirm or no to cancel.");
       return;
     }
     if (/^(?:i took a )?short rest$|^(?:take a )?short rest$|^(?:tom[eé]|he tomado) un descanso corto$|^(?:toma|tomar|inicia|iniciar) (?:un )?descanso corto$|^descanso corto$/.test(normalizedTranscript)) {
@@ -574,6 +575,29 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       return;
     }
 
+    const pendingConcentrationSave = pendingConcentrationSaveRef.current;
+    if (pendingConcentrationSave) {
+      const saveCommand = parseAbilityRollCommand(character, transcript);
+      if (saveCommand?.kind === "save" && saveCommand.abilityKey === "con") {
+        pendingConcentrationSaveRef.current = null;
+        try {
+          const result = rollDice("1d20", [saveCommand.bonus]);
+          const kept = result.total >= pendingConcentrationSave.dc;
+          const nextSheet = kept ? character.sheet : { ...character.sheet, concentrationSpell: "" };
+          if (!kept) onChange({ ...character, sheet: nextSheet });
+          const message = kept
+            ? `Concentration maintained. You rolled ${result.total} against DC ${pendingConcentrationSave.dc}.`
+            : `Concentration on ${pendingConcentrationSave.spell} ended. You rolled ${result.total}, below DC ${pendingConcentrationSave.dc}.`;
+          speak(message);
+        } catch {
+          speak("I couldn't roll that Constitution saving throw. Please try again.");
+        }
+        return;
+      }
+      speak("You must make a Constitution saving throw to maintain concentration. Say: Tira salvación de Constitución.");
+      return;
+    }
+
     const pendingHp = pendingHpRef.current;
     if (pendingHp) {
       const answer = transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -604,8 +628,16 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
             ? `Restored ${nextCurrent - current} hit points. You now have ${nextCurrent} of ${maximum} hit points.`
             : `Temporary hit points set to ${nextTemporary}. Temporary hit points do not stack; the higher value is kept.`;
         pendingHpRef.current = null;
-        setNotice(updated);
-        speak(updated);
+        if (pendingHp.operation === "damage" && character.sheet.concentrationSpell?.trim()) {
+          const dc = Math.max(10, Math.floor(pendingHp.amount / 2));
+          pendingConcentrationSaveRef.current = { dc, spell: character.sheet.concentrationSpell };
+          const prompt = `${updated} Make a Constitution saving throw DC ${dc} to maintain concentration on ${character.sheet.concentrationSpell}.`;
+          setNotice(prompt);
+          speak(prompt);
+        } else {
+          setNotice(updated);
+          speak(updated);
+        }
         return;
       }
       if (/^(no|nope|cancel|cancelar)$/.test(answer)) {
@@ -1345,12 +1377,18 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
             partialResults: false,
             popup: false,
           });
+          // Release the native-start lock as soon as Android returns a result.
+          // The result handler may immediately schedule the next listening cycle.
+          nativeSpeechStartRef.current = false;
           if (nativeSpeechCancelledRef.current) return;
           const transcript = result.matches?.[0]?.trim() ?? "";
           if (!transcript) {
             if (attentiveModeRef.current) {
               updateState("idle");
-              startListening(true);
+              // Defer until this native start promise reaches finally.
+              window.setTimeout(() => {
+                if (attentiveModeRef.current && !nativeSpeechCancelledRef.current) startListening(true);
+              }, 0);
             } else {
               const message = voiceLanguage === "es-MX" ? "No escuché nada. Inténtalo de nuevo." : "I didn't hear anything. Please try again.";
               setError(message); setNotice(message); updateState("idle");
@@ -1361,7 +1399,10 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
             const wakePattern = /\b(?:squire|esquire|escudero)\b/i;
             if (!waitingForCommandRef.current && !wakePattern.test(transcript)) {
               updateState("idle");
-              startListening(true);
+              // Defer until this native start promise reaches finally.
+              window.setTimeout(() => {
+                if (attentiveModeRef.current && !nativeSpeechCancelledRef.current) startListening(true);
+              }, 0);
               return;
             }
             let command = transcript;
@@ -1389,10 +1430,12 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
               ? (voiceLanguage === "es-MX" ? "Este dispositivo no tiene un servicio de reconocimiento de voz disponible. Instala o activa un servicio de voz de Android." : "This device has no available speech recognition service. Install or enable an Android speech service.")
               : (voiceLanguage === "es-MX" ? "No se pudo iniciar el reconocimiento de voz. Revisa el servicio de voz de Android e inténtalo de nuevo." : "Speech recognition couldn't start. Check Android's speech service and try again.");
           setError(message); setNotice(message); updateState("idle");
-          if (attentiveModeRef.current) {
-            attentiveModeRef.current = false;
-            waitingForCommandRef.current = false;
-            setAttentiveMode(false);
+          // Temporary Android recognizer failures must not silently turn off
+          // attentive mode. Retry after the current start promise has settled.
+          if (attentiveModeRef.current && !nativeSpeechCancelledRef.current) {
+            window.setTimeout(() => {
+              if (attentiveModeRef.current && !nativeSpeechCancelledRef.current) startListening(true);
+            }, 900);
           }
         } finally {
           nativeSpeechStartRef.current = false;
@@ -1497,11 +1540,8 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       setError(message);
       setNotice(message);
       updateState("idle");
-      if (attentiveModeRef.current && event.error !== "no-speech") {
-        attentiveModeRef.current = false;
-        waitingForCommandRef.current = false;
-        setAttentiveMode(false);
-      }
+      // Browser recognition can end after silence or a transient service error.
+      // Keep the session enabled; onend restarts the recognizer while it remains active.
     };
     recognition.onend = () => {
       if (stateRef.current === "listening") updateState("idle");

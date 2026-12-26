@@ -232,6 +232,24 @@ export function localizeVoiceMessage(message: string, language: VoiceLanguage): 
     [/^Choose (\d+): (.+?)\.$/, (count, options) => `Elige ${count}: ${options}.`],
   ];
 
+  const newPatterns: Array<[RegExp, (...groups: string[]) => string]> = [
+    [/^Initiative roll: (\d+) plus (.+?) = (\d+)\.$/, (natural, modifier, total) => "Tirada de iniciativa: " + natural + " más " + modifier + " = " + total + "."],
+    [/^Death saving throw (successes|failures): (\d+) of 3\.$/, (kind, count) => "Salvaciones contra muerte: " + count + " de 3 " + (kind === "successes" ? "éxitos" : "fallos") + "."],
+    [/^Death saving throw counters reset\.$/, () => "Se reiniciaron los contadores de salvaciones contra muerte."],
+    [/^You have Inspiration available\.$/, () => "Tienes Inspiración disponible."],
+    [/^You do not have Inspiration available\.$/, () => "No tienes Inspiración disponible."],
+    [/^You do not have Inspiration to spend\.$/, () => "No tienes Inspiración para gastar."],
+    [/^Inspiration (restored|spent)\.$/, (action) => action === "restored" ? "Inspiración recuperada." : "Inspiración gastada."],
+    [/^Temporary hit points set to (\d+)\. Temporary hit points do not stack; the higher value is kept\.$/, (amount) => "Tus puntos de golpe temporales ahora son " + amount + ". No se acumulan; se conserva el valor más alto."],
+    [/^Please confirm: set temporary hit points to at least (\d+)\? Say yes to confirm or no to cancel\.$/, (amount) => "Confirma: ¿establezco tus puntos de golpe temporales en al menos " + amount + "? Di sí para confirmar o no para cancelar."],
+    [/^Short rest complete\. You recovered (\d+) hit points\. You have (\d+) (.+?) Hit Dice remaining\. Short-rest class resources and Warlock Pact Magic slots have been restored when applicable\.$/, (healing, remaining, cls) => "Descanso corto completado. Recuperaste " + healing + " puntos de golpe. Te quedan " + remaining + " Dados de Golpe de " + cls + ". Se recuperaron los recursos de clase y espacios de magia de pacto que correspondan."],
+    [/^Long rest complete\. Your hit points, spell slots, Pact Magic slots, all Hit Dice, and long-rest class resources have been restored\.$/, () => "Descanso largo completado. Recuperaste tus puntos de golpe, espacios de conjuro, espacios de magia de pacto, todos tus Dados de Golpe y los recursos de clase de descanso largo."],
+  ];
+  for (const [pattern, replace] of newPatterns) {
+    const match = message.match(pattern);
+    if (match) return replace(...match.slice(1));
+  }
+
   for (const [pattern, replace] of patterns) {
     const match = message.match(pattern);
     if (match) return replace(...match.slice(1));

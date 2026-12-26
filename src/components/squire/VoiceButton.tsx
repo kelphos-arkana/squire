@@ -733,7 +733,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     const spellManagementCommand = parseSpellManagementVoiceCommand(transcript);
     if (spellManagementCommand) {
       const allSpells = character.sheet.spellLevels.flatMap((level, index) => level.spells.map((spell) => ({ spell, level: index })));
-      const normalizeName = (value: string) => value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
+      const normalizeName = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
       const requested = normalizeName(spellManagementCommand.name);
       const matches = allSpells.filter(({ spell }) => voiceSpellNameMatches(spell.name, spellManagementCommand.name));
       if (spellManagementCommand.action === "add") {
@@ -831,7 +831,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         setNotice(message); speak(message); return;
       }
       const matching = choices.filter((choice) => choice.category === classChoiceCommand.category
-        && choice.name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase() === classChoiceCommand.name.toLowerCase());
+        && choice.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() === classChoiceCommand.name.toLowerCase());
       if (classChoiceCommand.action === "remove") {
         if (matching.length !== 1) { const message = matching.length ? "That class choice is ambiguous." : "That class choice is not recorded."; setNotice(message); speak(message); return; }
         const selected = matching[0];
@@ -939,7 +939,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       if (featureCommand.kind === "use" || featureCommand.kind === "restore") {
         const synced = synchronizeClassResources(character);
         const resources = synced.sheet.classResources ?? [];
-        const requested = featureCommand.name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+        const requested = featureCommand.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
         const resourceAliases: Record<string, string[]> = {
           "bardic inspiration": ["bardic inspiration", "inspiracion bardica", "inspiraciones bardicas"],
           "wild shape": ["wild shape", "forma salvaje", "formas salvajes"],
@@ -956,7 +956,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           "rage": ["rage", "furia", "rabia"],
         };
         const matchingResources = resources.filter((resource) => {
-          const name = resource.name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+          const name = resource.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
           const aliases = resourceAliases[name] ?? [name];
           return aliases.some((alias) => alias === requested || alias.includes(requested) || requested.includes(alias));
         });
@@ -982,9 +982,9 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         }
       }
       const query = featureCommand.name.toLowerCase();
-      const normalizedFeatureQuery = query.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+      const normalizedFeatureQuery = query.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
       const matches = features.filter((feature) => {
-        const name = feature.name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+        const name = feature.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
         return name === normalizedFeatureQuery || name.includes(normalizedFeatureQuery) || normalizedFeatureQuery.includes(name);
       });
       if (matches.length !== 1) {

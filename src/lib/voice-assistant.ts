@@ -619,7 +619,7 @@ export function answerCharacterQuestion(character: Character, transcript: string
     }
   }
 
-  if (/\b(resources?|class features?|ki|wild shape|channel divinity|bardic inspiration|second wind|action surge|indomitable|arcane recovery|recursos?|rasgos de clase|forma salvaje|inspiracion bardica|canalizar divinidad)\b/.test(query)) {
+  if (/\b(resources?|class features?|ki|wild shape|channel divinity|bardic inspiration|second wind|action surge|indomitable|arcane recovery|recursos?|rasgos de clase|forma salvaje|inspiracion(?:es)? bardica(?:s)?|canalizar divinidad)\b/.test(query)) {
     const resources = sheet.classResources ?? [];
     const details = resources.map((resource) => `${resource.name}: ${resource.current} of ${resource.max} available`).join("; ");
     const pact = sheet.pactSlots ? `Pact Magic slots: ${sheet.pactSlots.current} of ${sheet.pactSlots.max} available` : "";

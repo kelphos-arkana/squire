@@ -97,7 +97,6 @@ const voiceConditionAliases: Record<string, string> = {
   stunned: "stunned", aturdido: "stunned",
   unconscious: "unconscious", inconsciente: "unconscious",
 };
-const voiceConditions = [...new Set(Object.values(voiceConditionAliases))];
 
 export function parseCharacterStatusVoiceCommand(transcript: string): CharacterStatusVoiceCommand | null {
   const q = normalize(transcript).replace(/^(please|can you|could you|por favor)\s+/, "");

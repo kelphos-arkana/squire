@@ -587,6 +587,7 @@ const voiceClassChoices: Record<string, ClassChoiceVoiceCommand["category"]> = {
   "susurros de la tumba": "invocation",
 };
 const voiceClassChoiceCanonical: Record<string, string> = {
+  "two weapon fighting": "two-weapon fighting",
   arqueria: "archery", defensa: "defense", duelo: "dueling",
   "combate con armas grandes": "great weapon fighting", proteccion: "protection", "lucha con dos armas": "two weapon fighting",
   "hechizo cuidadoso": "careful spell", "hechizo distante": "distant spell", "hechizo potenciado": "empowered spell",

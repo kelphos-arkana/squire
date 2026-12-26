@@ -735,7 +735,16 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     if (spellManagementCommand) {
       const allSpells = character.sheet.spellLevels.flatMap((level, index) => level.spells.map((spell) => ({ spell, level: index })));
       const normalizeName = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-      const matches = allSpells.filter(({ spell }) => voiceSpellNameMatches(spell.name, spellManagementCommand.name));
+      const classAliases: Record<string, string> = {
+        mago: "wizard", clerigo: "cleric", druida: "druid", bardo: "bard", hechicero: "sorcerer",
+        brujo: "warlock", paladin: "paladin", explorador: "ranger",
+      };
+      const requestedClass = spellManagementCommand.className
+        ? normalizeName(classAliases[normalizeName(spellManagementCommand.className)] ?? spellManagementCommand.className) : "";
+      const classMatches = (name: string) => !requestedClass
+        || normalizeName(classAliases[normalizeName(name)] ?? name) === requestedClass;
+      const matches = allSpells.filter(({ spell }) => voiceSpellNameMatches(spell.name, spellManagementCommand.name)
+        && (!requestedClass || classMatches(spell.spellcastingClass ?? "")));
       const catalogMatches = spellManagementCommand.action === "add"
         ? SRD.filter((entry) => entry.category === "spell" && entry.spell && voiceSpellNameMatches(entry.name, spellManagementCommand.name))
         : [];
@@ -744,7 +753,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       // commands such as "add two potions" or "remove two torches" continue normally.
       if (spellManagementCommand.action === "add" && catalogMatches.length > 0) {
         const eligible = catalogMatches.flatMap((entry) => character.classes
-          .filter((cls) => entry.spell?.classes?.some((name) => normalizeName(name) === normalizeName(cls.name)))
+          .filter((cls) => classMatches(cls.name) && entry.spell?.classes?.some((name) => normalizeName(name) === normalizeName(cls.name)))
           .map((cls) => ({ entry, cls })));
         if (eligible.length !== 1) {
           const message = eligible.length > 1

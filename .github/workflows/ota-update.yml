@@ -1,0 +1,49 @@
+name: Squire OTA Update
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "public/**"
+      - "scripts/prepare-mobile-build.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - "capacitor.config.json"
+      - ".github/workflows/ota-update.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-upload:
+    runs-on: ubuntu-latest
+    env:
+      CAPGO_API_KEY: ${{ secrets.CAPGO_API_KEY }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install web dependencies
+        run: npm ci
+
+      - name: Install Capacitor voice and OTA plugins
+        run: npm install --no-save --package-lock=false --legacy-peer-deps @capacitor/cli@8 @capacitor/core@8 @capacitor-community/speech-recognition@8.0.0 @capacitor-community/text-to-speech@8.0.2 @capgo/capacitor-updater@8.54.10
+
+      - name: Build offline web bundle
+        run: npm run build:mobile
+
+      - name: Upload delta OTA bundle to Capgo
+        if: env.CAPGO_API_KEY != ''
+        run: npx @capgo/cli@latest bundle upload --channel production --apikey "$CAPGO_API_KEY" --delta
+
+      - name: Explain missing Capgo credential
+        if: env.CAPGO_API_KEY == ''
+        run: echo "Build completed, but upload was skipped. Add the CAPGO_API_KEY GitHub Actions secret to enable OTA publishing."

@@ -13,7 +13,7 @@ import { homebrewStore } from "@/lib/catalog";
 import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
 import { localizeVoiceMessage } from "@/lib/voice-localization";
 import { useAppLanguage } from "@/lib/app-language";
-import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseClassFeatureVoiceCommand, parseAbilityRollCommand, parseSimpleDiceCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseCharacterTrackingVoiceCommand, parseClassFeatureVoiceCommand, parseAbilityRollCommand, parseSimpleDiceCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 
@@ -227,12 +227,12 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       return;
     }
 
-    if (/^(?:i took a )?long rest$|^(?:take a )?long rest$|^(?:tom[eé]|he tomado) un descanso largo$/.test(normalizedTranscript)) {
+    if (/^(?:i took a )?long rest$|^(?:take a )?long rest$|^(?:tom[eé]|he tomado) un descanso largo$|^(?:toma|tomar|inicia|iniciar) (?:un )?descanso largo$|^descanso largo$/.test(normalizedTranscript)) {
       pendingRestRef.current = { type: "long", step: "confirm" };
       speak("Please confirm: take a long rest? This restores hit points, spell slots, Pact Magic slots, and all spent Hit Dice and class resources. Say yes to confirm or no to cancel.");
       return;
     }
-    if (/^(?:i took a )?short rest$|^(?:take a )?short rest$|^(?:tom[eé]|he tomado) un descanso corto$/.test(normalizedTranscript)) {
+    if (/^(?:i took a )?short rest$|^(?:take a )?short rest$|^(?:tom[eé]|he tomado) un descanso corto$|^(?:toma|tomar|inicia|iniciar) (?:un )?descanso corto$|^descanso corto$/.test(normalizedTranscript)) {
       const available = totalHitDiceAvailable(character);
       if (available < 1) {
         onChange(applyShortRestResources(character));
@@ -692,6 +692,37 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       return;
     }
 
+
+    const trackingCommand = parseCharacterTrackingVoiceCommand(transcript);
+    if (trackingCommand) {
+      const sheet = character.sheet;
+      if (trackingCommand.kind === "inspiration") {
+        if (trackingCommand.operation === "query") {
+          const message = sheet.inspiration ? "You have Inspiration available." : "You do not have Inspiration available.";
+          setNotice(message); speak(message); return;
+        }
+        if (trackingCommand.operation === "use" && !sheet.inspiration) {
+          const message = "You do not have Inspiration to spend.";
+          setNotice(message); speak(message); return;
+        }
+        const available = trackingCommand.operation === "restore";
+        onChange({ ...character, sheet: { ...sheet, inspiration: available } });
+        const message = available ? "Inspiration restored." : "Inspiration spent.";
+        setNotice(message); speak(message); return;
+      }
+      const field = trackingCommand.result === "success" ? "deathSuccesses" : "deathFailures";
+      if (trackingCommand.operation === "reset") {
+        onChange({ ...character, sheet: { ...sheet, deathSuccesses: 0, deathFailures: 0 } });
+        const message = "Death saving throw counters reset.";
+        setNotice(message); speak(message); return;
+      }
+      const current = sheet[field] ?? 0;
+      const nextValue = Math.max(0, Math.min(3, current + (trackingCommand.operation === "add" ? 1 : -1)));
+      onChange({ ...character, sheet: { ...sheet, [field]: nextValue } });
+      const label = trackingCommand.result === "success" ? "successes" : "failures";
+      const message = "Death saving throw " + label + ": " + nextValue + " of 3.";
+      setNotice(message); speak(message); return;
+    }
 
     const statusCommand = parseCharacterStatusVoiceCommand(transcript);
     if (statusCommand) {

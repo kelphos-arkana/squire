@@ -127,7 +127,7 @@ describe("spoken spell casting in Spanish", () => {
 describe("spoken condition management", () => {
   it.each([
     ["Agrega envenenado", { kind: "condition", operation: "add", name: "Poisoned" }],
-    ["Agrega la condición de envenenado", { kind: "condition", operation: "add", name: "poisoned" }],
+    ["Agrega la condición de envenenado", { kind: "condition", operation: "add", name: "Poisoned" }],
     ["Quita cegado", { kind: "condition", operation: "remove", name: "Blinded" }],
     ["Aplica derribado", { kind: "condition", operation: "add", name: "Prone" }],
     ["Activa acelerado", { kind: "condition", operation: "add", name: "Hasted" }],

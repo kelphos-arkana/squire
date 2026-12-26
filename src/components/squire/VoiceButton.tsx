@@ -208,7 +208,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         pendingRestRef.current = null;
         try {
           onChange(applyLongRest(character));
-          const message = "Long rest complete. Your hit points, spell slots, Pact Magic slots, all Hit Dice, and long-rest class resources have been restored.";
+          const message = "Long rest complete. Your hit points, spell slots, Pact Magic slots, and long-rest class resources have been restored. You also regained up to half of your total Hit Dice.";
           setNotice(message); speak(message);
         } catch { speak("I couldn't complete the long rest because your hit point maximum is invalid. Nothing was changed."); }
         return;

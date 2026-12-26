@@ -40,4 +40,4 @@ if (queriesStart !== -1 && queriesEnd !== -1) {
 }
 
 await writeFile(manifestPath, manifest, "utf8");
-console.log("Verified Android microphone permissions and speech-recognition package visibility.");
+console.log("Verified Android microphone permissions and speech service package visibility.");

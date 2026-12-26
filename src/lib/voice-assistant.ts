@@ -736,7 +736,7 @@ export function answerCharacterQuestion(character: Character, transcript: string
   if (/\\b(death saves?|death saving throws?|tiradas? de muerte|salvaciones? contra muerte|exitos? de muerte|fallos? de muerte)\\b/.test(query)) {
     const successes = sheet.deathSuccesses ?? 0;
     const failures = sheet.deathFailures ?? 0;
-    return { text: `Death saves: ${successes} successes and ${failures} failures.` };
+    return { text: `Death saves: ${successes} ${successes === 1 ? "success" : "successes"} and ${failures} ${failures === 1 ? "failure" : "failures"}.` };
   }
 
   if (/\\b(hit dice?|dados? de golpe)\\b/.test(query)) {
@@ -765,7 +765,7 @@ export function answerCharacterQuestion(character: Character, transcript: string
   }
 
   // Spellbook lookup only reports spells actually recorded on this character.
-  const asksSpellList = /\\b(list|show|what|which|que|cuales|muestra|lista|dime)\\b/.test(query)
+  const asksSpellList = /\\b(list|show|which spells|muestra|lista|dime|ensename|que conjuros tengo|cuales son mis conjuros|que hechizos conozco|cuales son mis hechizos)\\b/.test(query)
     && /\\b(spells?|spellbook|conjuros?|hechizos?)\\b/.test(query);
   if (asksSpellList) {
     const spells = sheet.spellLevels.flatMap((level, index) => level.spells
@@ -800,7 +800,7 @@ export function answerCharacterQuestion(character: Character, transcript: string
   if (asksDeathState) {
     const successes = sheet.deathSuccesses ?? 0;
     const failures = sheet.deathFailures ?? 0;
-    return { text: `Death saving throws: ${successes} successes and ${failures} failures.` };
+    return { text: `Death saving throws: ${successes} ${successes === 1 ? "success" : "successes"} and ${failures} ${failures === 1 ? "failure" : "failures"}.` };
   }
 
   if (/\b(hit points|health|hp|puntos de golpe|vida|salud)\b/.test(query)) {

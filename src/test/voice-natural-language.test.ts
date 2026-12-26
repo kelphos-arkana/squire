@@ -184,3 +184,29 @@ describe("expanded spoken character sheet questions", () => {
     expect(answerCharacterQuestion(hero, "¿Qué hace el conjuro Healing Word?").text).toContain("A creature regains hit points.");
   });
 });
+
+
+describe("spoken queries for traits, proficiencies and equipment details", () => {
+  it("lists languages and recorded proficiencies", () => {
+    const hero = character();
+    hero.sheet.languages = "Common, Elvish";
+    hero.sheet.tools = "Thieves' tools";
+    hero.sheet.skills.athletics.proficient = true;
+    expect(answerCharacterQuestion(hero, "¿Qué idiomas hablo?").text).toContain("Common, Elvish");
+    expect(answerCharacterQuestion(hero, "¿Qué competencias tengo?").text).toContain("Thieves' tools");
+    expect(answerCharacterQuestion(hero, "¿Qué competencias tengo?").text).toContain("Athletics");
+  });
+
+  it("lists traits and explains a recorded magic item", () => {
+    const hero = character();
+    hero.sheet.traits = [{ id: "fey-ancestry", name: "Fey Ancestry", description: "Advantage against being charmed.", kind: "racial" }];
+    hero.sheet.items.push({
+      id: "wand", name: "Wand of Magic Missiles", quantity: "1",
+      notes: "This wand has 7 charges and casts Magic Missile.",
+      charges: 5, maxCharges: 7, equipped: true,
+    });
+    expect(answerCharacterQuestion(hero, "¿Qué rasgos tengo?").text).toContain("Fey Ancestry");
+    expect(answerCharacterQuestion(hero, "¿Qué hace Wand of Magic Missiles?").text).toContain("7 charges");
+    expect(answerCharacterQuestion(hero, "¿Cuántas cargas tiene Wand of Magic Missiles?").text).toContain("5 of 7");
+  });
+});

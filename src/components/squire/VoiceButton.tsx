@@ -1149,7 +1149,9 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     waitingForCommandRef.current = false;
     setAttentiveMode(enabled);
     if (!enabled) {
-      recognitionRef.current?.abort(); window.speechSynthesis?.cancel(); updateState("idle");
+      recognitionRef.current?.abort();
+      if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") void NativeSpeechRecognition.stop().catch(() => undefined);
+      window.speechSynthesis?.cancel(); updateState("idle");
       setNotice(voiceLanguage === "es-MX" ? "Modo atento desactivado." : "Attentive mode is off."); return;
     }
     setNotice(voiceLanguage === "es-MX" ? "Modo atento activado. Di «Squire» para dar una instrucción." : "Attentive mode is on. Say “Squire” to give a command.");
@@ -1167,6 +1169,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     if (attentiveModeRef.current) { setAttentive(false); return; }
     if (state === "listening") {
       recognitionRef.current?.stop();
+      if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") void NativeSpeechRecognition.stop().catch(() => undefined);
       updateState("idle");
       return;
     }
@@ -1207,6 +1210,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
     attentiveModeRef.current = false;
     recognitionRef.current?.abort();
+    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") void NativeSpeechRecognition.stop().catch(() => undefined);
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }, []);
 

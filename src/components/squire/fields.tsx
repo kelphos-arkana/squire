@@ -32,12 +32,13 @@ export function Grid({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>;
 }
 
-export function EditableList<T extends { id: string }>({ items, onChange, make, render, addLabel, itemLabel, summary, details, renderActions }: {
+export function EditableList<T extends { id: string }>({ items, onChange, make, render, addLabel, itemLabel, summary, details, renderActions, layout = "default" }: {
   items: T[]; onChange: (v: T[]) => void; make: () => T; addLabel: string; itemLabel: (t: T, i: number) => string;
   render: (t: T, update: (patch: Partial<T>) => void) => ReactNode;
   summary?: (t: T, i: number) => ReactNode;
   details?: (t: T, i: number) => ReactNode;
   renderActions?: (t: T, i: number) => ReactNode;
+  layout?: "default" | "inventory";
 }) {
   const [editing, setEditing] = useState<string[]>([]);
   const [selectedDetails, setSelectedDetails] = useState<{ title: string; content: ReactNode } | null>(null);
@@ -67,16 +68,16 @@ export function EditableList<T extends { id: string }>({ items, onChange, make, 
                   </div>
                 </div>
               ) : (
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:flex sm:flex-wrap sm:justify-between">
+                <div className={layout === "inventory" ? "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2" : "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:flex sm:flex-wrap sm:justify-between"}>
                   <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                     {details && details(t, i) ? (
                       <button type="button" onClick={() => setSelectedDetails({ title: itemLabel(t, i), content: details(t, i) })} className="min-w-0 break-words text-left font-semibold underline decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                         {itemLabel(t, i)}
                       </button>
                     ) : <div className="min-w-0 break-words font-semibold">{itemLabel(t, i)}</div>}
-                    {summary && <div className="text-sm text-muted-foreground">{summary(t, i)}</div>}
+                    {summary && <div className={`text-sm text-muted-foreground ${layout === "inventory" ? "whitespace-nowrap" : ""}`}>{summary(t, i)}</div>}
                   </div>
-                  <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+                  <div className={`flex min-w-0 flex-wrap items-center justify-end gap-2 ${layout === "inventory" ? "squire-inventory-actions" : ""}`}>
                     {renderActions?.(t, i)}
                     <button type="button" onClick={() => toggleEditing(t.id)} className="squire-btn">
                       Edit<span className="sr-only"> {itemLabel(t, i)}</span>

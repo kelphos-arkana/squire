@@ -736,15 +736,20 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       const allSpells = character.sheet.spellLevels.flatMap((level, index) => level.spells.map((spell) => ({ spell, level: index })));
       const normalizeName = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
       const matches = allSpells.filter(({ spell }) => voiceSpellNameMatches(spell.name, spellManagementCommand.name));
-      if (spellManagementCommand.action === "add") {
-        const catalogMatches = SRD.filter((entry) => entry.category === "spell" && entry.spell
-          && voiceSpellNameMatches(entry.name, spellManagementCommand.name));
+      const catalogMatches = spellManagementCommand.action === "add"
+        ? SRD.filter((entry) => entry.category === "spell" && entry.spell && voiceSpellNameMatches(entry.name, spellManagementCommand.name))
+        : [];
+
+      // If the requested name is not a catalog spell / recorded spell, let inventory
+      // commands such as "add two potions" or "remove two torches" continue normally.
+      if (spellManagementCommand.action === "add" && catalogMatches.length > 0) {
         const eligible = catalogMatches.flatMap((entry) => character.classes
           .filter((cls) => entry.spell?.classes?.some((name) => normalizeName(name) === normalizeName(cls.name)))
           .map((cls) => ({ entry, cls })));
         if (eligible.length !== 1) {
-          const message = eligible.length > 1 ? "That spell is available to more than one of your spellcasting classes. Please specify the class."
-            : "I couldn't find that spell in the official spell list for your classes.";
+          const message = eligible.length > 1
+            ? "That spell is available to more than one of your spellcasting classes. Please specify the class."
+            : "That spell is not on the spell list of any of your classes.";
           setNotice(message); speak(message); return;
         }
         const { entry, cls } = eligible[0];
@@ -795,37 +800,42 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         const message = entry.name + (preparedMode ? " added and prepared." : bookMode ? " added to your spellbook; prepare it before casting." : " added to your known spells.");
         setNotice(message); speak(message); return;
       }
-      if (matches.length !== 1) {
+
+      const allowOtherCommand = matches.length === 0
+        && (spellManagementCommand.action === "remove" || (spellManagementCommand.action === "add" && catalogMatches.length === 0));
+      if (matches.length !== 1 && !allowOtherCommand) {
         const message = matches.length > 1 ? "That spell name is ambiguous. Please say its full name." : "I couldn't find that spell on your character.";
         setNotice(message); speak(message); return;
       }
-      const target = matches[0];
-      if (spellManagementCommand.action === "remove") {
-        const levels = character.sheet.spellLevels.map((level) => ({ ...level, spells: level.spells.filter((spell) => spell.id !== target.spell.id) }));
-        const links = character.statistics?.links ? Object.fromEntries(Object.entries(character.statistics.links).filter(([id]) => id !== target.spell.id)) : undefined;
-        onChange({ ...character, sheet: { ...character.sheet, spellLevels: levels }, ...(character.statistics && links ? { statistics: { ...character.statistics, links } } : {}) });
-        const message = target.spell.name + " removed from your character.";
-        setNotice(message); speak(message); return;
-      }
-      if (spellManagementCommand.action === "prepare" || spellManagementCommand.action === "unprepare") {
-        if (target.level === 0) { const message = target.spell.name + " is a cantrip and does not need to be prepared."; setNotice(message); speak(message); return; }
-        if (target.spell.spellKind !== "prepared" && target.spell.spellKind !== "spellbook") { const message = target.spell.name + " is a known spell and does not use preparation."; setNotice(message); speak(message); return; }
-        const shouldPrepare = spellManagementCommand.action === "prepare";
-        const ownerClass = target.spell.spellcastingClass ?? "";
-        const owner = character.classes.find((cls) => normalizeName(cls.name) === normalizeName(ownerClass));
-        const ownerLevel = owner ? Number.parseInt(owner.level, 10) || 0 : 0;
-        const ownerBaseProgress = owner ? getSpellcastingProgress(owner.name, ownerLevel, 0) : null;
-        const ownerAbilityScore = ownerBaseProgress ? Number.parseInt(character.sheet.abilities[ownerBaseProgress.ability].score, 10) || 10 : 10;
-        const progress = owner && ownerBaseProgress ? getSpellcastingProgress(owner.name, ownerLevel, abilityModifier(ownerAbilityScore)) : null;
-        const preparedCount = allSpells.filter(({ spell }) => normalizeName(spell.spellcastingClass ?? "") === normalizeName(ownerClass)
-          && (spell.spellKind === "prepared" || spell.spellKind === "spellbook") && spell.prepared).length;
-        if (shouldPrepare && !target.spell.prepared && progress && preparedCount >= progress.preparedLimit) {
-          const message = "Your prepared spell limit is full. Unprepare another spell first."; setNotice(message); speak(message); return;
+      if (matches.length === 1) {
+        const target = matches[0];
+        if (spellManagementCommand.action === "remove") {
+          const levels = character.sheet.spellLevels.map((level) => ({ ...level, spells: level.spells.filter((spell) => spell.id !== target.spell.id) }));
+          const links = character.statistics?.links ? Object.fromEntries(Object.entries(character.statistics.links).filter(([id]) => id !== target.spell.id)) : undefined;
+          onChange({ ...character, sheet: { ...character.sheet, spellLevels: levels }, ...(character.statistics && links ? { statistics: { ...character.statistics, links } } : {}) });
+          const message = target.spell.name + " removed from your character.";
+          setNotice(message); speak(message); return;
         }
-        const levels = character.sheet.spellLevels.map((level) => ({ ...level, spells: level.spells.map((spell) => spell.id === target.spell.id ? { ...spell, prepared: shouldPrepare } : spell) }));
-        onChange({ ...character, sheet: { ...character.sheet, spellLevels: levels } });
-        const message = target.spell.name + (shouldPrepare ? " prepared." : " removed from your prepared spells.");
-        setNotice(message); speak(message); return;
+        if (spellManagementCommand.action === "prepare" || spellManagementCommand.action === "unprepare") {
+          if (target.level === 0) { const message = target.spell.name + " is a cantrip and does not need to be prepared."; setNotice(message); speak(message); return; }
+          if (target.spell.spellKind !== "prepared" && target.spell.spellKind !== "spellbook") { const message = target.spell.name + " is a known spell and does not use preparation."; setNotice(message); speak(message); return; }
+          const shouldPrepare = spellManagementCommand.action === "prepare";
+          const ownerClass = target.spell.spellcastingClass ?? "";
+          const owner = character.classes.find((cls) => normalizeName(cls.name) === normalizeName(ownerClass));
+          const ownerLevel = owner ? Number.parseInt(owner.level, 10) || 0 : 0;
+          const ownerBaseProgress = owner ? getSpellcastingProgress(owner.name, ownerLevel, 0) : null;
+          const ownerAbilityScore = ownerBaseProgress ? Number.parseInt(character.sheet.abilities[ownerBaseProgress.ability].score, 10) || 10 : 10;
+          const progress = owner && ownerBaseProgress ? getSpellcastingProgress(owner.name, ownerLevel, abilityModifier(ownerAbilityScore)) : null;
+          const preparedCount = allSpells.filter(({ spell }) => normalizeName(spell.spellcastingClass ?? "") === normalizeName(ownerClass)
+            && (spell.spellKind === "prepared" || spell.spellKind === "spellbook") && spell.prepared).length;
+          if (shouldPrepare && !target.spell.prepared && progress && preparedCount >= progress.preparedLimit) {
+            const message = "Your prepared spell limit is full. Unprepare another spell first."; setNotice(message); speak(message); return;
+          }
+          const levels = character.sheet.spellLevels.map((level) => ({ ...level, spells: level.spells.map((spell) => spell.id === target.spell.id ? { ...spell, prepared: shouldPrepare } : spell) }));
+          onChange({ ...character, sheet: { ...character.sheet, spellLevels: levels } });
+          const message = target.spell.name + (shouldPrepare ? " prepared." : " removed from your prepared spells.");
+          setNotice(message); speak(message); return;
+        }
       }
     }
 

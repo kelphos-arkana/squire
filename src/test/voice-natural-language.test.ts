@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newCharacter } from "@/lib/character";
-import { answerCharacterQuestion, parseAbilityRollCommand, parseSkillCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, parseAbilityRollCommand, parseSkillCommand, parseSimpleDiceCommand, parseSpellCommand } from "@/lib/voice-assistant";
 
 function character() {
   const result = newCharacter({ name: "Test", image: "" });
@@ -86,5 +86,59 @@ describe("spoken questions about character statistics", () => {
     expect(answerCharacterQuestion(character(), "What is my Strength saving throw?")).toEqual({
       text: "Strength saving throw: +6, not proficient.",
     });
+  });
+});
+
+
+describe("standalone spoken dice rolls in Spanish", () => {
+  it.each([
+    ["Tira un d20", "1d20"],
+    ["Lanza 2d6", "2d6"],
+    ["Tira cuatro dados de ocho caras", "4d8"],
+    ["Lanza dos dados de veinte", "2d20"],
+    ["Tira d100", "1d100"],
+    ["Lanza 3d6+2", "3d6+2"],
+  ])("recognizes %s", (transcript, formula) => {
+    expect(parseSimpleDiceCommand(transcript)?.formula).toBe(formula);
+  });
+});
+
+describe("spoken spell casting in Spanish", () => {
+  it("recognizes an available damage spell", () => {
+    const hero = character();
+    hero.sheet.spellLevels[3].spells.push({
+      id: "fireball", name: "Bola de fuego", description: "A burst of flame.",
+      damage: "8d6", damageType: "fire", rollMode: "save",
+    });
+    expect(parseSpellCommand(hero, "Lanza Bola de fuego")?.spellName).toBe("Bola de fuego");
+  });
+
+  it("does not hide healing spells from voice casting", () => {
+    const hero = character();
+    hero.sheet.spellLevels[1].spells.push({
+      id: "cure-wounds", name: "Curar heridas", description: "Restore hit points.",
+      damage: "1d8", damageType: "healing", rollMode: "neither",
+    });
+    expect(parseSpellCommand(hero, "Lanza Curar heridas")?.spellName).toBe("Curar heridas");
+  });
+});
+
+describe("spoken feat questions", () => {
+  it("lists feats using common Spanish phrasing", () => {
+    const hero = character();
+    hero.sheet.classFeatures = [{
+      id: "alert", name: "Alerta", source: "feat", description: "You add your proficiency bonus to initiative.",
+      activation: "", usesMax: 0, usesCurrent: 0, recharge: "none",
+    }];
+    expect(answerCharacterQuestion(hero, "¿Qué dotes tengo?").text).toContain("Alerta");
+  });
+
+  it("explains a recorded feat", () => {
+    const hero = character();
+    hero.sheet.classFeatures = [{
+      id: "alert", name: "Alerta", source: "feat", description: "You add your proficiency bonus to initiative.",
+      activation: "", usesMax: 0, usesCurrent: 0, recharge: "none",
+    }];
+    expect(answerCharacterQuestion(hero, "¿Qué hace Alerta?").text).toContain("proficiency bonus");
   });
 });

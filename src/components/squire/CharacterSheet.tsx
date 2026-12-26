@@ -478,7 +478,7 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             ))}
           </div>
         </fieldset>
-        <EditableList items={backpackItems} onChange={(items) => set({ items: [...items, ...equippedItems] })} addLabel="Add item" itemLabel={(i) => i.name || "Unnamed item"}
+        <EditableList items={backpackItems} onChange={(items) => set({ items: [...items, ...equippedItems] })} addLabel="Add item" itemLabel={(i) => i.name || "Unnamed item"} layout="inventory"
           summary={(i) => <span>Quantity: {i.quantity || "1"}</span>}
           details={(i) => i.notes.trim() ? i.notes : null}
           renderActions={(item) => {

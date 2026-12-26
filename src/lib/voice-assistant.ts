@@ -614,7 +614,8 @@ export function parseClassChoiceVoiceCommand(transcript: string): ClassChoiceVoi
   const action = /^(remove|delete|quita|elimina)$/.test(match[1]) ? "remove"
     : /^(activate|turn on|activa|activar)$/.test(match[1]) ? "activate"
     : /^(deactivate|turn off|desactiva|desactivar)$/.test(match[1]) ? "deactivate" : "add";
-  return { action, category: voiceClassChoices[name], name: canonicalName.replace(/\\b\\w/g, (letter) => letter.toUpperCase()) };
+  const displayName = canonicalName.split(" ").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+  return { action, category: voiceClassChoices[name], name: displayName };
 }
 
 export function isDamageRollCommand(transcript: string): boolean {
@@ -756,12 +757,13 @@ export function answerCharacterQuestion(character: Character, transcript: string
   if (isBackpackSummaryQuestion(transcript)) return { text: "Which category? Weapons, armor, shields, magic items, consumables, other equipment, or everything?" };
 
   const asksForDetail = /\b(what|which|how much|how many|what is|show|tell me|bonus|modifier|proficiency|cuanto|cuantos|cuantas|cual|cuales|muestra|dime|bonificador|modificador|competencia|valor|puntuacion|tengo)\b/.test(query);
+  const containsPhrase = (phrase: string) => (" " + query + " ").includes(" " + normalize(phrase) + " ");
   if (asksForDetail) {
     const requestedSkill = SKILLS.map(skill => ({
       skill,
       aliases: skillAliases[skill.key] ?? [normalize(skill.label)],
     })).sort((a, b) => Math.max(...b.aliases.map(alias => alias.length)) - Math.max(...a.aliases.map(alias => alias.length)))
-      .find(({ aliases }) => aliases.some(alias => query.includes(normalize(alias))));
+      .find(({ aliases }) => aliases.some(containsPhrase));
     if (requestedSkill) {
       const saved = sheet.skills[requestedSkill.skill.key];
       if (saved) return { text: requestedSkill.skill.label + ": " + (saved.value || "no bonus recorded") + (saved.proficient ? ", proficient." : ", not proficient.") };

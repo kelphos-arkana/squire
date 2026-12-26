@@ -590,13 +590,17 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           const absorbed = Math.min(nextTemporary, pendingHp.amount);
           nextTemporary -= absorbed;
           nextCurrent = Math.max(0, nextCurrent - (pendingHp.amount - absorbed));
-        } else {
+        } else if (pendingHp.operation === "heal") {
           nextCurrent = Math.min(maximum, nextCurrent + pendingHp.amount);
+        } else {
+          nextTemporary = Math.max(nextTemporary, pendingHp.amount);
         }
         onChange({ ...character, sheet: { ...character.sheet, hpCurrent: String(nextCurrent), hpTemp: String(nextTemporary) } });
         const updated = pendingHp.operation === "damage"
           ? `Applied ${pendingHp.amount} damage. You now have ${nextCurrent} hit points and ${nextTemporary} temporary hit points.`
-          : `Restored ${nextCurrent - current} hit points. You now have ${nextCurrent} of ${maximum} hit points.`;
+          : pendingHp.operation === "heal"
+            ? `Restored ${nextCurrent - current} hit points. You now have ${nextCurrent} of ${maximum} hit points.`
+            : `Temporary hit points set to ${nextTemporary}. Temporary hit points do not stack; the higher value is kept.`;
         pendingHpRef.current = null;
         setNotice(updated);
         speak(updated);
@@ -1031,7 +1035,9 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       pendingHpRef.current = hpCommand;
       const confirmation = hpCommand.operation === "damage"
         ? `Please confirm: apply ${hpCommand.amount} damage to your character? Say yes to confirm or no to cancel.`
-        : `Please confirm: restore ${hpCommand.amount} hit points? Say yes to confirm or no to cancel.`;
+        : hpCommand.operation === "heal"
+          ? `Please confirm: restore ${hpCommand.amount} hit points? Say yes to confirm or no to cancel.`
+          : `Please confirm: set temporary hit points to at least ${hpCommand.amount}? Say yes to confirm or no to cancel.`;
       setNotice(confirmation);
       speak(confirmation);
       return;

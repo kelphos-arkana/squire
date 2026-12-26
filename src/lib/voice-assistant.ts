@@ -124,9 +124,9 @@ export function parseSimpleDiceCommand(transcript: string): SimpleDiceCommand | 
   let query = normalize(transcript)
     .replace(/^(?:por favor|puedes|podrias|quiero|squire)\s+/, "")
     .replace(/^(?:tira|tirame|tirar|lanza|lanzame|lanzar|rueda|rodar|haz|hazme|realiza|dame|roll|rolls|throw)\s+/, "")
-    .replace(/^(?:(?:un|una|uno|el|la|los|las|the|a|an)\s+)?/, "")
+    .replace(/^(?:(?:un|una|uno|el|la|los|las|the|a|an)\s+)?/, "");
   let match = query.match(/^(\d*)d(\d+)([+-]\d+)?(?:\s+(?:dados?|dice))?$/);
-  if (!match) match = query.match(/^(?:(\d+|[a-z]+)\s+)?(?:dados?|dice|die)\s+(?:de\s+)?(\d+|[a-z]+)([+-]\d+)?$/);
+  if (!match) match = query.match(/^(?:(\d+|[a-z]+)\s+)?(?:dados?|dice|die)\s+(?:de\s+)?(\d+|[a-z]+)(?:\s+(?:caras?|sides?))?([+-]\d+)?$/);
   if (!match) match = query.match(/^(?:(\d+|[a-z]+)\s+)?d\s*(\d+|[a-z]+)([+-]\d+)?$/);
   if (!match) return null;
   const parseNumber = (value: string | undefined, fallback: number) => {

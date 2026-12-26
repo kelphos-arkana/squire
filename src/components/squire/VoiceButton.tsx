@@ -13,7 +13,7 @@ import { homebrewStore } from "@/lib/catalog";
 import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
 import { localizeVoiceMessage } from "@/lib/voice-localization";
 import { useAppLanguage } from "@/lib/app-language";
-import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseCharacterTrackingVoiceCommand, parseClassFeatureVoiceCommand, parseAbilityRollCommand, parseSimpleDiceCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseCharacterTrackingVoiceCommand, parseClassFeatureVoiceCommand, parseAbilityRollCommand, parseSimpleDiceCommand, isInitiativeRollCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 
@@ -893,6 +893,19 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       setNotice(message);
       speak(message);
       return;
+    }
+
+    if (isInitiativeRollCommand(transcript)) {
+      try {
+        const modifier = character.sheet.initiative || "+0";
+        const result = rollDice("d20", [modifier]);
+        const natural = result.dice.flatMap((die) => die.values)[0] ?? result.total;
+        const message = "Initiative roll: " + natural + " plus " + modifier + " = " + result.total + ".";
+        setNotice(message); speak(message); return;
+      } catch {
+        const message = "I couldn't roll initiative because its modifier is invalid. Nothing was changed.";
+        setNotice(message); speak(message); return;
+      }
     }
 
     const simpleDiceCommand = parseSimpleDiceCommand(transcript);

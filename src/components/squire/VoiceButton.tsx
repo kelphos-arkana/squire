@@ -50,6 +50,8 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const { language: voiceLanguage } = useAppLanguage();
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const microphoneGrantedRef = useRef(false);
+  const nativeSpeechStartRef = useRef(false);
+  const nativeSpeechCancelledRef = useRef(false);
   const microphoneRequestRef = useRef<Promise<MediaStream> | null>(null);
   const stateRef = useRef<VoiceState>("idle");
   const pendingRef = useRef<InventoryCommand | null>(null);
@@ -950,6 +952,10 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     // Android WebViews do not consistently expose browser SpeechRecognition.
     // Use Android's native SpeechRecognizer and runtime permission flow instead.
     if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+      if (nativeSpeechStartRef.current) return;
+      nativeSpeechStartRef.current = true;
+      nativeSpeechCancelledRef.current = false;
+      updateState("listening");
       void (async () => {
         try {
           setError("");
@@ -959,21 +965,23 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
             setNotice(voiceLanguage === "es-MX" ? "Solicitando permiso para usar el micrófono…" : "Requesting microphone permission…");
             permission = await NativeSpeechRecognition.requestPermissions();
           }
+          if (nativeSpeechCancelledRef.current) return;
           if (permission.speechRecognition !== "granted") throw new Error("MICROPHONE_PERMISSION_DENIED");
           const availability = await NativeSpeechRecognition.available();
+          if (nativeSpeechCancelledRef.current) return;
           if (!availability.available) throw new Error("SPEECH_RECOGNITION_UNAVAILABLE");
           setNotice(continuous
             ? (voiceLanguage === "es-MX" ? "Modo atento activo. Di «Squire» para llamar al asistente." : "Attentive mode is active. Say “Squire” to call me.")
             : (pendingRef.current || pendingHpRef.current || pendingAttackRef.current || pendingSpellRef.current)
               ? (voiceLanguage === "es-MX" ? "Escuchando confirmación. Di sí o no." : "Listening for confirmation. Say yes or no.")
               : (voiceLanguage === "es-MX" ? "Te escucho. Pregunta por tu personaje, inventario, ataques o conjuros." : "Listening. Ask about your character, inventory, attacks, or spell slots."));
-          updateState("listening");
           const result = await NativeSpeechRecognition.start({
             language: voiceLanguage,
             maxResults: 1,
             partialResults: false,
             popup: false,
           });
+          if (nativeSpeechCancelledRef.current) return;
           const transcript = result.matches?.[0]?.trim() ?? "";
           if (!transcript) {
             if (attentiveModeRef.current) {
@@ -1022,6 +1030,8 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
             waitingForCommandRef.current = false;
             setAttentiveMode(false);
           }
+        } finally {
+          nativeSpeechStartRef.current = false;
         }
       })();
       return;
@@ -1150,7 +1160,10 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     setAttentiveMode(enabled);
     if (!enabled) {
       recognitionRef.current?.abort();
-      if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") void NativeSpeechRecognition.stop().catch(() => undefined);
+      if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+        nativeSpeechCancelledRef.current = true;
+        void NativeSpeechRecognition.stop().catch(() => undefined);
+      }
       window.speechSynthesis?.cancel(); updateState("idle");
       setNotice(voiceLanguage === "es-MX" ? "Modo atento desactivado." : "Attentive mode is off."); return;
     }
@@ -1169,7 +1182,10 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     if (attentiveModeRef.current) { setAttentive(false); return; }
     if (state === "listening") {
       recognitionRef.current?.stop();
-      if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") void NativeSpeechRecognition.stop().catch(() => undefined);
+      if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+        nativeSpeechCancelledRef.current = true;
+        void NativeSpeechRecognition.stop().catch(() => undefined);
+      }
       updateState("idle");
       return;
     }

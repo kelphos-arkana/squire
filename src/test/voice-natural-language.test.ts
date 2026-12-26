@@ -146,8 +146,9 @@ describe("spoken spell management", () => {
   it.each([
     ["Prepara Curar heridas", { action: "prepare", name: "curar heridas" }],
     ["Deja de preparar Bola de fuego", { action: "unprepare", name: "bola de fuego" }],
-    ["Agrega Escudo", { action: "add", name: "escudo" }],
-    ["Agrega Escudo para Mago", { action: "add", name: "escudo", className: "mago" }],
+    ["Aprende Escudo", { action: "add", name: "escudo" }],
+    ["Agrega el conjuro Escudo", { action: "add", name: "escudo" }],
+    ["Aprende Escudo para Mago", { action: "add", name: "escudo", className: "mago" }],
     ["Olvida Invisibilidad", { action: "remove", name: "invisibilidad" }],
   ] as const)("recognizes %s", (transcript, expected) => expect(parseSpellManagementVoiceCommand(transcript)).toEqual(expected));
   it("does not confuse a condition command with spell removal", () => {
@@ -155,6 +156,8 @@ describe("spoken spell management", () => {
     expect(parseSpellManagementVoiceCommand("Quita cegado")).toBeNull();
     expect(parseSpellManagementVoiceCommand("Quita Armor of Shadows")).toBeNull();
     expect(parseSpellManagementVoiceCommand("Agrega Quickened Spell")).toBeNull();
+    expect(parseSpellManagementVoiceCommand("Agrega 2 pociones")).toBeNull();
+    expect(parseSpellManagementVoiceCommand("Quita dos antorchas")).toBeNull();
   });
 });
 describe("spoken class choice management", () => {

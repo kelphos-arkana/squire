@@ -945,14 +945,6 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   };
 
   const startListening = (continuous = attentiveModeRef.current) => {
-    const SpeechRecognition = (window as SpeechWindow).SpeechRecognition ?? (window as SpeechWindow).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      const message = "Speech recognition is not available in this browser. Please try the latest version of Chrome on Android.";
-      setError(message);
-      setNotice(message);
-      return;
-    }
-    if (!("speechSynthesis" in window)) setError("Speech output is not available in this browser.");
     if (!microphoneGrantedRef.current && navigator.mediaDevices?.getUserMedia) {
       if (!microphoneRequestRef.current) {
         setError("");
@@ -976,6 +968,15 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       }
       return;
     }
+    const SpeechRecognition = (window as SpeechWindow).SpeechRecognition ?? (window as SpeechWindow).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      const message = "Speech recognition is not available in this browser. Please try the latest version of Chrome on Android.";
+      setError(message);
+      setNotice(message);
+      updateState("idle");
+      return;
+    }
+    if (!("speechSynthesis" in window)) setError("Speech output is not available in this browser.");
     setError("");
     setNotice(continuous
       ? (voiceLanguage === "es-MX" ? "Modo atento activo. Di «Squire» para llamar al asistente." : "Attentive mode is active. Say “Squire” to call me.")

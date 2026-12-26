@@ -546,7 +546,7 @@ export function parseSpellManagementVoiceCommand(transcript: string): SpellManag
     const match = q.match(pattern);
     if (match?.[1]) {
       const name = match[1].replace(/^(?:the|my|a|an|el|la|mi)\s+/, "").trim();
-      if ((action === "add" || action === "remove") && voiceConditionAliases[name]) return null;
+      if ((action === "add" || action === "remove") && voiceConditionAliases[name.replace(/^(?:(?:the|la|my|mi)\\s+)?(?:condition|condicion(?: de)?|estado de)\\s+/, "")]) return null;
       if (action === "prepare" && /^(?:wizard spells|conjuros de mago|hechizos de mago)$/.test(name)) return null;
       return { action, name };
     }
@@ -569,6 +569,33 @@ const voiceClassChoices: Record<string, ClassChoiceVoiceCommand["category"]> = {
   "fiendish vigor": "invocation", "mask of many faces": "invocation", "misty visions": "invocation",
   "repelling blast": "invocation", "thirsting blade": "invocation", "voice of the chain master": "invocation",
   "whispers of the grave": "invocation",
+  arqueria: "fighting-style", defensa: "fighting-style", duelo: "fighting-style",
+  "combate con armas grandes": "fighting-style", proteccion: "fighting-style", "lucha con dos armas": "fighting-style",
+  "hechizo cuidadoso": "metamagic", "hechizo distante": "metamagic", "hechizo potenciado": "metamagic",
+  "hechizo extendido": "metamagic", "hechizo intensificado": "metamagic", "hechizo acelerado": "metamagic",
+  "hechizo sutil": "metamagic", "hechizo gemelo": "metamagic",
+  "pacto de la cadena": "pact-boon", "pacto de la hoja": "pact-boon", "pacto del tomo": "pact-boon",
+  "explosion agonizante": "invocation", "armadura de sombras": "invocation", "habla bestial": "invocation",
+  "influencia seductora": "invocation", "libro de secretos antiguos": "invocation", "vista del diablo": "invocation",
+  "vista mistica": "invocation", "lanza sobrenatural": "invocation", "ojos del guardian de runas": "invocation",
+  "vigor infernal": "invocation", "mascara de muchos rostros": "invocation", "visiones brumosas": "invocation",
+  "estallido repelente": "invocation", "hoja sedienta": "invocation", "voz del amo de la cadena": "invocation",
+  "susurros de la tumba": "invocation",
+};
+const voiceClassChoiceCanonical: Record<string, string> = {
+  arqueria: "archery", defensa: "defense", duelo: "dueling",
+  "combate con armas grandes": "great weapon fighting", proteccion: "protection", "lucha con dos armas": "two weapon fighting",
+  "hechizo cuidadoso": "careful spell", "hechizo distante": "distant spell", "hechizo potenciado": "empowered spell",
+  "hechizo extendido": "extended spell", "hechizo intensificado": "heightened spell", "hechizo acelerado": "quickened spell",
+  "hechizo sutil": "subtle spell", "hechizo gemelo": "twinned spell",
+  "pacto de la cadena": "pact of the chain", "pacto de la hoja": "pact of the blade", "pacto del tomo": "pact of the tome",
+  "explosion agonizante": "agonizing blast", "armadura de sombras": "armor of shadows", "habla bestial": "beast speech",
+  "influencia seductora": "beguiling influence", "libro de secretos antiguos": "book of ancient secrets", "vista del diablo": "devil's sight",
+  "vista mistica": "eldritch sight", "lanza sobrenatural": "eldritch spear", "ojos del guardian de runas": "eyes of the rune keeper",
+  "vigor infernal": "fiendish vigor", "mascara de muchos rostros": "mask of many faces", "visiones brumosas": "misty visions",
+  "estallido repelente": "repelling blast", "hoja sedienta": "thirsting blade", "voz del amo de la cadena": "voice of the chain master",
+  "susurros de la tumba": "whispers of the grave",
+};
 };
 export function parseClassChoiceVoiceCommand(transcript: string): ClassChoiceVoiceCommand | null {
   const q = normalize(transcript);
@@ -578,11 +605,12 @@ export function parseClassChoiceVoiceCommand(transcript: string): ClassChoiceVoi
   if (!match?.[2]) return null;
   const requested = match[2].trim();
   const name = Object.keys(voiceClassChoices).find((candidate) => candidate === requested || candidate.replace(/'/g, "") === requested);
+  const canonicalName = voiceClassChoiceCanonical[name] ?? name;
   if (!name) return null;
   const action = /^(remove|delete|quita|elimina)$/.test(match[1]) ? "remove"
     : /^(activate|turn on|activa|activar)$/.test(match[1]) ? "activate"
     : /^(deactivate|turn off|desactiva|desactivar)$/.test(match[1]) ? "deactivate" : "add";
-  return { action, category: voiceClassChoices[name], name: name.replace(/\b\w/g, (letter) => letter.toUpperCase()) };
+  return { action, category: voiceClassChoices[name], name: canonicalName.replace(/\\b\\w/g, (letter) => letter.toUpperCase()) };
 }
 
 export function isDamageRollCommand(transcript: string): boolean {

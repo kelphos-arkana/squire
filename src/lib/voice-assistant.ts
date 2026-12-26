@@ -694,6 +694,84 @@ export function answerCharacterQuestion(character: Character, transcript: string
     const pact = sheet.pactSlots ? `Pact Magic slots: ${sheet.pactSlots.current} of ${sheet.pactSlots.max} available` : "";
     return { text: details || pact ? [details, pact].filter(Boolean).join(". ") + "." : "No class resources are currently recorded for this character." };
   }
+  // Core movement, initiative, senses, defenses and death-save information.
+  const asksInitiative = /\\b(initiative|iniciativa)\\b/.test(query);
+  if (asksInitiative) return { text: `Your initiative modifier is ${sheet.initiative || "not set"}.` };
+
+  if (/\\b(speed|movement speed|velocidad|movimiento)\\b/.test(query)) {
+    return { text: `Your movement speed is ${sheet.speed || "not set"}.` };
+  }
+
+  if (/\\b(death saves?|death saving throws?|tiradas? de muerte|salvaciones? contra muerte|exitos? de muerte|fallos? de muerte)\\b/.test(query)) {
+    const successes = sheet.deathSuccesses ?? 0;
+    const failures = sheet.deathFailures ?? 0;
+    return { text: `Death saves: ${successes} successes and ${failures} failures.` };
+  }
+
+  if (/\\b(hit dice?|dados? de golpe)\\b/.test(query)) {
+    const remaining = sheet.hitDiceRemaining ?? {};
+    const pools = Object.entries(remaining).filter(([, count]) => Number(count) > 0)
+      .map(([die, count]) => `${count} ${die}`);
+    const total = sheet.hitDice || "not recorded";
+    return { text: `Hit dice remaining: ${pools.length ? pools.join(", ") : "no per-die remaining count recorded"}. Hit dice notation: ${total}.` };
+  }
+
+  if (/\\b(senses|vision|darkvision|blindsight|tremorsense|truesight|sentidos|vision en la oscuridad|vision nocturna)\\b/.test(query)) {
+    const entries = (sheet.traits ?? []).filter((entry) => /sense|vision|sentido|vision/i.test(entry.kind + " " + entry.name + " " + entry.description));
+    return { text: entries.length
+      ? "Recorded senses: " + entries.map((entry) => entry.name + (entry.description ? ": " + entry.description : "")).join("; ") + "."
+      : "No special senses are recorded in your character traits." };
+  }
+
+  if (/\\b(resistances?|immunities|vulnerabilities|resistencias?|inmunidades|vulnerabilidades)\\b/.test(query)) {
+    const wanted = /\\b(immunit|inmunidad|inmunidades)\\w*\\b/.test(query) ? /immunit|inmunidad/i
+      : /\\b(vulnerabilit|vulnerabilidad|vulnerabilidades)\\w*\\b/.test(query) ? /vulnerabilit|vulnerabilidad/i
+      : /resistan|resistenc/i;
+    const entries = (sheet.traits ?? []).filter((entry) => wanted.test(entry.kind + " " + entry.name + " " + entry.description));
+    return { text: entries.length
+      ? "Recorded defenses: " + entries.map((entry) => entry.name + (entry.description ? ": " + entry.description : "")).join("; ") + "."
+      : "No matching resistances, immunities or vulnerabilities are recorded in your character traits." };
+  }
+
+  // Spellbook lookup only reports spells actually recorded on this character.
+  const asksSpellList = /\\b(list|show|what|which|que|cuales|muestra|lista|dime)\\b/.test(query)
+    && /\\b(spells?|spellbook|conjuros?|hechizos?)\\b/.test(query);
+  if (asksSpellList) {
+    const spells = sheet.spellLevels.flatMap((level, index) => level.spells
+      .filter((spell) => spell.spellKind !== "prepared" && spell.spellKind !== "spellbook" || spell.prepared)
+      .map((spell) => ({ ...spell, spellLevel: index })));
+    return { text: spells.length
+      ? "Your recorded spells are: " + spells.map((spell) => spell.name + (spell.spellLevel === 0 ? ", cantrip" : ", level " + spell.spellLevel)).join("; ") + "."
+      : "You have no spells recorded in your spell list." };
+  }
+
+  const spellQuestion = /\\b(what does|what is|describe|explain|que hace|que es|explica|describe|para que sirve|cuanto dano|cuanto alcance|que alcance|que nivel)\\b/.test(query)
+    && /\\b(spell|conjuro|hechizo|cantrip|truco)\\b/.test(query);
+  if (spellQuestion) {
+    const knownSpells = sheet.spellLevels.flatMap((level, index) => level.spells
+      .filter((spell) => spell.spellKind !== "prepared" && spell.spellKind !== "spellbook" || spell.prepared)
+      .map((spell) => ({ spell, level: index })));
+    const requested = [...knownSpells].sort((a, b) => normalize(b.spell.name).length - normalize(a.spell.name).length)
+      .find(({ spell }) => query.includes(normalize(spell.name)) || (spellVoiceAliases[normalize(spell.name)] ?? []).some(alias => query.includes(normalize(alias))));
+    if (requested) {
+      const spell = requested.spell;
+      const details = [
+        spell.description,
+        requested.level === 0 ? "Cantrip." : "Spell level " + requested.level + ".",
+        spell.damage ? "Recorded damage or healing: " + spell.damage + (spell.damageType ? " " + spell.damageType : "") + "." : "",
+        spell.saveAbility ? "Saving throw: " + spell.saveAbility + (spell.saveDC ? ", DC " + spell.saveDC : "") + "." : "",
+      ].filter(Boolean);
+      return { text: spell.name + ": " + (details.join(" ") || "No description or mechanical details are recorded for this spell.") };
+    }
+  }
+
+  const asksDeathState = /\\b(am i dying|am i stable|estoy muriendo|estoy estable|estado de muerte)\\b/.test(query);
+  if (asksDeathState) {
+    const successes = sheet.deathSuccesses ?? 0;
+    const failures = sheet.deathFailures ?? 0;
+    return { text: `Death saving throws: ${successes} successes and ${failures} failures.` };
+  }
+
   if (/\b(hit points|health|hp|puntos de golpe|vida|salud)\b/.test(query)) {
     return { text: `${character.name} has ${sheet.hpCurrent || "no current hit points recorded"} hit points out of ${sheet.hpMax || "an unset maximum"}${Number(sheet.hpTemp) > 0 ? `, plus ${sheet.hpTemp} temporary hit points` : ""}.` };
   }

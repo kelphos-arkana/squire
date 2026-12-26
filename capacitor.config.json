@@ -1,0 +1,8 @@
+{
+  "appId": "com.arkanacrafts.squire",
+  "appName": "Squire",
+  "webDir": ".output/public",
+  "android": {
+    "allowMixedContent": false
+  }
+}

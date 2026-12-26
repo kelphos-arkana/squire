@@ -152,6 +152,8 @@ describe("spoken spell management", () => {
   it("does not confuse a condition command with spell removal", () => {
     expect(parseSpellManagementVoiceCommand("Agrega la condición de envenenado")).toBeNull();
     expect(parseSpellManagementVoiceCommand("Quita cegado")).toBeNull();
+    expect(parseSpellManagementVoiceCommand("Quita Armor of Shadows")).toBeNull();
+    expect(parseSpellManagementVoiceCommand("Agrega Quickened Spell")).toBeNull();
   });
 });
 describe("spoken class choice management", () => {

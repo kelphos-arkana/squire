@@ -639,6 +639,37 @@ export function answerCharacterQuestion(character: Character, transcript: string
       : `You have no ${label} equipped.` };
   }
 
+  const asksLanguages = /\\b(languages?|idiomas?)\\b/.test(query)
+    && /\\b(what|which|list|show|know|speak|que|cuales|lista|muestra|hablo|hablas|conozco|tengo)\\b/.test(query);
+  if (asksLanguages) return { text: sheet.languages ? "Recorded languages: " + sheet.languages + "." : "No languages are recorded on your character sheet." };
+
+  const asksProficiencies = /\\b(proficiencies|competencias|proficient|competente)\\b/.test(query)
+    && /\\b(what|which|list|show|que|cuales|lista|muestra|tengo)\\b/.test(query);
+  if (asksProficiencies) {
+    const values = [sheet.tools, sheet.kits, sheet.otherProficiencies].filter(Boolean);
+    const proficientSkills = SKILLS.filter(skill => sheet.skills[skill.key]?.proficient).map(skill => skill.label);
+    const proficientSaves = Object.entries(sheet.saves).filter(([, save]) => save.proficient).map(([key]) => key.toUpperCase());
+    return { text: [...values, proficientSkills.length ? "Skills: " + proficientSkills.join(", ") : "", proficientSaves.length ? "Saving throws: " + proficientSaves.join(", ") : ""].filter(Boolean).join(". ") || "No additional proficiencies are recorded." };
+  }
+
+  const asksTraitList = /\\b(what|which|list|show|que|cuales|lista|muestra|dime)\\b/.test(query)
+    && /\\b(traits?|rasgos|caracteristicas raciales|rasgos raciales)\\b/.test(query);
+  if (asksTraitList) {
+    const traits = sheet.traits ?? [];
+    return { text: traits.length ? "Recorded traits: " + traits.map(entry => entry.name).join(", ") + "." : "No additional traits are recorded." };
+  }
+
+  const asksItemDetail = /\\b(what does|what is|describe|explain|que hace|que es|explica|describe|para que sirve|cuantas cargas|cuantos usos|charges|cargas)\\b/.test(query);
+  if (asksItemDetail) {
+    const items = sheet.items.filter(item => item.name.trim());
+    const item = [...items].sort((a, b) => normalize(b.name).length - normalize(a.name).length)
+      .find(entry => query.includes(normalize(entry.name)));
+    if (item) {
+      const details = [item.notes, item.charges !== undefined ? "Charges: " + item.charges + (item.maxCharges !== undefined ? " of " + item.maxCharges : "") + "." : "", item.attuned ? "Attuned." : ""].filter(Boolean);
+      return { text: item.name + ": " + (details.join(" ") || "No description or item properties are recorded in the backpack.") };
+    }
+  }
+
   const asksMagicItems = /\b(magic items?|objetos magicos?|items? magicos?)\b/.test(query)
     && /\b(what|which|show|list|have|got|tengo|llevo|que|cuales|muestrame|lista)\b/.test(query);
   if (asksMagicItems) {

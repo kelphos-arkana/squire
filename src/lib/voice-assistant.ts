@@ -135,8 +135,8 @@ export function parseCharacterTrackingVoiceCommand(transcript: string): Characte
   }
   if (/^(?:do i have|have i got|am i inspired|tengo|cuento con|hay) (?:bardic )?(?:inspiration|inspiracion)$/.test(q)
     || /^(?:inspiration|inspiracion)(?: status| estado)?$/.test(q)) return { kind: "inspiration", operation: "query" };
-  if (/^(?:use|spend|consume|usa|usar|gasta|gastar|consume|consumir) (?:my |mi )?(?:bardic )?inspiration$/.test(q)) return { kind: "inspiration", operation: "use" };
-  if (/^(?:restore|regain|recover|recupera|recuperar|restaura|restaurar|devuelve|devolver) (?:my |mi )?(?:bardic )?inspiration$/.test(q)) return { kind: "inspiration", operation: "restore" };
+  if (/^(?:use|spend|consume|usa|usar|gasta|gastar|consume|consumir) (?:my |mi )?(?:bardic )?(?:inspiration|inspiracion)$/.test(q)) return { kind: "inspiration", operation: "use" };
+  if (/^(?:restore|regain|recover|recupera|recuperar|restaura|restaurar|devuelve|devolver) (?:my |mi )?(?:bardic )?(?:inspiration|inspiracion)$/.test(q)) return { kind: "inspiration", operation: "restore" };
   return null;
 }
 

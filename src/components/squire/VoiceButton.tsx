@@ -232,7 +232,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
 
     if (/^(?:i took a )?long rest$|^(?:take a )?long rest$|^(?:tom[eé]|he tomado) un descanso largo$|^(?:toma|tomar|inicia|iniciar) (?:un )?descanso largo$|^descanso largo$/.test(normalizedTranscript)) {
       pendingRestRef.current = { type: "long", step: "confirm" };
-      speak("Please confirm: take a long rest? This restores hit points, spell slots, Pact Magic slots, and all spent Hit Dice and class resources. Say yes to confirm or no to cancel.");
+      speak("Please confirm: take a long rest? This restores hit points, spell slots, Pact Magic slots, long-rest class resources, and up to half your total Hit Dice. Say yes to confirm or no to cancel.");
       return;
     }
     if (/^(?:i took a )?short rest$|^(?:take a )?short rest$|^(?:tom[eé]|he tomado) un descanso corto$|^(?:toma|tomar|inicia|iniciar) (?:un )?descanso corto$|^descanso corto$/.test(normalizedTranscript)) {

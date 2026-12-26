@@ -23,7 +23,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Install native speech plugin for shared voice component
-        run: npm install --no-save --package-lock=false --legacy-peer-deps @capacitor-community/speech-recognition@8.0.0 @capacitor/core@8
+        run: npm install --package-lock=false @capacitor/cli@8 @capacitor/core@8 @capacitor/android@8 @capacitor-community/speech-recognition@8.0.0
       - name: Run tests
         run: npm test
       - name: Build application

@@ -355,6 +355,70 @@ const spokenLevel = (value: string): number | null => {
   return spokenNumbers[token] ?? null;
 };
 
+const spellVoiceAliases: Record<string, string[]> = {
+  "acid arrow": ["flecha acida"],
+  "acid splash": ["salpicadura acida"],
+  aid: ["auxilio", "ayuda"],
+  "animal friendship": ["amistad animal"],
+  bane: ["perdicion"],
+  bless: ["bendicion"],
+  "burning hands": ["manos ardientes"],
+  "charm person": ["hechizar persona", "hechizar humanoide"],
+  "chromatic orb": ["orbe cromatico"],
+  "color spray": ["rociada de color"],
+  command: ["orden imperiosa", "orden"],
+  "comprehend languages": ["comprender idiomas"],
+  "cure wounds": ["curar heridas"],
+  "detect magic": ["detectar magia"],
+  "disguise self": ["disfrazarse"],
+  "dissonant whispers": ["susurros discordantes"],
+  "faerie fire": ["fuego feerico"],
+  "feather fall": ["caida de pluma"],
+  "healing word": ["palabra de curacion", "palabra sanadora"],
+  heroism: ["heroismo"],
+  "hideous laughter": ["risa horrible"],
+  "hunter's mark": ["marca del cazador"],
+  identify: ["identificar"],
+  "inflict wounds": ["infligir heridas"],
+  longstrider: ["zancada prodigiosa"],
+  "mage armor": ["armadura de mago"],
+  "magic missile": ["proyectil magico"],
+  shield: ["escudo"],
+  sleep: ["dormir", "sueño"],
+  thunderwave: ["ola atronadora", "onda atronadora"],
+  "vicious mockery": ["burla dañina", "burla hiriente"],
+  shatter: ["fragmentar"],
+  invisibility: ["invisibilidad"],
+  suggestion: ["sugestion"],
+  "hold person": ["inmovilizar persona"],
+  "misty step": ["paso brumoso"],
+  "mirror image": ["imagen multiple"],
+  "scorching ray": ["rayo abrasador"],
+  "spiritual weapon": ["arma espiritual"],
+  web: ["telaraña"],
+  fireball: ["bola de fuego"],
+  "lightning bolt": ["relampago", "rayo"],
+  counterspell: ["contrahechizo"],
+  "dispel magic": ["disipar magia"],
+  fly: ["volar"],
+  "hypnotic pattern": ["patron hipnotico"],
+  "major image": ["imagen mayor"],
+  revivify: ["reanimar", "revivificar"],
+  haste: ["acelerar"],
+  slow: ["lentitud"],
+  polymorph: ["polimorfar"],
+  "dimension door": ["puerta dimensional"],
+  "greater invisibility": ["invisibilidad mayor"],
+  "cone of cold": ["cono de frio"],
+  "wall of fire": ["muro de fuego"],
+  "animate objects": ["animar objetos"],
+  "raise dead": ["alzar a los muertos", "resucitar"],
+  heal: ["curar"],
+  "mass cure wounds": ["curar heridas en masa"],
+  teleport: ["teletransporte"],
+  wish: ["deseo"],
+};
+
 export function parseSpellCommand(character: Character, transcript: string): SpellCommand | null {
   const query = normalize(transcript);
   const castMatch = query.match(/^(?:please\s+)?(?:cast|use|quiero lanzar|quiero conjurar|usa el hechizo|usa el conjuro|usa hechizo|usa conjuro|utiliza el hechizo|utiliza el conjuro|lanza el hechizo|lanza el conjuro|lanza hechizo|lanza conjuro|lanza|conjura|conjurar|hechiza)\s+(.+?)\s*$/);
@@ -385,7 +449,12 @@ export function parseSpellCommand(character: Character, transcript: string): Spe
       .map((spell) => ({ spell, level: index })),
   );
   const found = [...available].sort((a, b) => normalize(b.spell.name).length - normalize(a.spell.name).length)
-    .find(({ spell }) => normalize(spell.name) === requested || requested.includes(normalize(spell.name)));
+    .find(({ spell }) => {
+      const name = normalize(spell.name);
+      const aliases = spellVoiceAliases[name] ?? [];
+      return name === requested || requested.includes(name)
+        || aliases.some((alias) => requested === normalize(alias) || requested.includes(normalize(alias)));
+    });
   return found ? {
     spellId: found.spell.id,
     spellName: found.spell.name,

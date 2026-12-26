@@ -901,11 +901,19 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         const message = "Death saving throws can only be rolled while you have 0 hit points.";
         setNotice(message); speak(message); return;
       }
+      const successes = character.sheet.deathSuccesses ?? 0;
+      const failures = character.sheet.deathFailures ?? 0;
+      if (successes >= 3) {
+        const message = "You already have three death-save successes and are stable.";
+        setNotice(message); speak(message); return;
+      }
+      if (failures >= 3) {
+        const message = "You already have three death-save failures. Your character has died under the standard 5e rules.";
+        setNotice(message); speak(message); return;
+      }
       try {
         const result = rollDice("d20");
         const natural = result.dice.flatMap((die) => die.values)[0] ?? result.total;
-        const successes = character.sheet.deathSuccesses ?? 0;
-        const failures = character.sheet.deathFailures ?? 0;
         if (natural === 20) {
           onChange({ ...character, sheet: { ...character.sheet, hpCurrent: "1", deathSuccesses: 0, deathFailures: 0 } });
           const message = "Natural 20 on a death save. You regain 1 hit point and are conscious.";

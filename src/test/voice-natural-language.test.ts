@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newCharacter } from "@/lib/character";
-import { answerCharacterQuestion, parseAbilityRollCommand, parseSkillCommand, parseSimpleDiceCommand, parseSpellCommand, parseCharacterTrackingVoiceCommand, parseHitPointCommand, isInitiativeRollCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, parseAbilityRollCommand, parseSkillCommand, parseSimpleDiceCommand, parseSpellCommand, parseCharacterTrackingVoiceCommand, parseHitPointCommand, isInitiativeRollCommand, isDeathSaveRollCommand } from "@/lib/voice-assistant";
 
 function character() {
   const result = newCharacter({ name: "Test", image: "" });
@@ -250,5 +250,21 @@ describe("spoken initiative rolls", () => {
   );
   it("does not mistake an initiative question for a roll", () => {
     expect(isInitiativeRollCommand("¿Cuál es mi iniciativa?")).toBe(false);
+  });
+});
+
+
+describe("spoken death saving throw rolls", () => {
+  it.each([
+    "Tira una salvación contra muerte",
+    "Lanza salvación de muerte",
+    "Haz una tirada de salvación contra muerte",
+    "Roll a death saving throw",
+    "Make a death save",
+  ])("recognizes %s", (transcript) => {
+    expect(isDeathSaveRollCommand(transcript)).toBe(true);
+  });
+  it("does not mistake a death-save status question for a roll", () => {
+    expect(isDeathSaveRollCommand("¿Cuántos éxitos y fallos de muerte tengo?")).toBe(false);
   });
 });

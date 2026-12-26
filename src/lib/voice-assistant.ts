@@ -118,6 +118,28 @@ const spokenNumbers: Record<string, number> = {
   once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20,
 };
 
+export type CharacterTrackingVoiceCommand =
+  | { kind: "deathSave"; result: "success" | "failure"; operation: "add" | "remove" | "reset" }
+  | { kind: "inspiration"; operation: "query" | "use" | "restore" };
+
+export function parseCharacterTrackingVoiceCommand(transcript: string): CharacterTrackingVoiceCommand | null {
+  const q = normalize(transcript).replace(/^(please|por favor)\\s+/, "");
+  if (/^(?:reset|clear|reinicia|reiniciar|restablece|restablecer) (?:my )?(?:death saves?|death saving throws?|salvaciones? de muerte|tiradas? de muerte)$/.test(q)) {
+    return { kind: "deathSave", result: "success", operation: "reset" };
+  }
+  const death = q.match(/^(add|mark|record|remove|clear|quita|quitar|agrega|agregar|anade|anadir|marca|marcar|anota|anotar|elimina|eliminar) (?:a |one |un |una )?(success|failure|successes|failures|exito|exitos|fallo|fallos|fallas|falla) (?:death save|death saving throw|de muerte|de salvacion de muerte|de tirada de muerte)s?$/);
+  if (death) {
+    const operation = /^(remove|clear|quita|quitar|elimina|eliminar)$/.test(death[1]) ? "remove" : "add";
+    const result = /^(failure|failures|fallo|fallos|falla|fallas)$/.test(death[2]) ? "failure" : "success";
+    return { kind: "deathSave", result, operation };
+  }
+  if (/^(?:do i have|have i got|am i inspired|tengo|cuento con|hay) (?:bardic )?inspiration$/.test(q)
+    || /^(?:inspiration|inspiracion)(?: status| estado)?$/.test(q)) return { kind: "inspiration", operation: "query" };
+  if (/^(?:use|spend|consume|usa|usar|gasta|gastar|consume|consumir) (?:my |mi )?(?:bardic )?inspiration$/.test(q)) return { kind: "inspiration", operation: "use" };
+  if (/^(?:restore|regain|recover|recupera|recuperar|restaura|restaurar|devuelve|devolver) (?:my |mi )?(?:bardic )?inspiration$/.test(q)) return { kind: "inspiration", operation: "restore" };
+  return null;
+}
+
 export type SimpleDiceCommand = { formula: string; count: number; sides: number };
 
 export function parseSimpleDiceCommand(transcript: string): SimpleDiceCommand | null {

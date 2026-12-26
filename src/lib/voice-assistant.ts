@@ -56,7 +56,7 @@ export type ClassFeatureVoiceCommand =
 export function parseClassFeatureVoiceCommand(transcript: string): ClassFeatureVoiceCommand | null {
   const q = normalize(transcript);
   if (/^(list|show|what are|tell me) (my )?(class features|features|feats|rasgos de clase|rasgos|dotes)$/.test(q)
-    || /^(que rasgos tengo|que caracteristicas tengo|lista mis rasgos)$/.test(q)) return { kind: "list" };
+    || /^(que rasgos tengo|que caracteristicas tengo|lista mis rasgos|que dotes tengo|que feats tengo|muestrame mis dotes|lista mis dotes|dime mis dotes|que habilidades especiales tengo)$/.test(q)) return { kind: "list" };
   if (/^(what|which) (class )?(choices|options) (have i|do i have)$/.test(q)
     || /^(show|list) my (class )?(choices|options)$/.test(q)
     || /^(que opciones de clase tengo|muestra mis elecciones de clase)$/.test(q)) return { kind: "choices" };
@@ -117,6 +117,30 @@ const spokenNumbers: Record<string, number> = {
   uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10,
   once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20,
 };
+
+export type SimpleDiceCommand = { formula: string; count: number; sides: number };
+
+export function parseSimpleDiceCommand(transcript: string): SimpleDiceCommand | null {
+  let query = normalize(transcript)
+    .replace(/^(?:por favor|puedes|podrias|quiero|squire)\s+/, "")
+    .replace(/^(?:tira|tirame|tirar|lanza|lanzame|lanzar|rueda|rodar|haz|hazme|realiza|dame|roll|rolls|throw)\s+/, "")
+    .replace(/^(?:(?:un|una|uno|el|la|los|las|the|a|an)\s+)?/, "")
+    .replace(/^(?:dado|dados|die|dice)\s+/, "");
+  let match = query.match(/^(\d*)d(\d+)([+-]\d+)?(?:\s+(?:dados?|dice))?$/);
+  if (!match) match = query.match(/^(?:(\d+|[a-z]+)\s+)?(?:dados?|dice|die)\s+(?:de\s+)?(\d+|[a-z]+)([+-]\d+)?$/);
+  if (!match) match = query.match(/^(?:(\d+|[a-z]+)\s+)?d\s*(\d+|[a-z]+)([+-]\d+)?$/);
+  if (!match) return null;
+  const parseNumber = (value: string | undefined, fallback: number) => {
+    if (!value) return fallback;
+    if (/^\d+$/.test(value)) return Number(value);
+    return spokenNumbers[value] ?? null;
+  };
+  const count = parseNumber(match[1], 1);
+  const sides = parseNumber(match[2], 0);
+  if (!Number.isInteger(count) || count! < 1 || count! > 100 || !Number.isInteger(sides) || sides! < 2 || sides! > 1000) return null;
+  return { formula: String(count) + "d" + String(sides) + (match[3] ?? ""), count: count!, sides: sides! };
+}
+
 
 // Common speech-recognition substitutions for D&D inventory vocabulary.
 // Aliases only resolve to items that already exist in the backpack.
@@ -358,9 +382,7 @@ export function parseSpellCommand(character: Character, transcript: string): Spe
 
   const available = character.sheet.spellLevels.flatMap((level, index) =>
     level.spells
-      .filter((spell) => (spell.spellKind !== "prepared" && spell.spellKind !== "spellbook" || spell.prepared)
-        && (spell.damageType ?? "").toLowerCase() !== "healing"
-        && (spell.damageType ?? "").toLowerCase() !== "hit points affected")
+      .filter((spell) => spell.spellKind !== "prepared" && spell.spellKind !== "spellbook" || spell.prepared)
       .map((spell) => ({ spell, level: index })),
   );
   const found = [...available].sort((a, b) => normalize(b.spell.name).length - normalize(a.spell.name).length)
@@ -579,6 +601,25 @@ export function answerCharacterQuestion(character: Character, transcript: string
   if (/\b(help|what can you do|commands|ayuda|que puedes hacer)\b/.test(query)) {
     return { text: "You can ask about your hit points, armor class, level, inventory, or spell slots. You can also say take five damage or heal five hit points. For example: how many arrows do I have?" };
   }
+  const asksFeatureList = /\b(what|which|show|list|tell me|que|cuales|muestra|dime|lista)\b/.test(query)
+    && /\b(feats?|dotes?|class features?|rasgos de clase|rasgos|habilidades especiales)\b/.test(query);
+  if (asksFeatureList) {
+    const features = sheet.classFeatures ?? [];
+    return { text: features.length
+      ? "Your recorded features and feats are: " + features.map((feature) => feature.name + (feature.usesMax > 0 ? ", " + feature.usesCurrent + " of " + feature.usesMax + " uses available" : "")).join("; ") + "."
+      : "You have no class features or feats recorded yet." };
+  }
+  const asksFeatureDescription = /\b(what does|what is|describe|explain|que hace|que es|explica|para que sirve)\b/.test(query);
+  if (asksFeatureDescription) {
+    const features = sheet.classFeatures ?? [];
+    const requestedFeature = [...features].sort((a, b) => normalize(b.name).length - normalize(a.name).length)
+      .find((feature) => query.includes(normalize(feature.name)));
+    if (requestedFeature) {
+      const uses = requestedFeature.usesMax > 0 ? " Uses remaining: " + requestedFeature.usesCurrent + " of " + requestedFeature.usesMax + "." : "";
+      return { text: requestedFeature.name + ": " + (requestedFeature.description || "No description has been recorded for this feature.") + uses };
+    }
+  }
+
   if (/\b(resources?|class features?|ki|wild shape|channel divinity|bardic inspiration|second wind|action surge|indomitable|arcane recovery|recursos?|rasgos de clase|forma salvaje|inspiracion bardica|canalizar divinidad)\b/.test(query)) {
     const resources = sheet.classResources ?? [];
     const details = resources.map((resource) => `${resource.name}: ${resource.current} of ${resource.max} available`).join("; ");

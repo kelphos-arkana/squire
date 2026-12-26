@@ -13,7 +13,7 @@ import { homebrewStore } from "@/lib/catalog";
 import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
 import { localizeVoiceMessage } from "@/lib/voice-localization";
 import { useAppLanguage } from "@/lib/app-language";
-import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseCharacterTrackingVoiceCommand, parseClassFeatureVoiceCommand, parseAbilityRollCommand, parseSimpleDiceCommand, isInitiativeRollCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseCharacterTrackingVoiceCommand, parseClassFeatureVoiceCommand, parseAbilityRollCommand, parseSimpleDiceCommand, isDeathSaveRollCommand, isInitiativeRollCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 
@@ -893,6 +893,40 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       setNotice(message);
       speak(message);
       return;
+    }
+
+    if (isDeathSaveRollCommand(transcript)) {
+      const currentHp = Number.parseInt(character.sheet.hpCurrent, 10);
+      if (!Number.isFinite(currentHp) || currentHp > 0) {
+        const message = "Death saving throws can only be rolled while you have 0 hit points.";
+        setNotice(message); speak(message); return;
+      }
+      try {
+        const result = rollDice("d20");
+        const natural = result.dice.flatMap((die) => die.values)[0] ?? result.total;
+        const successes = character.sheet.deathSuccesses ?? 0;
+        const failures = character.sheet.deathFailures ?? 0;
+        if (natural === 20) {
+          onChange({ ...character, sheet: { ...character.sheet, hpCurrent: "1", deathSuccesses: 0, deathFailures: 0 } });
+          const message = "Natural 20 on a death save. You regain 1 hit point and are conscious.";
+          setNotice(message); speak(message); return;
+        }
+        const addedFailures = natural === 1 ? 2 : natural < 10 ? 1 : 0;
+        const addedSuccesses = natural >= 10 ? 1 : 0;
+        const nextSuccesses = Math.min(3, successes + addedSuccesses);
+        const nextFailures = Math.min(3, failures + addedFailures);
+        onChange({ ...character, sheet: { ...character.sheet, deathSuccesses: nextSuccesses, deathFailures: nextFailures } });
+        const outcome = nextSuccesses >= 3 ? " You are now stable."
+          : nextFailures >= 3 ? " You have three failures; your character dies under the standard 5e rules."
+          : addedSuccesses ? " One success recorded."
+          : addedFailures === 2 ? " Two failures recorded."
+          : " One failure recorded.";
+        const message = "Death saving throw: " + natural + "." + outcome + " Current total: " + nextSuccesses + " successes and " + nextFailures + " failures.";
+        setNotice(message); speak(message); return;
+      } catch {
+        const message = "I couldn't roll your death saving throw. Nothing was changed.";
+        setNotice(message); speak(message); return;
+      }
     }
 
     if (isInitiativeRollCommand(transcript)) {

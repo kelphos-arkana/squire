@@ -128,6 +128,12 @@ export function parseCharacterTrackingVoiceCommand(transcript: string): Characte
     return { kind: "deathSave", result: "success", operation: "reset" };
   }
   const death = q.match(/^(add|mark|record|remove|clear|quita|quitar|agrega|agregar|anade|anadir|marca|marcar|anota|anotar|elimina|eliminar) (?:a |one |un |una )?(success|failure|successes|failures|exito|exitos|fallo|fallos|fallas|falla) (?:death save|death saving throw|de muerte|de salvacion de muerte|de tirada de muerte)s?$/);
+  const englishDeath = q.match(/^(add|mark|record|remove|clear) (?:a |one )?(?:death save|death saving throw) (success|failure)$/);
+  if (englishDeath) return {
+    kind: "deathSave",
+    result: englishDeath[2] === "failure" ? "failure" : "success",
+    operation: /^(remove|clear)$/.test(englishDeath[1]) ? "remove" : "add",
+  };
   if (death) {
     const operation = /^(remove|clear|quita|quitar|elimina|eliminar)$/.test(death[1]) ? "remove" : "add";
     const result = /^(failure|failures|fallo|fallos|falla|fallas)$/.test(death[2]) ? "failure" : "success";

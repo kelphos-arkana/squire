@@ -14,7 +14,7 @@ import { homebrewStore } from "@/lib/catalog";
 import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
 import { localizeVoiceMessage } from "@/lib/voice-localization";
 import { useAppLanguage } from "@/lib/app-language";
-import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseCharacterTrackingVoiceCommand, parseClassFeatureVoiceCommand, parseClassChoiceVoiceCommand, parseSpellManagementVoiceCommand, parseAbilityRollCommand, parseSimpleDiceCommand, isDeathSaveRollCommand, isInitiativeRollCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseCharacterTrackingVoiceCommand, parseClassFeatureVoiceCommand, parseClassChoiceVoiceCommand, parseSpellManagementVoiceCommand, voiceSpellNameMatches, parseAbilityRollCommand, parseSimpleDiceCommand, isDeathSaveRollCommand, isInitiativeRollCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 
@@ -735,10 +735,10 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       const allSpells = character.sheet.spellLevels.flatMap((level, index) => level.spells.map((spell) => ({ spell, level: index })));
       const normalizeName = (value: string) => value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
       const requested = normalizeName(spellManagementCommand.name);
-      const matches = allSpells.filter(({ spell }) => normalizeName(spell.name) === requested || normalizeName(spell.name).includes(requested));
+      const matches = allSpells.filter(({ spell }) => voiceSpellNameMatches(spell.name, spellManagementCommand.name));
       if (spellManagementCommand.action === "add") {
         const catalogMatches = SRD.filter((entry) => entry.category === "spell" && entry.spell
-          && (normalizeName(entry.name) === requested || normalizeName(entry.name).includes(requested)));
+          && voiceSpellNameMatches(entry.name, spellManagementCommand.name));
         const eligible = catalogMatches.flatMap((entry) => character.classes
           .filter((cls) => entry.spell?.classes?.some((name) => normalizeName(name) === normalizeName(cls.name)))
           .map((cls) => ({ entry, cls })));
@@ -863,9 +863,16 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     const statusCommand = parseCharacterStatusVoiceCommand(transcript);
     if (statusCommand) {
       const sheet = character.sheet;
+      const conditionLabelsEs: Record<string, string> = {
+        blinded: "cegado", charmed: "hechizado", deafened: "ensordecido", frightened: "asustado",
+        grappled: "agarrado", incapacitated: "incapacitado", invisible: "invisible", paralyzed: "paralizado",
+        petrified: "petrificado", poisoned: "envenenado", prone: "derribado", restrained: "restringido",
+        stunned: "aturdido", unconscious: "inconsciente",
+      };
+      const conditionLabel = (name: string) => voiceLanguage === "es-MX" ? (conditionLabelsEs[name] ?? name) : name;
       if (statusCommand.kind === "conditions") {
         const current = sheet.activeConditions ?? [];
-        const message = current.length ? "Your active conditions are: " + current.join(", ") + "." : "You have no active conditions.";
+        const message = current.length ? "Your active conditions are: " + current.map(conditionLabel).join(", ") + "." : "You have no active conditions.";
         setNotice(message); speak(message); return;
       }
       if (statusCommand.kind === "condition") {
@@ -876,9 +883,10 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         } else if (statusCommand.operation === "remove" && exists) {
           onChange({ ...character, sheet: { ...sheet, activeConditions: current.filter(name => name !== statusCommand.name) } });
         }
+        const label = conditionLabel(statusCommand.name);
         const message = statusCommand.operation === "add"
-          ? (exists ? statusCommand.name + " is already active." : statusCommand.name + " condition added.")
-          : (exists ? statusCommand.name + " condition removed." : statusCommand.name + " was not active.");
+          ? (exists ? label + " is already active." : label + " condition added.")
+          : (exists ? label + " condition removed." : label + " was not active.");
         setNotice(message); speak(message); return;
       }
       if (statusCommand.kind === "exhaustion") {

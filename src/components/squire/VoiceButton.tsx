@@ -60,6 +60,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const pendingRef = useRef<InventoryCommand | null>(null);
   const pendingBackpackCategoryRef = useRef(false);
   const pendingHpRef = useRef<HitPointCommand | null>(null);
+  const pendingConcentrationSaveRef = useRef<{ dc: number; spell: string } | null>(null);
   const pendingAttackRef = useRef<AttackCommand | null>(null);
   const pendingSpellRef = useRef<SpellCommand | null>(null);
   const pendingConcentrationRef = useRef<string | null>(null);
@@ -574,6 +575,29 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       return;
     }
 
+    const pendingConcentrationSave = pendingConcentrationSaveRef.current;
+    if (pendingConcentrationSave) {
+      const saveCommand = parseAbilityRollCommand(character, transcript);
+      if (saveCommand?.kind === "save" && saveCommand.abilityKey === "con") {
+        pendingConcentrationSaveRef.current = null;
+        try {
+          const result = rollDice("1d20", [saveCommand.bonus]);
+          const kept = result.total >= pendingConcentrationSave.dc;
+          const nextSheet = kept ? character.sheet : { ...character.sheet, concentrationSpell: "" };
+          if (!kept) onChange({ ...character, sheet: nextSheet });
+          const message = kept
+            ? `Concentration maintained. You rolled ${result.total} against DC ${pendingConcentrationSave.dc}.`
+            : `Concentration on ${pendingConcentrationSave.spell} ended. You rolled ${result.total}, below DC ${pendingConcentrationSave.dc}.`;
+          speak(message);
+        } catch {
+          speak("I couldn't roll that Constitution saving throw. Please try again.");
+        }
+        return;
+      }
+      speak("You must make a Constitution saving throw to maintain concentration. Say: Tira salvación de Constitución.");
+      return;
+    }
+
     const pendingHp = pendingHpRef.current;
     if (pendingHp) {
       const answer = transcript.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -604,8 +628,16 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
             ? `Restored ${nextCurrent - current} hit points. You now have ${nextCurrent} of ${maximum} hit points.`
             : `Temporary hit points set to ${nextTemporary}. Temporary hit points do not stack; the higher value is kept.`;
         pendingHpRef.current = null;
-        setNotice(updated);
-        speak(updated);
+        if (pendingHp.operation === "damage" && character.sheet.concentrationSpell?.trim()) {
+          const dc = Math.max(10, Math.floor(pendingHp.amount / 2));
+          pendingConcentrationSaveRef.current = { dc, spell: character.sheet.concentrationSpell };
+          const prompt = `${updated} Make a Constitution saving throw DC ${dc} to maintain concentration on ${character.sheet.concentrationSpell}.`;
+          setNotice(prompt);
+          speak(prompt);
+        } else {
+          setNotice(updated);
+          speak(updated);
+        }
         return;
       }
       if (/^(no|nope|cancel|cancelar)$/.test(answer)) {

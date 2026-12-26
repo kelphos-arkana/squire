@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newCharacter } from "@/lib/character";
-import { answerCharacterQuestion, parseAbilityRollCommand, parseSkillCommand, parseSimpleDiceCommand, parseSpellCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, parseAbilityRollCommand, parseSkillCommand, parseSimpleDiceCommand, parseSpellCommand, parseCharacterTrackingVoiceCommand } from "@/lib/voice-assistant";
 
 function character() {
   const result = newCharacter({ name: "Test", image: "" });
@@ -208,5 +208,22 @@ describe("spoken queries for traits, proficiencies and equipment details", () =>
     expect(answerCharacterQuestion(hero, "¿Qué rasgos tengo?").text).toContain("Fey Ancestry");
     expect(answerCharacterQuestion(hero, "¿Qué hace Wand of Magic Missiles?").text).toContain("7 charges");
     expect(answerCharacterQuestion(hero, "¿Cuántas cargas tiene Wand of Magic Missiles?").text).toContain("5 of 7");
+  });
+});
+
+
+describe("spoken inspiration and death-save tracking", () => {
+  it.each([
+    ["Marca un éxito de muerte", { kind: "deathSave", result: "success", operation: "add" }],
+    ["Añade un fallo de muerte", { kind: "deathSave", result: "failure", operation: "add" }],
+    ["Quita un éxito de muerte", { kind: "deathSave", result: "success", operation: "remove" }],
+    ["Reinicia salvaciones de muerte", { kind: "deathSave", result: "success", operation: "reset" }],
+    ["Mark a death save success", { kind: "deathSave", result: "success", operation: "add" }],
+    ["Remove a death save failure", { kind: "deathSave", result: "failure", operation: "remove" }],
+    ["¿Tengo inspiración?", { kind: "inspiration", operation: "query" }],
+    ["Gasta inspiración", { kind: "inspiration", operation: "use" }],
+    ["Recupera inspiración", { kind: "inspiration", operation: "restore" }],
+  ] as const)("recognizes %s", (transcript, expected) => {
+    expect(parseCharacterTrackingVoiceCommand(transcript)).toEqual(expected);
   });
 });

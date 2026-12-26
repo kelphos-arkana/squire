@@ -370,3 +370,14 @@ textarea,
 select {
   max-width: 100%;
 }
+
+/* Keep button labels readable in narrow mobile layouts; allow wrapping only at spaces. */
+.squire-btn,
+button.squire-btn {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.squire-inventory-actions > button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}

@@ -154,7 +154,7 @@ describe("expanded spoken character sheet questions", () => {
     hero.sheet.deathFailures = 1;
     expect(answerCharacterQuestion(hero, "¿Cuál es mi iniciativa?").text).toContain("+4");
     expect(answerCharacterQuestion(hero, "¿Cuál es mi velocidad?").text).toContain("30 ft.");
-    expect(answerCharacterQuestion(hero, "¿Cuántos éxitos y fallos de muerte tengo?").text).toContain("2 successes and 1 failures");
+    expect(answerCharacterQuestion(hero, "¿Cuántos éxitos y fallos de muerte tengo?").text).toContain("2 successes and 1 failure");
   });
 
   it("reports remaining hit dice when tracked", () => {

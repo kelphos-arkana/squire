@@ -147,6 +147,7 @@ describe("spoken spell management", () => {
     ["Prepara Curar heridas", { action: "prepare", name: "curar heridas" }],
     ["Deja de preparar Bola de fuego", { action: "unprepare", name: "bola de fuego" }],
     ["Agrega Escudo", { action: "add", name: "escudo" }],
+    ["Agrega Escudo para Mago", { action: "add", name: "escudo", className: "mago" }],
     ["Olvida Invisibilidad", { action: "remove", name: "invisibilidad" }],
   ] as const)("recognizes %s", (transcript, expected) => expect(parseSpellManagementVoiceCommand(transcript)).toEqual(expected));
   it("does not confuse a condition command with spell removal", () => {

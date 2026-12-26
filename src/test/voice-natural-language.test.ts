@@ -108,10 +108,10 @@ describe("spoken spell casting in Spanish", () => {
   it("recognizes an available damage spell", () => {
     const hero = character();
     hero.sheet.spellLevels[3].spells.push({
-      id: "fireball", name: "Bola de fuego", description: "A burst of flame.",
+      id: "fireball", name: "Fireball", description: "A burst of flame.",
       damage: "8d6", damageType: "fire", rollMode: "save",
     });
-    expect(parseSpellCommand(hero, "Lanza Bola de fuego")?.spellName).toBe("Bola de fuego");
+    expect(parseSpellCommand(hero, "Lanza Bola de fuego")?.spellName).toBe("Fireball");
   });
 
   it("does not hide healing spells from voice casting", () => {

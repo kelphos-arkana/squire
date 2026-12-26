@@ -290,6 +290,8 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
           </DialogContent>
         </Dialog>
         <StatisticsConfiguration character={character} onChange={onChange} kind="modifiers" />
+        <AdvancedCharacterTools character={character} onChange={onChange} />
+        <StatisticsConfiguration character={character} onChange={onChange} kind="status" />
       </Section>
 
       <Section title="Attributes">
@@ -325,11 +327,6 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
           {txt("speed", "Speed")}
           {txt("initiative", "Initiative")}
         </Grid>
-        <fieldset className="mt-4 border border-foreground p-3">
-          <legend className="px-1 font-display text-lg font-semibold">Death saving throws</legend>
-          <DeathRow label="Successes" value={s.deathSuccesses} onChange={(deathSuccesses) => set({ deathSuccesses })} />
-          <DeathRow label="Failures" value={s.deathFailures} onChange={(deathFailures) => set({ deathFailures })} />
-        </fieldset>
         <ManagedActions actions={s.attacks.map(fromAttack)}
           getAttackBonus={(action) => fightingStyleEffectsForAction(action).attackBonus}
           getDamageBonus={(action) => {
@@ -354,35 +351,6 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
         {hasProtectionStyle && <p className="border border-border p-3 text-sm text-muted-foreground">
           <strong>Protection:</strong> {hasEquippedShield ? "With your shield equipped, when a creature attacks an ally within 5 feet, you can use your reaction to impose disadvantage on that attack." : "Equip a shield to use this style."} Squire does not yet track enemy turns or spend reactions automatically, so apply this reaction manually.
         </p>}
-        <h3 className="mt-6 mb-2 font-display text-xl font-semibold">Damage spells</h3>
-        <ManagedActions spell actions={damageSpells.map(({ spell, level }) => fromSpell(spell, level))}
-          renderStatistics={(action) => <ActionStatistics spell character={character} onChange={onChange} id={action.id} name={action.name} />}
-          getDamageBonus={(action) => {
-            const hasAgonizingBlast = (character.sheet.classChoices ?? []).some((choice) => choice.category === "invocation" && choice.name.trim().toLowerCase() === "agonizing blast");
-            return hasAgonizingBlast && action.name.trim().toLowerCase() === "eldritch blast"
-              ? Number.parseInt(character.sheet.abilities.cha.mod, 10) || 0
-              : 0;
-          }}
-          getDamageAbilityModifier={(action) => {
-            if (!action.damageAbilityModifier) return "";
-            const link = character.statistics?.links?.[action.id];
-            const fallback = ABILITIES.find((ability) => ability.label.toLowerCase() === action.castingAttribute.toLowerCase() || ability.key === action.castingAttribute.toLowerCase())?.key;
-            const ability = link?.ability ?? fallback;
-            return ability ? character.sheet.abilities[ability]?.mod ?? "" : "";
-          }}
-          onSave={(action) => {
-            const sourceLevel = damageSpells.find(({ spell }) => spell.id === action.id)?.level ?? Math.max(0, Number.parseInt(action.level, 10) || 0);
-            set({ spellLevels: saveSpell(s.spellLevels, sourceLevel, action) });
-          }}
-          onDelete={(id) => set({ spellLevels: s.spellLevels.map((level) => ({ ...level, spells: level.spells.filter((spell) => spell.id !== id) })) })} />
-        <ConcentrationPanel character={character} onChange={onChange} />
-        <AdvancedCharacterTools character={character} onChange={onChange} />
-        <StatisticsConfiguration character={character} onChange={onChange} kind="status" />
-      </Section>
-      <Section title="Recent Rolls">
-        <RecentRollsPanel character={character} />
-      </Section>
-
       <Section title="Equipped">
         {equippedItems.length === 0 ? (
           <p className="text-muted-foreground">No equipment currently equipped.</p>
@@ -453,6 +421,37 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             ))}
           </ul>
         )}
+      </Section>
+
+        <h3 className="mt-6 mb-2 font-display text-xl font-semibold">Damage spells</h3>
+        <ManagedActions spell actions={damageSpells.map(({ spell, level }) => fromSpell(spell, level))}
+          renderStatistics={(action) => <ActionStatistics spell character={character} onChange={onChange} id={action.id} name={action.name} />}
+          getDamageBonus={(action) => {
+            const hasAgonizingBlast = (character.sheet.classChoices ?? []).some((choice) => choice.category === "invocation" && choice.name.trim().toLowerCase() === "agonizing blast");
+            return hasAgonizingBlast && action.name.trim().toLowerCase() === "eldritch blast"
+              ? Number.parseInt(character.sheet.abilities.cha.mod, 10) || 0
+              : 0;
+          }}
+          getDamageAbilityModifier={(action) => {
+            if (!action.damageAbilityModifier) return "";
+            const link = character.statistics?.links?.[action.id];
+            const fallback = ABILITIES.find((ability) => ability.label.toLowerCase() === action.castingAttribute.toLowerCase() || ability.key === action.castingAttribute.toLowerCase())?.key;
+            const ability = link?.ability ?? fallback;
+            return ability ? character.sheet.abilities[ability]?.mod ?? "" : "";
+          }}
+          onSave={(action) => {
+            const sourceLevel = damageSpells.find(({ spell }) => spell.id === action.id)?.level ?? Math.max(0, Number.parseInt(action.level, 10) || 0);
+            set({ spellLevels: saveSpell(s.spellLevels, sourceLevel, action) });
+          }}
+          onDelete={(id) => set({ spellLevels: s.spellLevels.map((level) => ({ ...level, spells: level.spells.filter((spell) => spell.id !== id) })) })} />
+        <ConcentrationPanel character={character} onChange={onChange} />
+        <Section title="Death saving throws" level={3}>
+          <DeathRow label="Successes" value={s.deathSuccesses} onChange={(deathSuccesses) => set({ deathSuccesses })} />
+          <DeathRow label="Failures" value={s.deathFailures} onChange={(deathFailures) => set({ deathFailures })} />
+        </Section>
+      </Section>
+      <Section title="Recent Rolls">
+        <RecentRollsPanel character={character} />
       </Section>
 
       <Section title="Backpack">

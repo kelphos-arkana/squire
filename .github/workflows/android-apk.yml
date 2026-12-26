@@ -3,24 +3,6 @@ name: Squire Android APK
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main, "feature/android-apk-build"]
-    paths:
-      - "scripts/**"
-      - "package.json"
-      - "package-lock.json"
-      - "vite.config.ts"
-      - "capacitor.config.json"
-      - ".github/workflows/android-apk.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "scripts/**"
-      - "package.json"
-      - "package-lock.json"
-      - "vite.config.ts"
-      - "capacitor.config.json"
-      - ".github/workflows/android-apk.yml"
 
 permissions:
   contents: read

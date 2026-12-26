@@ -3,17 +3,18 @@ import { Capacitor } from "@capacitor/core";
 import { SpeechRecognition as NativeSpeechRecognition } from "@capacitor-community/speech-recognition";
 import { TextToSpeech as NativeTextToSpeech } from "@capacitor-community/text-to-speech";
 import { Ear, Loader2, Mic, Square } from "lucide-react";
-import { uid, type AbilityKey, type Character } from "@/lib/character";
+import { ABILITIES, uid, type AbilityKey, type Character } from "@/lib/character";
 import { SRD } from "@/lib/srd";
+import { getSpellcastingProgress } from "@/lib/spell-progression";
 import { rollDice } from "@/lib/actions";
-import { canSpendMetamagic, chooseLowestSpellSlot, metamagicPointCost, spellRequiresConcentration } from "@/lib/class-choice-rules";
+import { canSpendMetamagic, chooseLowestSpellSlot, metamagicPointCost, spellRequiresConcentration, classChoiceEligibility, eldritchInvocationDescription, pactBoonDescription } from "@/lib/class-choice-rules";
 import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, totalHitDiceAvailable, synchronizeClassResources, changeClassResource } from "@/lib/rest-rules";
 import { ammoError, ammoTypeForWeapon, consumeWeaponAmmo, equipmentCompatibilityError, normalizeAmmoType } from "@/lib/weapon-actions";
 import { homebrewStore } from "@/lib/catalog";
 import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
 import { localizeVoiceMessage } from "@/lib/voice-localization";
 import { useAppLanguage } from "@/lib/app-language";
-import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseCharacterTrackingVoiceCommand, parseClassFeatureVoiceCommand, parseAbilityRollCommand, parseSimpleDiceCommand, isDeathSaveRollCommand, isInitiativeRollCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseCharacterTrackingVoiceCommand, parseClassFeatureVoiceCommand, parseClassChoiceVoiceCommand, parseSpellManagementVoiceCommand, parseAbilityRollCommand, parseSimpleDiceCommand, isDeathSaveRollCommand, isInitiativeRollCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 
@@ -726,6 +727,137 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       const label = trackingCommand.result === "success" ? "successes" : "failures";
       const message = "Death saving throw " + label + ": " + nextValue + " of 3.";
       setNotice(message); speak(message); return;
+    }
+
+
+    const spellManagementCommand = parseSpellManagementVoiceCommand(transcript);
+    if (spellManagementCommand) {
+      const allSpells = character.sheet.spellLevels.flatMap((level, index) => level.spells.map((spell) => ({ spell, level: index })));
+      const normalizeName = (value: string) => value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
+      const requested = normalizeName(spellManagementCommand.name);
+      const matches = allSpells.filter(({ spell }) => normalizeName(spell.name) === requested || normalizeName(spell.name).includes(requested));
+      if (spellManagementCommand.action === "add") {
+        const catalogMatches = SRD.filter((entry) => entry.category === "spell" && entry.spell
+          && (normalizeName(entry.name) === requested || normalizeName(entry.name).includes(requested)));
+        const eligible = catalogMatches.flatMap((entry) => character.classes
+          .filter((cls) => entry.spell?.classes?.some((name) => normalizeName(name) === normalizeName(cls.name)))
+          .map((cls) => ({ entry, cls })));
+        if (eligible.length !== 1) {
+          const message = eligible.length > 1 ? "That spell is available to more than one of your spellcasting classes. Please specify the class."
+            : "I couldn't find that spell in the official spell list for your classes.";
+          setNotice(message); speak(message); return;
+        }
+        const { entry, cls } = eligible[0];
+        const levelIndex = Math.max(0, Math.min(9, Number.parseInt(entry.spell!.level, 10) || 0));
+        const progress = getSpellcastingProgress(cls.name, Number.parseInt(cls.level, 10) || 0, 0);
+        if (progress.mode === "none" || levelIndex > progress.maxSpellLevel) {
+          const message = entry.name + " is above your current spell level limit or your class cannot cast spells.";
+          setNotice(message); speak(message); return;
+        }
+        if (allSpells.some(({ spell }) => normalizeName(spell.name) === normalizeName(entry.name))) {
+          const message = entry.name + " is already recorded on your character.";
+          setNotice(message); speak(message); return;
+        }
+        const classCatalog = SRD.find((item) => item.category === "class" && item.name === cls.name);
+        const abilityKey = classCatalog?.spellcasting ?? progress.ability;
+        const ability = ABILITIES.find((item) => item.key === abilityKey);
+        const existingList = character.sheet.spellLists.find((list) => normalizeName(list.className) === normalizeName(cls.name));
+        const listId = existingList?.id ?? uid();
+        const spellId = uid();
+        const details = (entry.details ?? []).map(([label, value]) => label + ": " + value).join("\\n");
+        const preparedMode = progress.mode === "prepared" && levelIndex > 0;
+        const bookMode = progress.mode === "spellbook" && levelIndex > 0;
+        const preparedCount = allSpells.filter(({ spell }) => normalizeName(spell.spellcastingClass ?? "") === normalizeName(cls.name)
+          && (spell.spellKind === "prepared" || spell.spellKind === "spellbook") && spell.prepared).length;
+        if (preparedMode && preparedCount >= progress.preparedLimit) {
+          const message = "Your prepared spell limit is already full. Unprepare another spell first.";
+          setNotice(message); speak(message); return;
+        }
+        const nextSpell = {
+          id: spellId, name: entry.name, description: [entry.description, details].filter(Boolean).join("\\n"),
+          level: String(levelIndex), castingAttribute: ability?.label ?? "", attackDie: "d20", bonus: "",
+          saveAbility: entry.spell!.saveAbility, saveDC: "", damage: entry.spell!.damage,
+          damageType: entry.spell!.damageType, rollMode: entry.spell!.rollMode,
+          damageAbilityModifier: entry.spell!.damageAbilityModifier, spellcastingClass: cls.name,
+          spellKind: preparedMode ? "prepared" as const : bookMode ? "spellbook" as const : "known" as const,
+          prepared: preparedMode, origin: { source: "official" as const, entryId: entry.id },
+        };
+        const levels = character.sheet.spellLevels.map((level, index) => index === levelIndex ? { ...level, spells: [...level.spells, nextSpell] } : level);
+        const spellList = existingList ? character.sheet.spellLists : [...character.sheet.spellLists, {
+          id: listId, className: cls.name, ability: ability?.label ?? "", abilityKey, saveDC: "", attackBonus: "", origin: cls.origin,
+        }];
+        const statistics = character.statistics ? { ...character.statistics, links: { ...character.statistics.links,
+          ...(abilityKey ? { [spellId]: { ability: abilityKey, proficient: true, spellListId: listId } } : {}) } } : character.statistics;
+        onChange({ ...character, sheet: { ...character.sheet, spellLevels: levels, spellLists: spellList }, ...(statistics ? { statistics } : {}) });
+        const message = entry.name + (preparedMode ? " added and prepared." : bookMode ? " added to your spellbook; prepare it before casting." : " added to your known spells.");
+        setNotice(message); speak(message); return;
+      }
+      if (matches.length !== 1) {
+        const message = matches.length > 1 ? "That spell name is ambiguous. Please say its full name." : "I couldn't find that spell on your character.";
+        setNotice(message); speak(message); return;
+      }
+      const target = matches[0];
+      if (spellManagementCommand.action === "remove") {
+        const levels = character.sheet.spellLevels.map((level) => ({ ...level, spells: level.spells.filter((spell) => spell.id !== target.spell.id) }));
+        const links = character.statistics?.links ? Object.fromEntries(Object.entries(character.statistics.links).filter(([id]) => id !== target.spell.id)) : undefined;
+        onChange({ ...character, sheet: { ...character.sheet, spellLevels: levels }, ...(character.statistics && links ? { statistics: { ...character.statistics, links } } : {}) });
+        const message = target.spell.name + " removed from your character.";
+        setNotice(message); speak(message); return;
+      }
+      if (spellManagementCommand.action === "prepare" || spellManagementCommand.action === "unprepare") {
+        if (target.level === 0) { const message = target.spell.name + " is a cantrip and does not need to be prepared."; setNotice(message); speak(message); return; }
+        if (target.spell.spellKind !== "prepared" && target.spell.spellKind !== "spellbook") { const message = target.spell.name + " is a known spell and does not use preparation."; setNotice(message); speak(message); return; }
+        const shouldPrepare = spellManagementCommand.action === "prepare";
+        const ownerClass = target.spell.spellcastingClass ?? "";
+        const owner = character.classes.find((cls) => normalizeName(cls.name) === normalizeName(ownerClass));
+        const progress = owner ? getSpellcastingProgress(owner.name, Number.parseInt(owner.level, 10) || 0, 0) : null;
+        const preparedCount = allSpells.filter(({ spell }) => normalizeName(spell.spellcastingClass ?? "") === normalizeName(ownerClass)
+          && (spell.spellKind === "prepared" || spell.spellKind === "spellbook") && spell.prepared).length;
+        if (shouldPrepare && !target.spell.prepared && progress && preparedCount >= progress.preparedLimit) {
+          const message = "Your prepared spell limit is full. Unprepare another spell first."; setNotice(message); speak(message); return;
+        }
+        const levels = character.sheet.spellLevels.map((level) => ({ ...level, spells: level.spells.map((spell) => spell.id === target.spell.id ? { ...spell, prepared: shouldPrepare } : spell) }));
+        onChange({ ...character, sheet: { ...character.sheet, spellLevels: levels } });
+        const message = target.spell.name + (shouldPrepare ? " prepared." : " removed from your prepared spells.");
+        setNotice(message); speak(message); return;
+      }
+    }
+
+    const classChoiceCommand = parseClassChoiceVoiceCommand(transcript);
+    if (classChoiceCommand) {
+      const choices = character.sheet.classChoices ?? [];
+      if (classChoiceCommand.action === "list") {
+        const message = choices.length ? "Your class choices are: " + choices.map((choice) => choice.name).join(", ") + "." : "You have no class choices recorded.";
+        setNotice(message); speak(message); return;
+      }
+      const matching = choices.filter((choice) => choice.category === classChoiceCommand.category
+        && choice.name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase() === classChoiceCommand.name.toLowerCase());
+      if (classChoiceCommand.action === "remove") {
+        if (matching.length !== 1) { const message = matching.length ? "That class choice is ambiguous." : "That class choice is not recorded."; setNotice(message); speak(message); return; }
+        const selected = matching[0];
+        onChange({ ...character, sheet: { ...character.sheet, classChoices: choices.filter((choice) => choice.id !== selected.id),
+          ...(selected.category === "invocation" && selected.name.toLowerCase() === "armor of shadows" ? { mageArmorActive: false } : {}) } });
+        const message = selected.name + " removed."; setNotice(message); speak(message); return;
+      }
+      if (classChoiceCommand.action === "activate" || classChoiceCommand.action === "deactivate") {
+        if (classChoiceCommand.category !== "invocation" || classChoiceCommand.name.toLowerCase() !== "armor of shadows") {
+          const message = "That option does not have a direct activation toggle."; setNotice(message); speak(message); return;
+        }
+        if (!matching.length) { const message = "You do not have Armor of Shadows recorded."; setNotice(message); speak(message); return; }
+        if (classChoiceCommand.action === "activate" && character.statistics?.armor?.itemId) {
+          const message = "Mage Armor cannot be activated while you are wearing armor."; setNotice(message); speak(message); return;
+        }
+        const active = classChoiceCommand.action === "activate";
+        onChange({ ...character, sheet: { ...character.sheet, mageArmorActive: active } });
+        const message = active ? "Mage Armor activated." : "Mage Armor deactivated."; setNotice(message); speak(message); return;
+      }
+      if (matching.length) { const message = classChoiceCommand.name + " is already recorded."; setNotice(message); speak(message); return; }
+      const eligibility = classChoiceEligibility(character, classChoiceCommand.category, classChoiceCommand.name);
+      if (!eligibility.eligible) { const message = eligibility.reason ?? "That class choice is not available."; setNotice(message); speak(message); return; }
+      const description = classChoiceCommand.category === "pact-boon" ? pactBoonDescription(classChoiceCommand.name)
+        : classChoiceCommand.category === "invocation" ? eldritchInvocationDescription(classChoiceCommand.name) : "";
+      onChange({ ...character, sheet: { ...character.sheet, classChoices: [...choices, { id: uid(), category: classChoiceCommand.category, name: classChoiceCommand.name, description }] } });
+      const message = classChoiceCommand.name + " added to your class choices."; setNotice(message); speak(message); return;
     }
 
     const statusCommand = parseCharacterStatusVoiceCommand(transcript);

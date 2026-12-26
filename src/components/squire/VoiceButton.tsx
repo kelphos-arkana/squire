@@ -7,13 +7,13 @@ import { uid, type AbilityKey, type Character } from "@/lib/character";
 import { SRD } from "@/lib/srd";
 import { rollDice } from "@/lib/actions";
 import { canSpendMetamagic, chooseLowestSpellSlot, metamagicPointCost, spellRequiresConcentration } from "@/lib/class-choice-rules";
-import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, totalHitDiceAvailable } from "@/lib/rest-rules";
+import { applyLongRest, applyShortRestHealing, applyShortRestResources, classHitDiceAvailable, totalHitDiceAvailable, synchronizeClassResources, changeClassResource } from "@/lib/rest-rules";
 import { ammoError, ammoTypeForWeapon, consumeWeaponAmmo, equipmentCompatibilityError, normalizeAmmoType } from "@/lib/weapon-actions";
 import { homebrewStore } from "@/lib/catalog";
 import { VoiceCustomItemCreation } from "./VoiceCustomItemCreation";
 import { localizeVoiceMessage } from "@/lib/voice-localization";
 import { useAppLanguage } from "@/lib/app-language";
-import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseClassFeatureVoiceCommand, parseAbilityRollCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, answerBackpackCategory, isBackpackSummaryQuestion, parseBackpackCategory, isDamageRollCommand, parseAttackCommand, parseSkillCommand, parseSpellCommand, parseHitPointCommand, parseInventoryCommand, parseEquipmentCommand, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseClassFeatureVoiceCommand, parseAbilityRollCommand, parseSimpleDiceCommand, findUnequippedWeaponForAttack, type AttackCommand, type SpellCommand, type HitPointCommand, type InventoryCommand } from "@/lib/voice-assistant";
 
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 
@@ -761,8 +761,41 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           : "You have no Fighting Styles, Metamagic, Pact Boons or Eldritch Invocations recorded.";
         setNotice(message); speak(message); return;
       }
+      if (featureCommand.kind === "use" || featureCommand.kind === "restore") {
+        const synced = synchronizeClassResources(character);
+        const resources = synced.sheet.classResources ?? [];
+        const requested = featureCommand.name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+        const matchingResources = resources.filter((resource) => {
+          const name = resource.name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+          return name === requested || name.includes(requested) || requested.includes(name);
+        });
+        if (matchingResources.length === 1) {
+          const resource = matchingResources[0];
+          if (featureCommand.kind === "use" && resource.current <= 0) {
+            const message = resource.name + " has no uses remaining.";
+            setNotice(message); speak(message); return;
+          }
+          if (featureCommand.kind === "restore" && resource.current >= resource.max) {
+            const message = resource.name + " is already fully restored.";
+            setNotice(message); speak(message); return;
+          }
+          const next = changeClassResource(synced, resource.id, featureCommand.kind === "use" ? -1 : 1);
+          onChange(next);
+          const remaining = (next.sheet.classResources ?? []).find((entry) => entry.id === resource.id);
+          const message = resource.name + (featureCommand.kind === "use" ? " used. " : " restored. ") + remaining?.current + " of " + resource.max + " uses available.";
+          setNotice(message); speak(message); return;
+        }
+        if (matchingResources.length > 1) {
+          const message = "That name matches more than one class resource. Please say its full name.";
+          setNotice(message); speak(message); return;
+        }
+      }
       const query = featureCommand.name.toLowerCase();
-      const matches = features.filter((feature) => feature.name.toLowerCase() === query || feature.name.toLowerCase().includes(query) || query.includes(feature.name.toLowerCase()));
+      const normalizedFeatureQuery = query.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+      const matches = features.filter((feature) => {
+        const name = feature.name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+        return name === normalizedFeatureQuery || name.includes(normalizedFeatureQuery) || normalizedFeatureQuery.includes(name);
+      });
       if (matches.length !== 1) {
         const message = matches.length ? "That name matches more than one feature. Please say its full name." : "I couldn't find that class feature or feat.";
         setNotice(message); speak(message); return;
@@ -809,6 +842,19 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       setNotice(message);
       speak(message);
       return;
+    }
+
+    const simpleDiceCommand = parseSimpleDiceCommand(transcript);
+    if (simpleDiceCommand) {
+      try {
+        const result = rollDice(simpleDiceCommand.formula);
+        const faces = result.dice.flatMap((die) => die.values);
+        const message = "Tirada " + simpleDiceCommand.formula + ". Resultados: " + faces.join(", ") + ". Total: " + result.total + ".";
+        setNotice(message); speak(message); return;
+      } catch {
+        const message = "No pude lanzar esos dados. Comprueba la cantidad y el número de caras.";
+        setNotice(message); speak(message); return;
+      }
     }
 
     const skillCommand = parseSkillCommand(character, transcript);

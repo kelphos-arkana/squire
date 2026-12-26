@@ -106,11 +106,11 @@ export function parseCharacterStatusVoiceCommand(transcript: string): CharacterS
   const q = normalize(transcript).replace(/^(please|can you|could you|por favor)\s+/, "");
   if (/^(what are|show|list|tell me|cuales son|muestra|dime)\s+(my |the )?(active )?(conditions|condition|estados|condiciones)$/.test(q)
     || /^(what conditions am i under|what is my condition|que condiciones tengo|cuales son mis condiciones)$/.test(q)) return { kind: "conditions" };
-  const conditionMatch = q.match(/^(?:add|apply|gain|remove|clear|end|quita|quitar|agrega|agregar|anade|anadir|elimina|eliminar|aplica|aplicar)\s+(?:(?:the|my|condition|la|mi|condicion)\s+)?(.+?)$/);
+  const conditionMatch = q.match(/^(?:add|apply|gain|activate|turn on|remove|clear|end|deactivate|turn off|quita|quitar|agrega|agregar|anade|anadir|elimina|eliminar|aplica|aplicar|activa|activar|desactiva|desactivar)\s+(?:(?:the|my|condition|la|mi|condicion)\s+)?(.+?)$/);
   if (conditionMatch) {
     const requested = conditionMatch[1].replace(/^(?:(?:the|my|la|mi)\s+)?(?:condition|condicion(?: de)?|estado de)\s+/, "").trim();
     const name = voiceConditionAliases[requested];
-    if (name) return { kind: "condition", operation: /^(remove|clear|end|quita|quitar|elimina|eliminar)$/.test(q.split(" ")[0]) ? "remove" : "add", name };
+    if (name) return { kind: "condition", operation: /^(remove|clear|end|deactivate|turn|quita|quitar|elimina|eliminar|desactiva|desactivar)$/.test(q.split(" ")[0]) ? "remove" : "add", name };
   }
   if (/^(what is my exhaustion|what is my exhaustion level|exhaustion level|cuanta exhaustion tengo|que nivel de agotamiento tengo|cual es mi agotamiento)$/.test(q)) return { kind: "exhaustion" };
   const exhaustionMatch = q.match(/^(?:set|change|make|pon|establece|cambia)\s+(?:my )?(?:exhaustion|agotamiento)(?: level| nivel)?\s+(?:to |at |a |en )?(zero|one|two|three|four|five|six|cero|uno|una|dos|tres|cuatro|cinco|seis|[0-6])$/);

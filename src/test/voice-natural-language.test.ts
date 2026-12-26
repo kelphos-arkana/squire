@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newCharacter } from "@/lib/character";
-import { answerCharacterQuestion, parseAbilityRollCommand, parseSkillCommand, parseSimpleDiceCommand, parseSpellCommand, parseCharacterTrackingVoiceCommand, parseHitPointCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, parseAbilityRollCommand, parseSkillCommand, parseSimpleDiceCommand, parseSpellCommand, parseCharacterTrackingVoiceCommand, parseHitPointCommand, isInitiativeRollCommand } from "@/lib/voice-assistant";
 
 function character() {
   const result = newCharacter({ name: "Test", image: "" });
@@ -239,5 +239,16 @@ describe("spoken temporary hit point commands", () => {
     ["Recibo 6 puntos de daño", "damage", 6],
   ] as const)("recognizes %s", (transcript, operation, amount) => {
     expect(parseHitPointCommand(transcript)).toEqual({ operation, amount });
+  });
+});
+
+
+describe("spoken initiative rolls", () => {
+  it.each(["Tira iniciativa", "Lanza una tirada de iniciativa", "Haz una prueba de iniciativa", "Roll initiative", "Make an initiative check"])(
+    "recognizes %s",
+    (transcript) => expect(isInitiativeRollCommand(transcript)).toBe(true),
+  );
+  it("does not mistake an initiative question for a roll", () => {
+    expect(isInitiativeRollCommand("¿Cuál es mi iniciativa?")).toBe(false);
   });
 });

@@ -103,9 +103,9 @@ export function parseCharacterStatusVoiceCommand(transcript: string): CharacterS
   const q = normalize(transcript).replace(/^(please|can you|could you|por favor)\s+/, "");
   if (/^(what are|show|list|tell me|cuales son|muestra|dime)\s+(my |the )?(active )?(conditions|condition|estados|condiciones)$/.test(q)
     || /^(what conditions am i under|what is my condition|que condiciones tengo|cuales son mis condiciones)$/.test(q)) return { kind: "conditions" };
-  const conditionMatch = q.match(/^(?:add|apply|gain|remove|clear|end|quita|quitar|agrega|agregar|anade|anadir|elimina|eliminar|aplica|aplicar)\\s+(?:(?:the|my|condition|la|mi|condicion)\\s+)?(.+?)$/);
+  const conditionMatch = q.match(/^(?:add|apply|gain|remove|clear|end|quita|quitar|agrega|agregar|anade|anadir|elimina|eliminar|aplica|aplicar)\s+(?:(?:the|my|condition|la|mi|condicion)\s+)?(.+?)$/);
   if (conditionMatch) {
-    const requested = conditionMatch[1].replace(/^(?:(?:the|my|la|mi)\\s+)?(?:condition|condicion(?: de)?|estado de)\\s+/, "").trim();
+    const requested = conditionMatch[1].replace(/^(?:(?:the|my|la|mi)\s+)?(?:condition|condicion(?: de)?|estado de)\s+/, "").trim();
     const name = voiceConditionAliases[requested];
     if (name) return { kind: "condition", operation: /^(remove|clear|end|quita|quitar|elimina|eliminar)$/.test(q.split(" ")[0]) ? "remove" : "add", name };
   }
@@ -535,17 +535,17 @@ export function parseSpellCommand(character: Character, transcript: string): Spe
 
 export type SpellManagementVoiceCommand = { action: "add" | "prepare" | "unprepare" | "remove"; name: string };
 export function parseSpellManagementVoiceCommand(transcript: string): SpellManagementVoiceCommand | null {
-  const q = normalize(transcript).replace(/^(?:please|por favor)\\s+/, "");
+  const q = normalize(transcript).replace(/^(?:please|por favor)\s+/, "");
   const patterns: [SpellManagementVoiceCommand["action"], RegExp][] = [
-    ["unprepare", /^(?:unprepare|stop preparing|remove from prepared|deja de preparar|no prepares|desprepara|quita de preparados)\\s+(.+?)$/],
-    ["prepare", /^(?:prepare|prepara|preparar)\\s+(.+?)$/],
-    ["add", /^(?:add|learn|record|agrega|anade|aprende|registra|anadir)\\s+(.+?)$/],
-    ["remove", /^(?:remove|forget|delete|quita|elimina|olvida|retira)\\s+(.+?)$/],
+    ["unprepare", /^(?:unprepare|stop preparing|remove from prepared|deja de preparar|no prepares|desprepara|quita de preparados)\s+(.+?)$/],
+    ["prepare", /^(?:prepare|prepara|preparar)\s+(.+?)$/],
+    ["add", /^(?:add|learn|record|agrega|anade|aprende|registra|anadir)\s+(.+?)$/],
+    ["remove", /^(?:remove|forget|delete|quita|elimina|olvida|retira)\s+(.+?)$/],
   ];
   for (const [action, pattern] of patterns) {
     const match = q.match(pattern);
     if (match?.[1]) {
-      const name = match[1].replace(/^(?:the|my|a|an|el|la|mi)\\s+/, "").trim();
+      const name = match[1].replace(/^(?:the|my|a|an|el|la|mi)\s+/, "").trim();
       if ((action === "add" || action === "remove") && voiceConditionAliases[name]) return null;
       if (action === "prepare" && /^(?:wizard spells|conjuros de mago|hechizos de mago)$/.test(name)) return null;
       return { action, name };
@@ -572,9 +572,9 @@ const voiceClassChoices: Record<string, ClassChoiceVoiceCommand["category"]> = {
 };
 export function parseClassChoiceVoiceCommand(transcript: string): ClassChoiceVoiceCommand | null {
   const q = normalize(transcript);
-  if (/^(?:what|which|show|list|que|cuales|muestra|lista)\\s+(?:are |my |mis |tengo )?(?:class choices|class options|choices|options|opciones de clase|elecciones de clase)$/.test(q)
+  if (/^(?:what|which|show|list|que|cuales|muestra|lista)\s+(?:are |my |mis |tengo )?(?:class choices|class options|choices|options|opciones de clase|elecciones de clase)$/.test(q)
     || /^(?:que opciones de clase tengo|muestra mis elecciones de clase)$/.test(q)) return { action: "list" };
-  const match = q.match(/^(add|choose|select|remove|delete|activate|turn on|deactivate|turn off|agrega|anade|elige|selecciona|quita|elimina|activa|activar|desactiva|desactivar)\\s+(?:(?:fighting style|metamagic|pact boon|invocation|estilo de combate|metamagia|don|invocacion)\\s+)?(.+?)$/);
+  const match = q.match(/^(add|choose|select|remove|delete|activate|turn on|deactivate|turn off|agrega|anade|elige|selecciona|quita|elimina|activa|activar|desactiva|desactivar)\s+(?:(?:fighting style|metamagic|pact boon|invocation|estilo de combate|metamagia|don|invocacion)\s+)?(.+?)$/);
   if (!match?.[2]) return null;
   const requested = match[2].trim();
   const name = Object.keys(voiceClassChoices).find((candidate) => candidate === requested || candidate.replace(/'/g, "") === requested);
@@ -582,7 +582,7 @@ export function parseClassChoiceVoiceCommand(transcript: string): ClassChoiceVoi
   const action = /^(remove|delete|quita|elimina)$/.test(match[1]) ? "remove"
     : /^(activate|turn on|activa|activar)$/.test(match[1]) ? "activate"
     : /^(deactivate|turn off|desactiva|desactivar)$/.test(match[1]) ? "deactivate" : "add";
-  return { action, category: voiceClassChoices[name], name: name.replace(/\\b\\w/g, (letter) => letter.toUpperCase()) };
+  return { action, category: voiceClassChoices[name], name: name.replace(/\b\w/g, (letter) => letter.toUpperCase()) };
 }
 
 export function isDamageRollCommand(transcript: string): boolean {
@@ -760,12 +760,12 @@ export function answerCharacterQuestion(character: Character, transcript: string
       : `You have no ${label} equipped.` };
   }
 
-  const asksLanguages = /\\b(languages?|idiomas?)\\b/.test(query)
-    && /\\b(what|which|list|show|know|speak|que|cuales|lista|muestra|hablo|hablas|conozco|tengo)\\b/.test(query);
+  const asksLanguages = /\b(languages?|idiomas?)\b/.test(query)
+    && /\b(what|which|list|show|know|speak|que|cuales|lista|muestra|hablo|hablas|conozco|tengo)\b/.test(query);
   if (asksLanguages) return { text: sheet.languages ? "Recorded languages: " + sheet.languages + "." : "No languages are recorded on your character sheet." };
 
-  const asksProficiencies = /\\b(proficiencies|competencias|proficient|competente)\\b/.test(query)
-    && /\\b(what|which|list|show|que|cuales|lista|muestra|tengo)\\b/.test(query);
+  const asksProficiencies = /\b(proficiencies|competencias|proficient|competente)\b/.test(query)
+    && /\b(what|which|list|show|que|cuales|lista|muestra|tengo)\b/.test(query);
   if (asksProficiencies) {
     const values = [sheet.tools, sheet.kits, sheet.otherProficiencies].filter(Boolean);
     const proficientSkills = SKILLS.filter(skill => sheet.skills[skill.key]?.proficient).map(skill => skill.label);
@@ -773,14 +773,14 @@ export function answerCharacterQuestion(character: Character, transcript: string
     return { text: [...values, proficientSkills.length ? "Skills: " + proficientSkills.join(", ") : "", proficientSaves.length ? "Saving throws: " + proficientSaves.join(", ") : ""].filter(Boolean).join(". ") || "No additional proficiencies are recorded." };
   }
 
-  const asksTraitList = /\\b(what|which|list|show|que|cuales|lista|muestra|dime)\\b/.test(query)
-    && /\\b(traits?|rasgos|caracteristicas raciales|rasgos raciales)\\b/.test(query);
+  const asksTraitList = /\b(what|which|list|show|que|cuales|lista|muestra|dime)\b/.test(query)
+    && /\b(traits?|rasgos|caracteristicas raciales|rasgos raciales)\b/.test(query);
   if (asksTraitList) {
     const traits = sheet.traits ?? [];
     return { text: traits.length ? "Recorded traits: " + traits.map(entry => entry.name).join(", ") + "." : "No additional traits are recorded." };
   }
 
-  const asksItemDetail = /\\b(what does|what is|describe|explain|que hace|que es|explica|describe|para que sirve|cuantas cargas|cuantos usos|charges|cargas)\\b/.test(query);
+  const asksItemDetail = /\b(what does|what is|describe|explain|que hace|que es|explica|describe|para que sirve|cuantas cargas|cuantos usos|charges|cargas)\b/.test(query);
   if (asksItemDetail) {
     const items = sheet.items.filter(item => item.name.trim());
     const item = [...items].sort((a, b) => normalize(b.name).length - normalize(a.name).length)
@@ -847,20 +847,20 @@ export function answerCharacterQuestion(character: Character, transcript: string
     return { text: details || pact ? [details, pact].filter(Boolean).join(". ") + "." : "No class resources are currently recorded for this character." };
   }
   // Core movement, initiative, senses, defenses and death-save information.
-  const asksInitiative = /\\b(initiative|iniciativa)\\b/.test(query);
+  const asksInitiative = /\b(initiative|iniciativa)\b/.test(query);
   if (asksInitiative) return { text: `Your initiative modifier is ${sheet.initiative || "not set"}.` };
 
-  if (/\\b(speed|movement speed|velocidad|movimiento)\\b/.test(query)) {
+  if (/\b(speed|movement speed|velocidad|movimiento)\b/.test(query)) {
     return { text: `Your movement speed is ${sheet.speed || "not set"}.` };
   }
 
-  if (/\\b(death saves?|death saving throws?|tiradas? de muerte|salvaciones? contra muerte|exitos? de muerte|fallos? de muerte)\\b/.test(query)) {
+  if (/\b(death saves?|death saving throws?|tiradas? de muerte|salvaciones? contra muerte|exitos? de muerte|fallos? de muerte)\b/.test(query)) {
     const successes = sheet.deathSuccesses ?? 0;
     const failures = sheet.deathFailures ?? 0;
     return { text: `Death saves: ${successes} ${successes === 1 ? "success" : "successes"} and ${failures} ${failures === 1 ? "failure" : "failures"}.` };
   }
 
-  if (/\\b(hit dice?|dados? de golpe)\\b/.test(query)) {
+  if (/\b(hit dice?|dados? de golpe)\b/.test(query)) {
     const remaining = sheet.hitDiceRemaining ?? {};
     const pools = Object.entries(remaining).filter(([, count]) => Number(count) > 0)
       .map(([die, count]) => `${count} ${die}`);
@@ -868,16 +868,16 @@ export function answerCharacterQuestion(character: Character, transcript: string
     return { text: `Hit dice remaining: ${pools.length ? pools.join(", ") : "no per-die remaining count recorded"}. Hit dice notation: ${total}.` };
   }
 
-  if (/\\b(senses|vision|darkvision|blindsight|tremorsense|truesight|sentidos|vision en la oscuridad|vision nocturna)\\b/.test(query)) {
+  if (/\b(senses|vision|darkvision|blindsight|tremorsense|truesight|sentidos|vision en la oscuridad|vision nocturna)\b/.test(query)) {
     const entries = (sheet.traits ?? []).filter((entry) => /sense|vision|sentido|vision/i.test(entry.kind + " " + entry.name + " " + entry.description));
     return { text: entries.length
       ? "Recorded senses: " + entries.map((entry) => entry.name + (entry.description ? ": " + entry.description : "")).join("; ") + "."
       : "No special senses are recorded in your character traits." };
   }
 
-  if (/\\b(resistances?|immunities|vulnerabilities|resistencias?|inmunidades|vulnerabilidades)\\b/.test(query)) {
-    const wanted = /\\b(immunit|inmunidad|inmunidades)\\w*\\b/.test(query) ? /immunit|inmunidad/i
-      : /\\b(vulnerabilit|vulnerabilidad|vulnerabilidades)\\w*\\b/.test(query) ? /vulnerabilit|vulnerabilidad/i
+  if (/\b(resistances?|immunities|vulnerabilities|resistencias?|inmunidades|vulnerabilidades)\b/.test(query)) {
+    const wanted = /\b(immunit|inmunidad|inmunidades)\w*\b/.test(query) ? /immunit|inmunidad/i
+      : /\b(vulnerabilit|vulnerabilidad|vulnerabilidades)\w*\b/.test(query) ? /vulnerabilit|vulnerabilidad/i
       : /resistan|resistenc/i;
     const entries = (sheet.traits ?? []).filter((entry) => wanted.test(entry.kind + " " + entry.name + " " + entry.description));
     return { text: entries.length
@@ -886,8 +886,8 @@ export function answerCharacterQuestion(character: Character, transcript: string
   }
 
   // Spellbook lookup only reports spells actually recorded on this character.
-  const asksSpellList = /\\b(list|show|which spells|muestra|lista|dime|ensename|que conjuros tengo|cuales son mis conjuros|que hechizos conozco|cuales son mis hechizos)\\b/.test(query)
-    && /\\b(spells?|spellbook|conjuros?|hechizos?)\\b/.test(query);
+  const asksSpellList = /\b(list|show|which spells|muestra|lista|dime|ensename|que conjuros tengo|cuales son mis conjuros|que hechizos conozco|cuales son mis hechizos)\b/.test(query)
+    && /\b(spells?|spellbook|conjuros?|hechizos?)\b/.test(query);
   if (asksSpellList) {
     const spells = sheet.spellLevels.flatMap((level, index) => level.spells
       .filter((spell) => spell.spellKind !== "prepared" && spell.spellKind !== "spellbook" || spell.prepared)
@@ -897,8 +897,8 @@ export function answerCharacterQuestion(character: Character, transcript: string
       : "You have no spells recorded in your spell list." };
   }
 
-  const spellQuestion = /\\b(what does|what is|describe|explain|que hace|que es|explica|describe|para que sirve|cuanto dano|cuanto alcance|que alcance|que nivel)\\b/.test(query)
-    && /\\b(spell|conjuro|hechizo|cantrip|truco)\\b/.test(query);
+  const spellQuestion = /\b(what does|what is|describe|explain|que hace|que es|explica|describe|para que sirve|cuanto dano|cuanto alcance|que alcance|que nivel)\b/.test(query)
+    && /\b(spell|conjuro|hechizo|cantrip|truco)\b/.test(query);
   if (spellQuestion) {
     const knownSpells = sheet.spellLevels.flatMap((level, index) => level.spells
       .filter((spell) => spell.spellKind !== "prepared" && spell.spellKind !== "spellbook" || spell.prepared)
@@ -917,7 +917,7 @@ export function answerCharacterQuestion(character: Character, transcript: string
     }
   }
 
-  const asksDeathState = /\\b(am i dying|am i stable|estoy muriendo|estoy estable|estado de muerte)\\b/.test(query);
+  const asksDeathState = /\b(am i dying|am i stable|estoy muriendo|estoy estable|estado de muerte)\b/.test(query);
   if (asksDeathState) {
     const successes = sheet.deathSuccesses ?? 0;
     const failures = sheet.deathFailures ?? 0;

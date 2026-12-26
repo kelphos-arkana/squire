@@ -551,6 +551,7 @@ export function parseSpellManagementVoiceCommand(transcript: string): SpellManag
       const name = match[1].replace(/^(?:the|my|a|an|el|la|mi)\s+/, "").trim();
       const conditionName = name.replace(/^(?:(?:the|la|my|mi)\s+)?(?:condition|condicion(?: de)?|estado de)\s+/, "");
       if ((action === "add" || action === "remove") && voiceConditionAliases[conditionName]) return null;
+      if ((action === "add" || action === "remove") && voiceClassChoices[name]) return null;
       if (action === "prepare" && /^(?:wizard spells|conjuros de mago|hechizos de mago)$/.test(name)) return null;
       return { action, name };
     }

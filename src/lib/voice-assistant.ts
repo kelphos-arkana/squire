@@ -771,7 +771,7 @@ export function answerCharacterQuestion(character: Character, transcript: string
     }
 
     const requestedAbility = (Object.keys(abilityAliases) as AbilityRollCommand["abilityKey"][])
-      .find(key => abilityAliases[key].some(alias => query.includes(normalize(alias))));
+      .find(key => abilityAliases[key].some(containsPhrase));
     if (requestedAbility) {
       const name = ({ str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" } as const)[requestedAbility];
       if (/\b(saving throw|saving throws|save|salvacion|salvaciones)\b/.test(query)) {

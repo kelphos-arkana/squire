@@ -105,7 +105,7 @@ export function parseCharacterStatusVoiceCommand(transcript: string): CharacterS
     || /^(what conditions am i under|what is my condition|que condiciones tengo|cuales son mis condiciones)$/.test(q)) return { kind: "conditions" };
   const conditionMatch = q.match(/^(?:add|apply|gain|remove|clear|end|quita|quitar|agrega|agregar|anade|anadir|elimina|eliminar|aplica|aplicar)\\s+(?:(?:the|my|condition|la|mi|condicion)\\s+)?(.+?)$/);
   if (conditionMatch) {
-    const requested = conditionMatch[1].replace(/^(?:condition|condicion)\\s+/, "").trim();
+    const requested = conditionMatch[1].replace(/^(?:(?:the|my|la|mi)\\s+)?(?:condition|condicion(?: de)?|estado de)\\s+/, "").trim();
     const name = voiceConditionAliases[requested];
     if (name) return { kind: "condition", operation: /^(remove|clear|end|quita|quitar|elimina|eliminar)$/.test(q.split(" ")[0]) ? "remove" : "add", name };
   }
@@ -475,6 +475,17 @@ const spellVoiceAliases: Record<string, string[]> = {
   wish: ["deseo"],
 };
 
+export function voiceSpellNameMatches(spellName: string, requestedName: string): boolean {
+  const left = normalize(spellName);
+  const right = normalize(requestedName);
+  const canonical = (value: string) => Object.entries(spellVoiceAliases).find(([name, aliases]) =>
+    normalize(name) === value || aliases.some((alias) => normalize(alias) === value),
+  )?.[0] ?? value;
+  const a = canonical(left);
+  const b = canonical(right);
+  return a === b || a.includes(b) || b.includes(a);
+}
+
 export function parseSpellCommand(character: Character, transcript: string): SpellCommand | null {
   const query = normalize(transcript);
   const castMatch = query.match(/^(?:please\s+)?(?:cast|use|quiero lanzar|quiero conjurar|usa el hechizo|usa el conjuro|usa hechizo|usa conjuro|utiliza el hechizo|utiliza el conjuro|lanza el hechizo|lanza el conjuro|lanza hechizo|lanza conjuro|lanza|conjura|conjurar|hechiza)\s+(.+?)\s*$/);
@@ -533,7 +544,12 @@ export function parseSpellManagementVoiceCommand(transcript: string): SpellManag
   ];
   for (const [action, pattern] of patterns) {
     const match = q.match(pattern);
-    if (match?.[1]) return { action, name: match[1].replace(/^(?:the|my|a|an|el|la|mi)\\s+/, "").trim() };
+    if (match?.[1]) {
+      const name = match[1].replace(/^(?:the|my|a|an|el|la|mi)\\s+/, "").trim();
+      if ((action === "add" || action === "remove") && voiceConditionAliases[name]) return null;
+      if (action === "prepare" && /^(?:wizard spells|conjuros de mago|hechizos de mago)$/.test(name)) return null;
+      return { action, name };
+    }
   }
   return null;
 }

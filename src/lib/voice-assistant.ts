@@ -121,7 +121,7 @@ const spokenNumbers: Record<string, number> = {
 export type SimpleDiceCommand = { formula: string; count: number; sides: number };
 
 export function parseSimpleDiceCommand(transcript: string): SimpleDiceCommand | null {
-  let query = normalize(transcript)
+let query = transcript.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9+\\s]/g, " ").replace(/\\s+/g, " ").trim()
     .replace(/^(?:por favor|puedes|podrias|quiero|squire)\s+/, "")
     .replace(/^(?:tira|tirame|tirar|lanza|lanzame|lanzar|rueda|rodar|haz|hazme|realiza|dame|roll|rolls|throw)\s+/, "")
     .replace(/^(?:(?:un|una|uno|el|la|los|las|the|a|an)\s+)?/, "");

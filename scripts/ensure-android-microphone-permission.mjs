@@ -16,16 +16,27 @@ for (const permissionName of requiredPermissions) {
   }
 }
 
-// Android 11+ package visibility: allow Android to discover speech recognition services.
-const recognitionQuery = `<queries>
-    <intent>
-      <action android:name="android.speech.RecognitionService" />
-    </intent>
-  </queries>`;
-if (!manifest.includes("android.speech.RecognitionService") || !manifest.includes("android.intent.action.TTS_SERVICE")) {
+// Android 11+ package visibility: allow Android to discover speech and TTS services.
+const queriesStart = manifest.indexOf("<queries>");
+const queriesEnd = manifest.indexOf("</queries>");
+if (queriesStart !== -1 && queriesEnd !== -1) {
+  let queries = manifest.slice(queriesStart, queriesEnd + "</queries>".length);
+  if (!queries.includes("android.speech.RecognitionService")) {
+    queries = queries.replace("</queries>", `    <intent><action android:name="android.speech.RecognitionService" /></intent>\n  </queries>`);
+  }
+  if (!queries.includes("android.intent.action.TTS_SERVICE")) {
+    queries = queries.replace("</queries>", `    <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>\n  </queries>`);
+  }
+  manifest = manifest.slice(0, queriesStart) + queries + manifest.slice(queriesEnd + "</queries>".length);
+} else {
   const applicationTag = manifest.indexOf("<application");
   if (applicationTag === -1) throw new Error("AndroidManifest.xml does not contain an <application> element.");
-  manifest = manifest.slice(0, applicationTag) + recognitionQuery + "\n  " + manifest.slice(applicationTag);
+  const queries = `<queries>
+    <intent><action android:name="android.speech.RecognitionService" /></intent>
+    <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+  </queries>
+  `;
+  manifest = manifest.slice(0, applicationTag) + queries + manifest.slice(applicationTag);
 }
 
 await writeFile(manifestPath, manifest, "utf8");

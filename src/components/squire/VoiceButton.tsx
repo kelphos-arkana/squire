@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { Capacitor } from "@capacitor/core";
+import { SpeechRecognition as NativeSpeechRecognition } from "@capacitor-community/speech-recognition";
 import { Ear, Loader2, Mic, Square } from "lucide-react";
 import { uid, type AbilityKey, type Character } from "@/lib/character";
 import { SRD } from "@/lib/srd";
@@ -945,6 +947,85 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   };
 
   const startListening = (continuous = attentiveModeRef.current) => {
+    // Android WebViews do not consistently expose browser SpeechRecognition.
+    // Use Android's native SpeechRecognizer and runtime permission flow instead.
+    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+      void (async () => {
+        try {
+          setError("");
+          setNotice(voiceLanguage === "es-MX" ? "Comprobando permiso del micrófono…" : "Checking microphone permission…");
+          let permission = await NativeSpeechRecognition.checkPermissions();
+          if (permission.speechRecognition !== "granted") {
+            setNotice(voiceLanguage === "es-MX" ? "Solicitando permiso para usar el micrófono…" : "Requesting microphone permission…");
+            permission = await NativeSpeechRecognition.requestPermissions();
+          }
+          if (permission.speechRecognition !== "granted") throw new Error("MICROPHONE_PERMISSION_DENIED");
+          const availability = await NativeSpeechRecognition.available();
+          if (!availability.available) throw new Error("SPEECH_RECOGNITION_UNAVAILABLE");
+          setNotice(continuous
+            ? (voiceLanguage === "es-MX" ? "Modo atento activo. Di «Squire» para llamar al asistente." : "Attentive mode is active. Say “Squire” to call me.")
+            : (pendingRef.current || pendingHpRef.current || pendingAttackRef.current || pendingSpellRef.current)
+              ? (voiceLanguage === "es-MX" ? "Escuchando confirmación. Di sí o no." : "Listening for confirmation. Say yes or no.")
+              : (voiceLanguage === "es-MX" ? "Te escucho. Pregunta por tu personaje, inventario, ataques o conjuros." : "Listening. Ask about your character, inventory, attacks, or spell slots."));
+          updateState("listening");
+          const result = await NativeSpeechRecognition.start({
+            language: voiceLanguage,
+            maxResults: 1,
+            partialResults: false,
+            popup: false,
+          });
+          const transcript = result.matches?.[0]?.trim() ?? "";
+          if (!transcript) {
+            if (attentiveModeRef.current) {
+              updateState("idle");
+              startListening(true);
+            } else {
+              const message = voiceLanguage === "es-MX" ? "No escuché nada. Inténtalo de nuevo." : "I didn't hear anything. Please try again.";
+              setError(message); setNotice(message); updateState("idle");
+            }
+            return;
+          }
+          if (attentiveModeRef.current) {
+            const wakePattern = /\b(?:squire|esquire|escudero)\b/i;
+            if (!waitingForCommandRef.current && !wakePattern.test(transcript)) {
+              updateState("idle");
+              startListening(true);
+              return;
+            }
+            let command = transcript;
+            if (!waitingForCommandRef.current) {
+              command = transcript.replace(wakePattern, "").replace(/^[,.:;\s-]+/, "").trim();
+              if (!command) {
+                waitingForCommandRef.current = true;
+                updateState("idle");
+                speak(voiceLanguage === "es-MX" ? "Te escucho. ¿Qué necesitas?" : "I am listening. What do you need?");
+                return;
+              }
+            }
+            waitingForCommandRef.current = false;
+            handleTranscript(command);
+            return;
+          }
+          handleTranscript(transcript);
+        } catch (nativeError) {
+          const reason = nativeError instanceof Error ? nativeError.message : String(nativeError);
+          const message = reason.includes("MICROPHONE_PERMISSION_DENIED") || reason.toLowerCase().includes("permission")
+            ? (voiceLanguage === "es-MX"
+              ? "Squire no tiene permiso para usar el micrófono. Actívalo en Android: Ajustes → Aplicaciones → Squire → Permisos → Micrófono."
+              : "Squire doesn't have microphone permission. Enable it in Android: Settings → Apps → Squire → Permissions → Microphone.")
+            : reason.includes("SPEECH_RECOGNITION_UNAVAILABLE") || reason.toLowerCase().includes("not available")
+              ? (voiceLanguage === "es-MX" ? "Este dispositivo no tiene un servicio de reconocimiento de voz disponible. Instala o activa un servicio de voz de Android." : "This device has no available speech recognition service. Install or enable an Android speech service.")
+              : (voiceLanguage === "es-MX" ? "No se pudo iniciar el reconocimiento de voz. Revisa el servicio de voz de Android e inténtalo de nuevo." : "Speech recognition couldn't start. Check Android's speech service and try again.");
+          setError(message); setNotice(message); updateState("idle");
+          if (attentiveModeRef.current) {
+            attentiveModeRef.current = false;
+            waitingForCommandRef.current = false;
+            setAttentiveMode(false);
+          }
+        }
+      })();
+      return;
+    }
     if (!microphoneGrantedRef.current && navigator.mediaDevices?.getUserMedia) {
       if (!microphoneRequestRef.current) {
         setError("");

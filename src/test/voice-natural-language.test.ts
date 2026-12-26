@@ -143,3 +143,44 @@ describe("spoken feat questions", () => {
     expect(answerCharacterQuestion(hero, "¿Qué hace Alerta?").text).toContain("proficiency bonus");
   });
 });
+
+
+describe("expanded spoken character sheet questions", () => {
+  it("answers initiative, speed and death saving throw questions", () => {
+    const hero = character();
+    hero.sheet.initiative = "+4";
+    hero.sheet.speed = "30 ft.";
+    hero.sheet.deathSuccesses = 2;
+    hero.sheet.deathFailures = 1;
+    expect(answerCharacterQuestion(hero, "¿Cuál es mi iniciativa?").text).toContain("+4");
+    expect(answerCharacterQuestion(hero, "¿Cuál es mi velocidad?").text).toContain("30 ft.");
+    expect(answerCharacterQuestion(hero, "¿Cuántos éxitos y fallos de muerte tengo?").text).toContain("2 successes and 1 failures");
+  });
+
+  it("reports remaining hit dice when tracked", () => {
+    const hero = character();
+    hero.sheet.hitDice = "3d8";
+    hero.sheet.hitDiceRemaining = { d8: 2 };
+    expect(answerCharacterQuestion(hero, "¿Cuántos dados de golpe me quedan?").text).toContain("2 d8");
+  });
+
+  it("answers special senses and recorded defenses from character traits", () => {
+    const hero = character();
+    hero.sheet.traits = [
+      { id: "darkvision", name: "Darkvision", description: "You can see in darkness.", kind: "sense" },
+      { id: "fire-resistance", name: "Fire Resistance", description: "You resist fire damage.", kind: "resistance" },
+    ];
+    expect(answerCharacterQuestion(hero, "¿Qué sentidos especiales tengo?").text).toContain("Darkvision");
+    expect(answerCharacterQuestion(hero, "¿Qué resistencias tengo?").text).toContain("Fire Resistance");
+  });
+
+  it("lists recorded spells and explains a spell already on the character sheet", () => {
+    const hero = character();
+    hero.sheet.spellLevels[1].spells.push({
+      id: "healing-word", name: "Healing Word", description: "A creature regains hit points.",
+      damage: "1d4", damageType: "healing", rollMode: "neither",
+    });
+    expect(answerCharacterQuestion(hero, "¿Qué conjuros tengo?").text).toContain("Healing Word");
+    expect(answerCharacterQuestion(hero, "¿Qué hace el conjuro Healing Word?").text).toContain("A creature regains hit points.");
+  });
+});

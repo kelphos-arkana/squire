@@ -146,6 +146,12 @@ export function parseCharacterTrackingVoiceCommand(transcript: string): Characte
   return null;
 }
 
+export function isInitiativeRollCommand(transcript: string): boolean {
+  const q = normalize(transcript);
+  return /^(?:please )?(?:roll|make|do|tira|tirar|lanza|lanzar|haz|hazme|realiza|realizar) (?:a |an |una |la )?(?:(?:initiative|iniciativa)(?: check| roll| throw| tirada)?|(?:tirada|prueba) de iniciativa)$/.test(q)
+    || /^(?:initiative|iniciativa) roll$/.test(q);
+}
+
 export type SimpleDiceCommand = { formula: string; count: number; sides: number };
 
 export function parseSimpleDiceCommand(transcript: string): SimpleDiceCommand | null {

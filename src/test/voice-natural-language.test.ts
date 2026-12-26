@@ -97,6 +97,7 @@ describe("standalone spoken dice rolls in Spanish", () => {
     ["Tira cuatro dados de ocho caras", "4d8"],
     ["Lanza dos dados de veinte", "2d20"],
     ["Tira d100", "1d100"],
+    ["Tira un dado de veinte caras", "1d20"],
     ["Lanza 3d6+2", "3d6+2"],
   ])("recognizes %s", (transcript, formula) => {
     expect(parseSimpleDiceCommand(transcript)?.formula).toBe(formula);

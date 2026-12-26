@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newCharacter } from "@/lib/character";
-import { answerCharacterQuestion, parseAbilityRollCommand, parseSkillCommand, parseSimpleDiceCommand, parseSpellCommand, parseCharacterTrackingVoiceCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, parseAbilityRollCommand, parseSkillCommand, parseSimpleDiceCommand, parseSpellCommand, parseCharacterTrackingVoiceCommand, parseHitPointCommand } from "@/lib/voice-assistant";
 
 function character() {
   const result = newCharacter({ name: "Test", image: "" });
@@ -225,5 +225,19 @@ describe("spoken inspiration and death-save tracking", () => {
     ["Recupera inspiración", { kind: "inspiration", operation: "restore" }],
   ] as const)("recognizes %s", (transcript, expected) => {
     expect(parseCharacterTrackingVoiceCommand(transcript)).toEqual(expected);
+  });
+});
+
+
+describe("spoken temporary hit point commands", () => {
+  it.each([
+    ["Gain 5 temporary hit points", "temporary", 5],
+    ["Receive 3 temp hit points", "temporary", 3],
+    ["Gana 5 puntos de golpe temporales", "temporary", 5],
+    ["Pon 7 puntos temporales", "temporary", 7],
+    ["Cura 4 puntos de golpe", "heal", 4],
+    ["Recibo 6 de daño", "damage", 6],
+  ] as const)("recognizes %s", (transcript, operation, amount) => {
+    expect(parseHitPointCommand(transcript)).toEqual({ operation, amount });
   });
 });

@@ -735,7 +735,6 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
     if (spellManagementCommand) {
       const allSpells = character.sheet.spellLevels.flatMap((level, index) => level.spells.map((spell) => ({ spell, level: index })));
       const normalizeName = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-      const requested = normalizeName(spellManagementCommand.name);
       const matches = allSpells.filter(({ spell }) => voiceSpellNameMatches(spell.name, spellManagementCommand.name));
       if (spellManagementCommand.action === "add") {
         const catalogMatches = SRD.filter((entry) => entry.category === "spell" && entry.spell

@@ -8,8 +8,8 @@ describe("spoken character status commands", () => {
   });
 
   it("adds and removes named conditions", () => {
-    expect(parseCharacterStatusVoiceCommand("Add poisoned")).toEqual({ kind: "condition", operation: "add", name: "poisoned" });
-    expect(parseCharacterStatusVoiceCommand("Quita frightened")).toEqual({ kind: "condition", operation: "remove", name: "frightened" });
+    expect(parseCharacterStatusVoiceCommand("Add poisoned")).toEqual({ kind: "condition", operation: "add", name: "Poisoned" });
+    expect(parseCharacterStatusVoiceCommand("Quita frightened")).toEqual({ kind: "condition", operation: "remove", name: "Frightened" });
   });
 
   it("reads and changes exhaustion from zero through six", () => {

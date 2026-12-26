@@ -875,7 +875,7 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         petrified: "petrificado", poisoned: "envenenado", prone: "derribado", restrained: "restringido",
         stunned: "aturdido", unconscious: "inconsciente",
       };
-      const conditionLabel = (name: string) => voiceLanguage === "es-MX" ? (conditionLabelsEs[name] ?? name) : name;
+      const conditionLabel = (name: string) => voiceLanguage === "es-MX" ? (conditionLabelsEs[name.toLowerCase()] ?? name) : name;
       if (statusCommand.kind === "conditions") {
         const current = sheet.activeConditions ?? [];
         const message = current.length ? "Your active conditions are: " + current.map(conditionLabel).join(", ") + "." : "You have no active conditions.";

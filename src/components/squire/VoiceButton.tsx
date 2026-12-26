@@ -765,9 +765,25 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
         const synced = synchronizeClassResources(character);
         const resources = synced.sheet.classResources ?? [];
         const requested = featureCommand.name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+        const resourceAliases: Record<string, string[]> = {
+          "bardic inspiration": ["bardic inspiration", "inspiracion bardica", "inspiraciones bardicas"],
+          "wild shape": ["wild shape", "forma salvaje", "formas salvajes"],
+          "channel divinity": ["channel divinity", "canalizar divinidad", "canalizacion divina"],
+          "second wind": ["second wind", "segundo aliento"],
+          "action surge": ["action surge", "accion subita", "oleada de accion"],
+          "ki points": ["ki points", "puntos de ki"],
+          "lay on hands": ["lay on hands", "imposicion de manos"],
+          "arcane recovery": ["arcane recovery", "recuperacion arcana"],
+          "sorcery points": ["sorcery points", "puntos de hechiceria"],
+          "natural recovery": ["natural recovery", "recuperacion natural"],
+          "stroke of luck": ["stroke of luck", "golpe de suerte"],
+          "indomitable": ["indomitable", "indomable"],
+          "rage": ["rage", "furia", "rabia"],
+        };
         const matchingResources = resources.filter((resource) => {
           const name = resource.name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
-          return name === requested || name.includes(requested) || requested.includes(name);
+          const aliases = resourceAliases[name] ?? [name];
+          return aliases.some((alias) => alias === requested || alias.includes(requested) || requested.includes(alias));
         });
         if (matchingResources.length === 1) {
           const resource = matchingResources[0];

@@ -1,4 +1,5 @@
 name: Squire Android APK
+# Build current main on workflow changes and explicit dispatch.
 
 on:
   workflow_dispatch:

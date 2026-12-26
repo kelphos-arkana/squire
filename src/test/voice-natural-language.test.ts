@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newCharacter } from "@/lib/character";
-import { answerCharacterQuestion, parseAbilityRollCommand, parseSkillCommand, parseSimpleDiceCommand, parseSpellCommand, parseCharacterTrackingVoiceCommand, parseHitPointCommand, isInitiativeRollCommand, isDeathSaveRollCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, parseCharacterStatusVoiceCommand, parseSpellManagementVoiceCommand, parseClassChoiceVoiceCommand, parseAbilityRollCommand, parseSkillCommand, parseSimpleDiceCommand, parseSpellCommand, parseCharacterTrackingVoiceCommand, parseHitPointCommand, isInitiativeRollCommand, isDeathSaveRollCommand } from "@/lib/voice-assistant";
 
 function character() {
   const result = newCharacter({ name: "Test", image: "" });
@@ -122,6 +122,31 @@ describe("spoken spell casting in Spanish", () => {
     });
     expect(parseSpellCommand(hero, "Lanza Curar heridas")?.spellName).toBe("Curar heridas");
   });
+});
+
+describe("spoken condition management", () => {
+  it.each([
+    ["Agrega envenenado", { kind: "condition", operation: "add", name: "poisoned" }],
+    ["Quita cegado", { kind: "condition", operation: "remove", name: "blinded" }],
+    ["Aplica derribado", { kind: "condition", operation: "add", name: "prone" }],
+    ["Remove frightened", { kind: "condition", operation: "remove", name: "frightened" }],
+  ] as const)("recognizes %s", (transcript, expected) => expect(parseCharacterStatusVoiceCommand(transcript)).toEqual(expected));
+});
+describe("spoken spell management", () => {
+  it.each([
+    ["Prepara Curar heridas", { action: "prepare", name: "curar heridas" }],
+    ["Deja de preparar Bola de fuego", { action: "unprepare", name: "bola de fuego" }],
+    ["Agrega Escudo", { action: "add", name: "escudo" }],
+    ["Olvida Invisibilidad", { action: "remove", name: "invisibilidad" }],
+  ] as const)("recognizes %s", (transcript, expected) => expect(parseSpellManagementVoiceCommand(transcript)).toEqual(expected));
+});
+describe("spoken class choice management", () => {
+  it.each([
+    ["Elige Archery", { action: "add", category: "fighting-style", name: "Archery" }],
+    ["Agrega Quickened Spell", { action: "add", category: "metamagic", name: "Quickened Spell" }],
+    ["Quita Armor of Shadows", { action: "remove", category: "invocation", name: "Armor Of Shadows" }],
+    ["Activa Armor of Shadows", { action: "activate", category: "invocation", name: "Armor Of Shadows" }],
+  ] as const)("recognizes %s", (transcript, expected) => expect(parseClassChoiceVoiceCommand(transcript)).toEqual(expected));
 });
 
 describe("spoken feat questions", () => {

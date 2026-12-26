@@ -126,11 +126,12 @@ describe("spoken spell casting in Spanish", () => {
 
 describe("spoken condition management", () => {
   it.each([
-    ["Agrega envenenado", { kind: "condition", operation: "add", name: "poisoned" }],
+    ["Agrega envenenado", { kind: "condition", operation: "add", name: "Poisoned" }],
     ["Agrega la condición de envenenado", { kind: "condition", operation: "add", name: "poisoned" }],
-    ["Quita cegado", { kind: "condition", operation: "remove", name: "blinded" }],
-    ["Aplica derribado", { kind: "condition", operation: "add", name: "prone" }],
-    ["Remove frightened", { kind: "condition", operation: "remove", name: "frightened" }],
+    ["Quita cegado", { kind: "condition", operation: "remove", name: "Blinded" }],
+    ["Aplica derribado", { kind: "condition", operation: "add", name: "Prone" }],
+    ["Activa acelerado", { kind: "condition", operation: "add", name: "Hasted" }],
+    ["Remove frightened", { kind: "condition", operation: "remove", name: "Frightened" }],
   ] as const)("recognizes %s", (transcript, expected) => expect(parseCharacterStatusVoiceCommand(transcript)).toEqual(expected));
 });
 describe("spoken spell aliases", () => {

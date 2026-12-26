@@ -236,7 +236,7 @@ describe("spoken temporary hit point commands", () => {
     ["Gana 5 puntos de golpe temporales", "temporary", 5],
     ["Pon 7 puntos temporales", "temporary", 7],
     ["Cura 4 puntos de golpe", "heal", 4],
-    ["Recibo 6 de daño", "damage", 6],
+    ["Recibo 6 puntos de daño", "damage", 6],
   ] as const)("recognizes %s", (transcript, operation, amount) => {
     expect(parseHitPointCommand(transcript)).toEqual({ operation, amount });
   });

@@ -81,15 +81,32 @@ export type CharacterStatusVoiceCommand =
   | { kind: "endConcentration" }
   | { kind: "setConcentration"; spell: string };
 
-const voiceConditions = ["blinded", "charmed", "deafened", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"];
+const voiceConditionAliases: Record<string, string> = {
+  blinded: "blinded", ciego: "blinded", cegado: "blinded",
+  charmed: "charmed", hechizado: "charmed", encantado: "charmed",
+  deafened: "deafened", ensordecido: "deafened", sordo: "deafened",
+  frightened: "frightened", asustado: "frightened", aterrado: "frightened",
+  grappled: "grappled", apresado: "grappled", agarrado: "grappled",
+  incapacitated: "incapacitated", incapacitado: "incapacitated",
+  invisible: "invisible", invisibilidad: "invisible",
+  paralyzed: "paralyzed", paralizado: "paralyzed",
+  petrified: "petrified", petrificado: "petrified",
+  poisoned: "poisoned", envenenado: "poisoned", intoxicado: "poisoned",
+  prone: "prone", derribado: "prone", tumbado: "prone", caido: "prone",
+  restrained: "restrained", restringido: "restrained", inmovilizado: "restrained",
+  stunned: "stunned", aturdido: "stunned",
+  unconscious: "unconscious", inconsciente: "unconscious",
+};
+const voiceConditions = [...new Set(Object.values(voiceConditionAliases))];
 
 export function parseCharacterStatusVoiceCommand(transcript: string): CharacterStatusVoiceCommand | null {
   const q = normalize(transcript).replace(/^(please|can you|could you|por favor)\s+/, "");
   if (/^(what are|show|list|tell me|cuales son|muestra|dime)\s+(my |the )?(active )?(conditions|condition|estados|condiciones)$/.test(q)
     || /^(what conditions am i under|what is my condition|que condiciones tengo|cuales son mis condiciones)$/.test(q)) return { kind: "conditions" };
-  const conditionMatch = q.match(/^(?:add|apply|gain|remove|clear|end|quita|quitar|agrega|agregar|anade|anadir|elimina|eliminar)\s+(?:the |condition |la condicion |condicion )?(.+?)$/);
+  const conditionMatch = q.match(/^(?:add|apply|gain|remove|clear|end|quita|quitar|agrega|agregar|anade|anadir|elimina|eliminar|aplica|aplicar)\\s+(?:(?:the|my|condition|la|mi|condicion)\\s+)?(.+?)$/);
   if (conditionMatch) {
-    const name = voiceConditions.find(item => item === conditionMatch[1].replace(/^(?:condition|condicion)\s+/, ""));
+    const requested = conditionMatch[1].replace(/^(?:condition|condicion)\\s+/, "").trim();
+    const name = voiceConditionAliases[requested];
     if (name) return { kind: "condition", operation: /^(remove|clear|end|quita|quitar|elimina|eliminar)$/.test(q.split(" ")[0]) ? "remove" : "add", name };
   }
   if (/^(what is my exhaustion|what is my exhaustion level|exhaustion level|cuanta exhaustion tengo|que nivel de agotamiento tengo|cual es mi agotamiento)$/.test(q)) return { kind: "exhaustion" };
@@ -502,6 +519,54 @@ export function parseSpellCommand(character: Character, transcript: string): Spe
     requestedPactSlot,
     ...(metamagicName ? { metamagicName } : {}),
   } : null;
+}
+
+
+export type SpellManagementVoiceCommand = { action: "add" | "prepare" | "unprepare" | "remove"; name: string };
+export function parseSpellManagementVoiceCommand(transcript: string): SpellManagementVoiceCommand | null {
+  const q = normalize(transcript).replace(/^(?:please|por favor)\\s+/, "");
+  const patterns: [SpellManagementVoiceCommand["action"], RegExp][] = [
+    ["unprepare", /^(?:unprepare|stop preparing|remove from prepared|deja de preparar|no prepares|desprepara|quita de preparados)\\s+(.+?)$/],
+    ["prepare", /^(?:prepare|prepara|preparar)\\s+(.+?)$/],
+    ["add", /^(?:add|learn|record|agrega|anade|aprende|registra|anadir)\\s+(.+?)$/],
+    ["remove", /^(?:remove|forget|delete|quita|elimina|olvida|retira)\\s+(.+?)$/],
+  ];
+  for (const [action, pattern] of patterns) {
+    const match = q.match(pattern);
+    if (match?.[1]) return { action, name: match[1].replace(/^(?:the|my|a|an|el|la|mi)\\s+/, "").trim() };
+  }
+  return null;
+}
+export type ClassChoiceVoiceCommand =
+  | { action: "add" | "remove" | "activate" | "deactivate"; category: "fighting-style" | "metamagic" | "pact-boon" | "invocation"; name: string }
+  | { action: "list" };
+const voiceClassChoices: Record<string, ClassChoiceVoiceCommand["category"]> = {
+  archery: "fighting-style", defense: "fighting-style", dueling: "fighting-style",
+  "great weapon fighting": "fighting-style", protection: "fighting-style", "two weapon fighting": "fighting-style",
+  "careful spell": "metamagic", "distant spell": "metamagic", "empowered spell": "metamagic",
+  "extended spell": "metamagic", "heightened spell": "metamagic", "quickened spell": "metamagic",
+  "subtle spell": "metamagic", "twinned spell": "metamagic",
+  "pact of the chain": "pact-boon", "pact of the blade": "pact-boon", "pact of the tome": "pact-boon",
+  "agonizing blast": "invocation", "armor of shadows": "invocation", "beast speech": "invocation",
+  "beguiling influence": "invocation", "book of ancient secrets": "invocation", "devil's sight": "invocation",
+  "eldritch sight": "invocation", "eldritch spear": "invocation", "eyes of the rune keeper": "invocation",
+  "fiendish vigor": "invocation", "mask of many faces": "invocation", "misty visions": "invocation",
+  "repelling blast": "invocation", "thirsting blade": "invocation", "voice of the chain master": "invocation",
+  "whispers of the grave": "invocation",
+};
+export function parseClassChoiceVoiceCommand(transcript: string): ClassChoiceVoiceCommand | null {
+  const q = normalize(transcript);
+  if (/^(?:what|which|show|list|que|cuales|muestra|lista)\\s+(?:are |my |mis |tengo )?(?:class choices|class options|choices|options|opciones de clase|elecciones de clase)$/.test(q)
+    || /^(?:que opciones de clase tengo|muestra mis elecciones de clase)$/.test(q)) return { action: "list" };
+  const match = q.match(/^(add|choose|select|remove|delete|activate|turn on|deactivate|turn off|agrega|anade|elige|selecciona|quita|elimina|activa|activar|desactiva|desactivar)\\s+(?:(?:fighting style|metamagic|pact boon|invocation|estilo de combate|metamagia|don|invocacion)\\s+)?(.+?)$/);
+  if (!match?.[2]) return null;
+  const requested = match[2].trim();
+  const name = Object.keys(voiceClassChoices).find((candidate) => candidate === requested || candidate.replace(/'/g, "") === requested);
+  if (!name) return null;
+  const action = /^(remove|delete|quita|elimina)$/.test(match[1]) ? "remove"
+    : /^(activate|turn on|activa|activar)$/.test(match[1]) ? "activate"
+    : /^(deactivate|turn off|desactiva|desactivar)$/.test(match[1]) ? "deactivate" : "add";
+  return { action, category: voiceClassChoices[name], name: name.replace(/\\b\\w/g, (letter) => letter.toUpperCase()) };
 }
 
 export function isDamageRollCommand(transcript: string): boolean {

@@ -542,8 +542,8 @@ export function parseSpellManagementVoiceCommand(transcript: string): SpellManag
   const patterns: [SpellManagementVoiceCommand["action"], RegExp][] = [
     ["unprepare", /^(?:unprepare|stop preparing|remove from prepared|deja de preparar|no prepares|desprepara|quita de preparados)\s+(.+?)$/],
     ["prepare", /^(?:prepare|prepara|preparar)\s+(.+?)$/],
-    ["add", /^(?:add|learn|record|agrega|anade|aprende|registra|anadir)\s+(.+?)$/],
-    ["remove", /^(?:remove|forget|delete|quita|elimina|olvida|retira)\s+(.+?)$/],
+    ["add", /^(?:add (?:the )?spell|learn|record|aprende|registra|agrega (?:el )?(?:hechizo|conjuro)|anade (?:el )?(?:hechizo|conjuro))\s+(.+?)$/],
+    ["remove", /^(?:remove (?:the )?spell|delete (?:the )?spell|forget|olvida|retira (?:el )?(?:hechizo|conjuro)|quita (?:el )?(?:hechizo|conjuro)|elimina (?:el )?(?:hechizo|conjuro))\s+(.+?)$/],
   ];
   for (const [action, pattern] of patterns) {
     const match = q.match(pattern);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newCharacter } from "@/lib/character";
-import { answerCharacterQuestion, parseCharacterStatusVoiceCommand, parseSpellManagementVoiceCommand, parseClassChoiceVoiceCommand, parseAbilityRollCommand, parseSkillCommand, parseSimpleDiceCommand, parseSpellCommand, parseCharacterTrackingVoiceCommand, parseHitPointCommand, isInitiativeRollCommand, isDeathSaveRollCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, parseCharacterStatusVoiceCommand, parseSpellManagementVoiceCommand, parseClassChoiceVoiceCommand, voiceSpellNameMatches, parseAbilityRollCommand, parseSkillCommand, parseSimpleDiceCommand, parseSpellCommand, parseCharacterTrackingVoiceCommand, parseHitPointCommand, isInitiativeRollCommand, isDeathSaveRollCommand } from "@/lib/voice-assistant";
 
 function character() {
   const result = newCharacter({ name: "Test", image: "" });
@@ -132,6 +132,14 @@ describe("spoken condition management", () => {
     ["Remove frightened", { kind: "condition", operation: "remove", name: "frightened" }],
   ] as const)("recognizes %s", (transcript, expected) => expect(parseCharacterStatusVoiceCommand(transcript)).toEqual(expected));
 });
+describe("spoken spell aliases", () => {
+  it("matches Spanish names to official spell names", () => {
+    expect(voiceSpellNameMatches("Shield", "Escudo")).toBe(true);
+    expect(voiceSpellNameMatches("Fireball", "Bola de fuego")).toBe(true);
+    expect(voiceSpellNameMatches("Curar heridas", "Curar heridas")).toBe(true);
+  });
+});
+
 describe("spoken spell management", () => {
   it.each([
     ["Prepara Curar heridas", { action: "prepare", name: "curar heridas" }],

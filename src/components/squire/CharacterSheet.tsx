@@ -164,12 +164,6 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       <Section title="Status">
         <AdvancedCharacterTools character={character} onChange={onChange} />
         <Grid>
-          {txt("hpCurrent", "Current hit points")}
-          {txt("hpMax", "Maximum hit points")}
-          {txt("hpTemp", "Temporary hit points")}
-          {txt("ac", "Armor class")}
-          {txt("speed", "Speed")}
-          {txt("initiative", "Initiative")}
           <div className="flex min-w-0 flex-col gap-1">
             <span className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Hit Dice</span>
             {character.classes.length > 0 ? (
@@ -296,11 +290,6 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
             <Button type="button" variant="outline" className="squire-btn min-h-12 w-full" onClick={() => setRestDialog(null)}>Cancel</Button>
           </DialogContent>
         </Dialog>
-        <fieldset className="mt-4 border border-foreground p-3">
-          <legend className="px-1 font-display text-lg font-semibold">Death saving throws</legend>
-          <DeathRow label="Successes" value={s.deathSuccesses} onChange={(deathSuccesses) => set({ deathSuccesses })} />
-          <DeathRow label="Failures" value={s.deathFailures} onChange={(deathFailures) => set({ deathFailures })} />
-        </fieldset>
         <StatisticsConfiguration character={character} onChange={onChange} kind="status" />
         <StatisticsConfiguration character={character} onChange={onChange} kind="modifiers" />
       </Section>
@@ -330,6 +319,19 @@ export function CharacterSheet({ character, onChange }: { character: Character; 
       </Section>
 
       <Section title="Combat">
+        <Grid>
+          {txt("hpCurrent", "Current hit points")}
+          {txt("hpMax", "Maximum hit points")}
+          {txt("hpTemp", "Temporary hit points")}
+          {txt("ac", "Armor class")}
+          {txt("speed", "Speed")}
+          {txt("initiative", "Initiative")}
+        </Grid>
+        <fieldset className="mt-4 border border-foreground p-3">
+          <legend className="px-1 font-display text-lg font-semibold">Death saving throws</legend>
+          <DeathRow label="Successes" value={s.deathSuccesses} onChange={(deathSuccesses) => set({ deathSuccesses })} />
+          <DeathRow label="Failures" value={s.deathFailures} onChange={(deathFailures) => set({ deathFailures })} />
+        </fieldset>
         <ManagedActions actions={s.attacks.map(fromAttack)}
           getAttackBonus={(action) => fightingStyleEffectsForAction(action).attackBonus}
           getDamageBonus={(action) => {

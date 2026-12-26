@@ -67,16 +67,16 @@ export function EditableList<T extends { id: string }>({ items, onChange, make, 
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0 flex-1">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:flex sm:flex-wrap sm:justify-between">
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                     {details && details(t, i) ? (
-                      <button type="button" onClick={() => setSelectedDetails({ title: itemLabel(t, i), content: details(t, i) })} className="text-left font-semibold underline decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      <button type="button" onClick={() => setSelectedDetails({ title: itemLabel(t, i), content: details(t, i) })} className="min-w-0 break-words text-left font-semibold underline decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                         {itemLabel(t, i)}
                       </button>
-                    ) : <div className="font-semibold">{itemLabel(t, i)}</div>}
-                    {summary && <div className="mt-1 text-sm text-muted-foreground">{summary(t, i)}</div>}
+                    ) : <div className="min-w-0 break-words font-semibold">{itemLabel(t, i)}</div>}
+                    {summary && <div className="text-sm text-muted-foreground">{summary(t, i)}</div>}
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
                     {renderActions?.(t, i)}
                     <button type="button" onClick={() => toggleEditing(t.id)} className="squire-btn">
                       Edit<span className="sr-only"> {itemLabel(t, i)}</span>

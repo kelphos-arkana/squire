@@ -47,6 +47,8 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
   const longPressTriggeredRef = useRef(false);
   const { language: voiceLanguage } = useAppLanguage();
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const microphoneGrantedRef = useRef(false);
+  const microphoneRequestRef = useRef<Promise<MediaStream> | null>(null);
   const stateRef = useRef<VoiceState>("idle");
   const pendingRef = useRef<InventoryCommand | null>(null);
   const pendingBackpackCategoryRef = useRef(false);
@@ -951,6 +953,29 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       return;
     }
     if (!("speechSynthesis" in window)) setError("Speech output is not available in this browser.");
+    if (!microphoneGrantedRef.current && navigator.mediaDevices?.getUserMedia) {
+      if (!microphoneRequestRef.current) {
+        setError("");
+        setNotice(voiceLanguage === "es-MX" ? "Solicitando permiso para usar el micrófono…" : "Requesting microphone permission…");
+        microphoneRequestRef.current = navigator.mediaDevices.getUserMedia({ audio: true });
+        void microphoneRequestRef.current.then((stream) => {
+          stream.getTracks().forEach((track) => track.stop());
+          microphoneGrantedRef.current = true;
+          microphoneRequestRef.current = null;
+          startListening(continuous);
+        }).catch((permissionError: unknown) => {
+          microphoneRequestRef.current = null;
+          const errorName = permissionError instanceof DOMException ? permissionError.name : "";
+          const message = errorName === "NotFoundError"
+            ? (voiceLanguage === "es-MX" ? "No se encontró un micrófono disponible en este dispositivo." : "No microphone was found on this device.")
+            : (voiceLanguage === "es-MX" ? "No se concedió el permiso del micrófono. Permite que Squire lo use en los ajustes de Android." : "Microphone permission was not granted. Allow Squire to use it in Android settings.");
+          setError(message);
+          setNotice(message);
+          updateState("idle");
+        });
+      }
+      return;
+    }
     setError("");
     setNotice(continuous
       ? (voiceLanguage === "es-MX" ? "Modo atento activo. Di «Squire» para llamar al asistente." : "Attentive mode is active. Say “Squire” to call me.")

@@ -64,7 +64,7 @@ export function ClassFeatures({ character, onChange }: { character: Character; o
         {!selectedEligibility.eligible && <p className="text-sm text-destructive" role="status">{selectedEligibility.reason}</p>}
         {selectedDescription && <p className="text-sm text-muted-foreground">{selectedDescription}</p>}
         {choiceNotice && <p className="text-sm" role="status" aria-live="polite">{choiceNotice}</p>}
-        {choices.length ? <ul className="flex flex-col gap-2">{choices.map((choice) => <li key={choice.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
+        {choices.length ? <ul className="flex flex-col gap-2">{choices.map((choice) => <li key={choice.id} className="flex flex-col gap-3 border-t border-border pt-2 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1"><strong>{choice.name}</strong><p className="text-xs text-muted-foreground">{choice.category}</p>{(choice.description || (choice.category === "invocation" ? eldritchInvocationDescription(choice.name) : "")) && <p className="mt-1 text-sm text-muted-foreground">{choice.description || eldritchInvocationDescription(choice.name)}</p>}
             {choice.category === "invocation" && choice.name.toLowerCase() === "armor of shadows" && <div className="mt-2 flex flex-col items-start gap-1">
               <Button type="button" variant="outline" className="squire-btn h-auto" disabled={Boolean(character.statistics?.armor?.itemId)} onClick={() => onChange({ ...character, sheet: { ...character.sheet, mageArmorActive: character.sheet.mageArmorActive !== true } })}>{character.sheet.mageArmorActive ? "Deactivate Mage Armor" : "Activate Mage Armor"}</Button>
@@ -79,14 +79,14 @@ export function ClassFeatures({ character, onChange }: { character: Character; o
       <ul className="flex flex-col gap-3">
         {features.map((feature) => (
           <li key={feature.id} className="border border-border p-3">
-            <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 flex-1">
                 <strong>{feature.name || "Unnamed feature"}</strong>
                 <p className="text-xs uppercase text-muted-foreground">{feature.source} {feature.activation ? " · " + feature.activation : ""}</p>
                 {feature.description && <p className="mt-2 whitespace-pre-wrap text-sm">{feature.description}</p>}
                 {feature.usesMax > 0 && <p className="mt-2 text-sm font-semibold">Uses: {feature.usesCurrent} / {feature.usesMax} · {feature.recharge === "short" ? "Short rest" : feature.recharge === "long" ? "Long rest" : "Manual recovery"}</p>}
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {feature.usesMax > 0 && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={feature.usesCurrent <= 0} onClick={() => update({ ...feature, usesCurrent: Math.max(0, feature.usesCurrent - 1) })}>Use</Button>}
                 {feature.usesMax > 0 && <Button type="button" variant="outline" className="squire-btn h-auto" disabled={feature.usesCurrent >= feature.usesMax} onClick={() => update({ ...feature, usesCurrent: Math.min(feature.usesMax, feature.usesCurrent + 1) })}>Restore 1</Button>}
                 <Button type="button" variant="outline" className="squire-btn h-auto" onClick={() => setDraft({ ...feature })}>Edit</Button>

@@ -21,7 +21,7 @@ type Preferences = {
 };
 
 const defaults: Preferences = {
-  darkMode: false,
+  darkMode: true,
   colorVision: "standard",
   lowVision: false,
   reducedMobility: false,
@@ -37,6 +37,7 @@ const defaults: Preferences = {
 };
 
 const STORAGE_KEY = "squire-accessibility-preferences";
+const DARK_MODE_MIGRATION_KEY = "squire-dark-mode-default-v2";
 
 function applyPreferences(p: Preferences) {
   const root = document.documentElement;
@@ -92,7 +93,16 @@ export function AccessibilitySettings({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) setPreferences({ ...defaults, ...JSON.parse(saved) });
+      if (saved) {
+        const parsed = { ...defaults, ...JSON.parse(saved) } as Preferences;
+        if (localStorage.getItem(DARK_MODE_MIGRATION_KEY) !== "true") {
+          parsed.darkMode = true;
+          localStorage.setItem(DARK_MODE_MIGRATION_KEY, "true");
+        }
+        setPreferences(parsed);
+      } else {
+        localStorage.setItem(DARK_MODE_MIGRATION_KEY, "true");
+      }
     } catch {
       // Invalid or unavailable local preferences should never prevent the sheet from opening.
     }

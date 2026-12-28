@@ -55,8 +55,10 @@ export function EditableList<T extends { id: string }>({ items, onChange, make, 
       <ul className="flex flex-col gap-3">
         {items.map((t, i) => {
           const isEditing = editing.includes(t.id);
+          const label = itemLabel(t, i);
+          const isLongInventoryName = layout === "inventory" && label.trim().length > 24;
           return (
-            <li key={t.id} className="border border-foreground p-3">
+            <li key={t.id} className={`border border-foreground p-3 ${isLongInventoryName ? "py-4" : ""}`}>
               {isEditing ? (
                 <div className="flex flex-col gap-3">
                   {render(t, (patch) => onChange(items.map((x) => (x.id === t.id ? { ...x, ...patch } : x))))}
@@ -68,16 +70,20 @@ export function EditableList<T extends { id: string }>({ items, onChange, make, 
                   </div>
                 </div>
               ) : (
-                <div className={layout === "inventory" ? "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2" : "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:flex sm:flex-wrap sm:justify-between"}>
-                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                <div className={isLongInventoryName
+                  ? "grid min-w-0 grid-cols-1 gap-y-3"
+                  : layout === "inventory"
+                    ? "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2"
+                    : "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:flex sm:flex-wrap sm:justify-between"}>
+                  <div className={isLongInventoryName ? "flex min-w-0 flex-col items-start gap-y-1" : "flex min-w-0 flex-wrap items-baseline gap-x-2"}>
                     {details && details(t, i) ? (
-                      <button type="button" onClick={() => setSelectedDetails({ title: itemLabel(t, i), content: details(t, i) })} className="min-w-0 break-words text-left font-semibold underline decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                        {itemLabel(t, i)}
+                      <button type="button" onClick={() => setSelectedDetails({ title: label, content: details(t, i) })} className={`min-w-0 text-left font-semibold underline decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isLongInventoryName ? "whitespace-normal break-normal" : "break-words"}`}>
+                        {label}
                       </button>
-                    ) : <div className="min-w-0 break-words font-semibold">{itemLabel(t, i)}</div>}
-                    {summary && <div className={`text-sm text-muted-foreground ${layout === "inventory" ? "whitespace-nowrap" : ""}`}>{summary(t, i)}</div>}
+                    ) : <div className={`min-w-0 font-semibold ${isLongInventoryName ? "whitespace-normal break-normal" : "break-words"}`}>{label}</div>}
+                    {summary && <div className={`text-sm text-muted-foreground ${layout === "inventory" && !isLongInventoryName ? "whitespace-nowrap" : ""}`}>{summary(t, i)}</div>}
                   </div>
-                  <div className={`flex min-w-0 flex-wrap items-center justify-end gap-2 ${layout === "inventory" ? "squire-inventory-actions" : ""}`}>
+                  <div className={`flex min-w-0 flex-wrap items-center gap-2 ${isLongInventoryName ? "justify-start" : "justify-end"} ${layout === "inventory" ? "squire-inventory-actions" : ""}`}>
                     {renderActions?.(t, i)}
                     <button type="button" onClick={() => toggleEditing(t.id)} className="squire-btn">
                       Edit<span className="sr-only"> {itemLabel(t, i)}</span>

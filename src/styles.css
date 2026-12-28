@@ -240,6 +240,12 @@ html[data-control-size="extra"] select,
 html[data-control-size="extra"] textarea {
   min-height: 4.25rem;
 }
+
+/* Larger-control preferences must not shrink components that already define larger touch targets. */
+html[data-control-size="large"] button[class~="min-h-16"] { min-height: 4rem; }
+html[data-control-size="large"] button[class~="min-h-20"] { min-height: 5rem; }
+html[data-control-size="extra"] button[class~="min-h-16"] { min-height: 4.5rem; }
+html[data-control-size="extra"] button[class~="min-h-20"] { min-height: 5.5rem; }
 html[data-control-size="large"] input[type="checkbox"],
 html[data-control-size="large"] input[type="radio"] { width: 1.5rem; height: 1.5rem; }
 html[data-control-size="extra"] input[type="checkbox"],

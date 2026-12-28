@@ -46,4 +46,42 @@ describe("character storage warnings", () => {
     characterStore.upsert(newCharacter({ name: "Mira", image: "" }));
     expect(characterStore.getStorageWarning()).toMatchObject({ kind: "unavailable" });
   });
+
+  it("loads healthy characters while preserving and skipping a damaged record", async () => {
+    const { newCharacter } = await import("@/lib/character");
+    const healthy = newCharacter({ name: "Mira", image: "" });
+    const damaged = { ...newCharacter({ name: "Broken", image: "" }), sheet: { ...newCharacter({ name: "Broken", image: "" }).sheet, items: [null] } };
+    const original = JSON.stringify([healthy, damaged]);
+    const getItem = vi.fn(() => original);
+    const setItem = vi.fn();
+    vi.stubGlobal("localStorage", { getItem, setItem });
+
+    vi.resetModules();
+    const { characterStore } = await import("@/lib/character");
+    expect(characterStore.getAll().map((character) => character.name)).toEqual(["Mira"]);
+    expect(characterStore.getStorageWarning()).toMatchObject({
+      kind: "corrupt",
+      recoveryData: original,
+      message: expect.stringContaining("skipped 1"),
+    });
+
+    characterStore.upsert(newCharacter({ name: "New hero", image: "" }));
+    expect(setItem).not.toHaveBeenCalled();
+    expect(getItem).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips a malformed character without discarding other valid records", async () => {
+    const { newCharacter } = await import("@/lib/character");
+    const first = newCharacter({ name: "Arin", image: "" });
+    const second = newCharacter({ name: "Bela", image: "" });
+    const malformed = { ...newCharacter({ name: "Damaged", image: "" }), sheet: null };
+    const raw = JSON.stringify([first, malformed, second]);
+    vi.stubGlobal("localStorage", { getItem: vi.fn(() => raw), setItem: vi.fn() });
+
+    vi.resetModules();
+    const { characterStore } = await import("@/lib/character");
+    expect(characterStore.getAll().map((character) => character.name)).toEqual(["Arin", "Bela"]);
+    expect(characterStore.getStorageWarning()).toMatchObject({ kind: "corrupt", recoveryData: raw });
+  });
+
 });

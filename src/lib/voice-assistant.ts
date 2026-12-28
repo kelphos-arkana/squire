@@ -230,6 +230,8 @@ function findItem(items: Item[], query: string): Item | undefined {
 }
 
 export function parseInventoryCommand(character: Character, transcript: string): InventoryCommand | null {
+  // Damage/healing phrases must never be interpreted as item changes.
+  if (parseHitPointCommand(transcript)) return null;
   let query = normalize(transcript).replace(/^(please|can you|could you)\s+/, "");
 
   // Natural ways of describing inventory changes. "I got" adds; "I used" removes.
@@ -687,7 +689,7 @@ export function parseAttackCommand(character: Character, transcript: string): At
 export function parseHitPointCommand(transcript: string): HitPointCommand | null {
   const query = normalize(transcript);
   const temporaryMatch = query.match(/^(?:gain|receive|set|add|gana|ganar|obtiene|obtener|obten|recibe|recibir|agrega|agregar|pon|poner)\s+(\d+|[a-z]+)\s+(?:(?:temporary|temp)\s+(?:hit|health)\s+points?|(?:puntos?\s+de\s+golpe\s+)?temporales?|puntos?\s+temporales?|temp hp)$/);
-  const damageMatch = query.match(/^(?:i\s+)?(?:take|receive|suffer|recibo|recibir|recibi|sufro|sufrir|me hicieron|me pegaron|me golpearon|me atacaron)\s+(\d+|[a-z]+)\s+(?:(?:hit|health)\s+points?\s+of\s+|(?:puntos?\s+de\s+)?)?(?:damage|dano)$/);
+  const damageMatch = query.match(/^(?:i\s+)?(?:take|receive|suffer|recibo|recibir|recibi|sufro|sufrir|me hicieron|me pegaron|me golpearon|me atacaron)\s+(\d+|[a-z]+)\s+(?:(?:hit|health)\s+points?\s+of\s+|(?:puntos?\s+de\s+|de\s+)?)?(?:damage|dano)$/);
   const healMatch = query.match(/^(?:i\s+)?(?:heal|restore|recover|curame|cura|curar|sana|sanar|recupera|recuperar|devuelveme|restaura)\s+(\d+|[a-z]+)\s+(?:hit points?|hp|health|puntos? de golpe|puntos? de vida|vida|salud)$/);
   const match = temporaryMatch ?? damageMatch ?? healMatch;
   if (!match) return null;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newCharacter } from "@/lib/character";
-import { answerCharacterQuestion, parseCharacterStatusVoiceCommand, parseSpellManagementVoiceCommand, parseClassChoiceVoiceCommand, voiceSpellNameMatches, parseAbilityRollCommand, parseSkillCommand, parseSimpleDiceCommand, parseSpellCommand, parseCharacterTrackingVoiceCommand, parseHitPointCommand, isInitiativeRollCommand, isDeathSaveRollCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, parseCharacterStatusVoiceCommand, parseSpellManagementVoiceCommand, parseClassChoiceVoiceCommand, voiceSpellNameMatches, parseAbilityRollCommand, parseSkillCommand, parseSimpleDiceCommand, parseSpellCommand, parseCharacterTrackingVoiceCommand, parseHitPointCommand, parseInventoryCommand, isInitiativeRollCommand, isDeathSaveRollCommand } from "@/lib/voice-assistant";
 
 function character() {
   const result = newCharacter({ name: "Test", image: "" });
@@ -284,6 +284,8 @@ describe("spoken temporary hit point commands", () => {
     ["Pon 7 puntos temporales", "temporary", 7],
     ["Cura 4 puntos de golpe", "heal", 4],
     ["Recibo 6 puntos de daño", "damage", 6],
+    ["Recibí 10 de daño", "damage", 10],
+    ["Recibo 10 de daño", "damage", 10],
   ] as const)("recognizes %s", (transcript, operation, amount) => {
     expect(parseHitPointCommand(transcript)).toEqual({ operation, amount });
   });
@@ -313,5 +315,25 @@ describe("spoken death saving throw rolls", () => {
   });
   it("does not mistake a death-save status question for a roll", () => {
     expect(isDeathSaveRollCommand("¿Cuántos éxitos y fallos de muerte tengo?")).toBe(false);
+  });
+});
+
+
+describe("damage phrases are never inventory commands", () => {
+  it.each([
+    "Recibí 10 de daño",
+    "Recibo 10 de daño",
+    "Recibí 6 puntos de daño",
+    "Me hicieron 8 de daño",
+    "Sufro 4 puntos de daño",
+  ])("does not add damage as an item: %s", (transcript) => {
+    expect(parseHitPointCommand(transcript)).toMatchObject({ operation: "damage" });
+    expect(parseInventoryCommand(character(), transcript)).toBeNull();
+  });
+
+  it("continues to recognize an actual inventory addition", () => {
+    expect(parseInventoryCommand(character(), "Recibí 10 pociones")).toMatchObject({
+      operation: "add", quantity: 10, itemName: "pociones",
+    });
   });
 });

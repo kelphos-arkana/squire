@@ -32,57 +32,57 @@ function isObjectList(value: unknown, fields: string[]): boolean {
 }
 
 function isCharacter(value: unknown): value is Character {
-  if (!isRecord(value) || !isRecord(value.sheet)) return false;
-  const sheet = value.sheet;
+  if (!isRecord(value) || !isRecord(value["sheet"])) return false;
+  const sheet = value["sheet"];
   const abilityKeys = ["str", "dex", "con", "int", "wis", "cha"];
   const validAbilityMap = (map: unknown, stringFields: string[], booleanFields: string[] = []) =>
     isRecord(map) && abilityKeys.every((key) =>
       isRecord(map[key]) && stringFields.every((field) => typeof map[key][field] === "string") &&
       booleanFields.every((field) => typeof map[key][field] === "boolean")
     );
-  const validSpellLevels = Array.isArray(sheet.spellLevels) && sheet.spellLevels.every((level) =>
-    isRecord(level) && typeof level.max === "string" && typeof level.current === "string" &&
-    isObjectList(level.spells, ["id", "name", "description"])
+  const validSpellLevels = Array.isArray(sheet["spellLevels"]) && sheet["spellLevels"].every((level) =>
+    isRecord(level) && typeof level["max"] === "string" && typeof level["current"] === "string" &&
+    isObjectList(level["spells"], ["id", "name", "description"])
   );
   return (
-    typeof value.id === "string" && value.id.trim().length > 0 &&
-    typeof value.name === "string" && value.name.trim().length > 0 &&
-    typeof value.image === "string" &&
-    (value.system === "dnd5e" || value.system === "other") &&
-    typeof value.level === "string" &&
-    isObjectList(value.classes, ["id", "name", "level"]) &&
-    typeof value.updatedAt === "number" && Number.isFinite(value.updatedAt) &&
-    isObjectList(sheet.attacks, ["id", "name", "bonus", "damage", "damageType"]) &&
-    isObjectList(sheet.items, ["id", "name", "quantity", "notes"]) &&
-    isObjectList(sheet.traits, ["id", "name", "description", "kind"]) &&
-    isObjectList(sheet.spellLists, ["id", "className", "ability", "saveDC", "attackBonus"]) &&
+    typeof value["id"] === "string" && value["id"].trim().length > 0 &&
+    typeof value["name"] === "string" && value["name"].trim().length > 0 &&
+    typeof value["image"] === "string" &&
+    (value["system"] === "dnd5e" || value["system"] === "other") &&
+    typeof value["level"] === "string" &&
+    isObjectList(value["classes"], ["id", "name", "level"]) &&
+    typeof value["updatedAt"] === "number" && Number.isFinite(value["updatedAt"]) &&
+    isObjectList(sheet["attacks"], ["id", "name", "bonus", "damage", "damageType"]) &&
+    isObjectList(sheet["items"], ["id", "name", "quantity", "notes"]) &&
+    isObjectList(sheet["traits"], ["id", "name", "description", "kind"]) &&
+    isObjectList(sheet["spellLists"], ["id", "className", "ability", "saveDC", "attackBonus"]) &&
     validSpellLevels &&
-    validAbilityMap(sheet.abilities, ["score", "mod"]) &&
-    validAbilityMap(sheet.saves, ["value"], ["proficient"]) &&
-    isRecord(sheet.skills) && Object.values(sheet.skills).every((skill) =>
-      isRecord(skill) && typeof skill.value === "string" && typeof skill.proficient === "boolean"
+    validAbilityMap(sheet["abilities"], ["score", "mod"]) &&
+    validAbilityMap(sheet["saves"], ["value"], ["proficient"]) &&
+    isRecord(sheet["skills"]) && Object.values(sheet["skills"]).every((skill) =>
+      isRecord(skill) && typeof skill["value"] === "string" && typeof skill["proficient"] === "boolean"
     ) &&
-    isRecord(sheet.currency) && ["cp", "sp", "ep", "gp", "pp"].every((coin) => typeof sheet.currency[coin] === "string")
+    isRecord(sheet["currency"]) && ["cp", "sp", "ep", "gp", "pp"].every((coin) => typeof sheet["currency"][coin] === "string")
   );
 }
 
 export function parseCharacterBackup(input: unknown): Character[] {
   if (!isRecord(input)) throw new Error("The selected file is not a valid Squire backup.");
-  if (input.type !== CHARACTER_BACKUP_TYPE) throw new Error("This file is not a Squire character backup.");
-  if (input.version !== CHARACTER_BACKUP_VERSION) throw new Error("This backup version is not supported by this version of Squire.");
-  if (!Array.isArray(input.characters) || input.characters.length === 0) {
+  if (input["type"] !== CHARACTER_BACKUP_TYPE) throw new Error("This file is not a Squire character backup.");
+  if (input["version"] !== CHARACTER_BACKUP_VERSION) throw new Error("This backup version is not supported by this version of Squire.");
+  if (!Array.isArray(input["characters"]) || input["characters"].length === 0) {
     throw new Error("The backup does not contain any characters.");
   }
-  if (!input.characters.every(isCharacter)) {
+  if (!input["characters"].every(isCharacter)) {
     throw new Error("The backup contains an incomplete or invalid character. Nothing was imported.");
   }
 
   const ids = new Set<string>();
-  for (const character of input.characters) {
+  for (const character of input["characters"]) {
     if (ids.has(character.id)) throw new Error("The backup contains duplicate character IDs. Nothing was imported.");
     ids.add(character.id);
   }
-  return input.characters.map((character) => structuredClone(character));
+  return input["characters"].map((character) => structuredClone(character));
 }
 
 export function getCharactersToImport(

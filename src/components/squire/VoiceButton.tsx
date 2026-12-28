@@ -1436,7 +1436,10 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
                 // A wake word by itself should open a silent command window.
                 // Do not make the player wait for a spoken acknowledgement.
                 if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
-                  startListening(true);
+                  // Let the current native start promise finish its cleanup first.
+                  window.setTimeout(() => {
+                    if (attentiveModeRef.current && !nativeSpeechCancelledRef.current) startListening(true);
+                  }, 0);
                 }
                 return;
               }

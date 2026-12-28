@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newCharacter } from "@/lib/character";
-import { answerCharacterQuestion, parseCharacterStatusVoiceCommand, parseSpellManagementVoiceCommand, parseClassChoiceVoiceCommand, voiceSpellNameMatches, parseAbilityRollCommand, parseSkillCommand, parseSimpleDiceCommand, parseSpellCommand, parseCharacterTrackingVoiceCommand, parseHitPointCommand, isInitiativeRollCommand, isDeathSaveRollCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, parseCharacterStatusVoiceCommand, parseSpellManagementVoiceCommand, parseClassChoiceVoiceCommand, voiceSpellNameMatches, parseAbilityRollCommand, parseSkillCommand, parseSimpleDiceCommand, parseSpellCommand, parseCharacterTrackingVoiceCommand, parseHitPointCommand, parseInventoryCommand, isInitiativeRollCommand, isDeathSaveRollCommand } from "@/lib/voice-assistant";
 
 function character() {
   const result = newCharacter({ name: "Test", image: "" });

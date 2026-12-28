@@ -34,6 +34,14 @@ function Index() {
   const deadCharacters = (characters ?? []).filter((c) => c.dead);
 
 
+  const requestDelete = (character: Character) => {
+    if (document.documentElement.dataset.confirmDestructive === "false") {
+      characterStore.remove(character.id);
+      return;
+    }
+    setToDelete(character);
+  };
+
   const downloadBackup = (selected: Character[], filename: string) => {
     const backup = createCharacterBackup(selected);
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
@@ -105,7 +113,7 @@ function Index() {
                 <button className="squire-btn justify-center" onClick={() => setFormFor(c)}><Pencil aria-hidden className="size-4" /> Edit<span className="sr-only"> {c.name}</span></button>
                 <button className="squire-btn justify-center" onClick={() => characterStore.setDead(c.id, true)}>Mark dead<span className="sr-only"> {c.name}</span></button>
                 <button className="squire-btn justify-center" onClick={() => downloadBackup([c], `squire-${c.name.trim().replace(/[^a-z0-9-_]+/gi, "-").toLowerCase()}.json`)}><Download aria-hidden className="size-4" /> Export<span className="sr-only"> {c.name}</span></button>
-                <button className="squire-btn squire-btn-danger justify-center" disabled={!deleteModeArmed} aria-disabled={!deleteModeArmed} onClick={() => setToDelete(c)}><Trash2 aria-hidden className="size-4" /> Delete<span className="sr-only"> {c.name}</span></button>
+                <button className="squire-btn squire-btn-danger justify-center" disabled={!deleteModeArmed} aria-disabled={!deleteModeArmed} onClick={() => requestDelete(c)}><Trash2 aria-hidden className="size-4" /> Delete<span className="sr-only"> {c.name}</span></button>
               </div>
             </li>
           ))}
@@ -135,7 +143,7 @@ function Index() {
             </Link>
             <button className="squire-btn m-2 justify-center" onClick={() => characterStore.setDead(c.id, false)}>Restore character</button>
             <button className="squire-btn mx-2 justify-center" onClick={() => downloadBackup([c], `squire-${c.name.trim().replace(/[^a-z0-9-_]+/gi, "-").toLowerCase()}.json`)}><Download aria-hidden className="size-4" /> Export character</button>
-            <button className="squire-btn squire-btn-danger mx-2 mb-2 justify-center" disabled={!deleteModeArmed} onClick={() => setToDelete(c)}>Delete permanently</button>
+            <button className="squire-btn squire-btn-danger mx-2 mb-2 justify-center" disabled={!deleteModeArmed} onClick={() => requestDelete(c)}>Delete permanently</button>
           </li>)}
         </ul>
       </section>}

@@ -152,7 +152,7 @@ function load(): Character[] {
     cache = [];
     setStorageWarning({
       kind: "corrupt",
-      message: "Squire could not read the saved character file. The original data has been left untouched; do not clear app data. You can download a recovery copy below.",
+      message: "Squire could not read the saved character file. The original data has been left untouched; do not clear app data. You can download a recovery copy below. Any new changes cannot be saved until the storage problem is resolved.",
       recoveryData: raw,
     });
     return cache;
@@ -170,7 +170,7 @@ function load(): Character[] {
     cache = [];
     setStorageWarning({
       kind: "corrupt",
-      message: "Squire found incomplete or damaged character data. The original data has been left untouched; do not clear app data. You can download a recovery copy below.",
+      message: "Squire found incomplete or damaged character data. The original data has been left untouched; do not clear app data. You can download a recovery copy below. Any new changes cannot be saved until the storage problem is resolved.",
       recoveryData: raw,
     });
     return cache;
@@ -202,7 +202,7 @@ function load(): Character[] {
     cache = [];
     setStorageWarning({
       kind: "corrupt",
-      message: "Squire could not safely load one or more saved characters. The original data has been left untouched; do not clear app data. You can download a recovery copy below.",
+      message: "Squire could not safely load one or more saved characters. The original data has been left untouched; do not clear app data. You can download a recovery copy below. Any new changes cannot be saved until the storage problem is resolved.",
       recoveryData: raw,
     });
     return cache;
@@ -211,7 +211,7 @@ function load(): Character[] {
 
 function save(next: Character[]) {
   cache = next;
-  if (storageWarning?.kind === "corrupt") {
+  if (storageWarning?.kind === "corrupt" || storageWarning?.kind === "unavailable") {
     notify();
     return;
   }
@@ -227,6 +227,50 @@ function save(next: Character[]) {
   }
   notify();
 }
+export const characterStore = {
+  subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
+  getStorageWarning() {
+    load();
+    return storageWarning;
+  },
+  upsert(character: Character) {
+    const list = load();
+    const index = list.findIndex((entry) => entry.id === character.id);
+    const previous = list[index];
+    let saved = character;
+    // Preserve manual statistics edits when older editors submit unchanged metadata.
+    if (previous?.statistics && JSON.stringify(previous.statistics) === JSON.stringify(character.statistics)) {
+      const prepared = prepareStatisticsChange(previous, character);
+      saved = prepared.next;
+      if (prepared.affected.length && saved.statistics) {
+        saved = { ...saved, statistics: { ...saved.statistics, pending: { affected: prepared.affected, sources: prepared.sources } } };
+      }
+    }
+    const next = { ...saved, updatedAt: Date.now() };
+    save(index === -1 ? [...list, next] : list.map((entry) => entry.id === character.id ? next : entry));
+  },
+  setDead(id: string, dead: boolean) {
+    save(load().map((character) => character.id === id ? { ...character, dead, updatedAt: Date.now() } : character));
+  },
+  remove(id: string) {
+    save(load().filter((character) => character.id !== id));
+  },
+  importMany(characters: Character[]) {
+    const current = load();
+    const ids = new Set(current.map((character) => character.id));
+    const additions = characters.filter((character) => {
+      if (ids.has(character.id)) return false;
+      ids.add(character.id);
+      return true;
+    });
+    if (additions.length) save([...current, ...additions]);
+    return { imported: additions.length, skipped: characters.length - additions.length };
+  },
+};
+
 /** Returns null during SSR / before hydration. */
 export function useCharacters(): Character[] | null {
   return useSyncExternalStore(characterStore.subscribe, load, () => null as unknown as Character[]) ?? null;

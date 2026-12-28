@@ -158,36 +158,57 @@ function load(): Character[] {
     return cache;
   }
 
-  if (
-    !Array.isArray(parsed) ||
-    !parsed.every((character) =>
-      typeof character === "object" && character !== null &&
-      typeof character.id === "string" &&
-      typeof character.name === "string" &&
-      typeof character.sheet === "object" && character.sheet !== null
-    )
-  ) {
+  if (!Array.isArray(parsed)) {
     cache = [];
     setStorageWarning({
       kind: "corrupt",
-      message: "Squire found incomplete or damaged character data. The original data has been left untouched; do not clear app data. You can download a recovery copy below. Any new changes cannot be saved until the storage problem is resolved.",
+      message: "Squire could not read the saved character list. The original data has been left untouched; do not clear app data. You can download a recovery copy below. Any new changes cannot be saved until the storage problem is resolved.",
       recoveryData: raw,
     });
     return cache;
   }
 
-  try {
-    cache = parsed.map((c) => {
-      const defaults = emptySheet();
-      const currency = { ...defaults.currency, ...(c.sheet?.currency ?? {}) };
-      const coinAliases: Record<string, keyof typeof currency> = {
-        cp: "cp", copper: "cp", "copper piece": "cp", "copper pieces": "cp", "copper coin": "cp", "copper coins": "cp",
-        sp: "sp", silver: "sp", "silver piece": "sp", "silver pieces": "sp", "silver coin": "sp", "silver coins": "sp",
-        ep: "ep", electrum: "ep", "electrum piece": "ep", "electrum pieces": "ep", "electrum coin": "ep", "electrum coins": "ep",
-        gp: "gp", gold: "gp", "gold piece": "gp", "gold pieces": "gp", "gold coin": "gp", "gold coins": "gp",
-        pp: "pp", platinum: "pp", "platinum piece": "pp", "platinum pieces": "pp", "platinum coin": "pp", "platinum coins": "pp",
-      };
-      const retainedItems = (c.sheet?.items ?? []).filter((item) => {
+  const defaults = emptySheet();
+  const coinAliases: Record<string, keyof typeof defaults.currency> = {
+    cp: "cp", copper: "cp", "copper piece": "cp", "copper pieces": "cp", "copper coin": "cp", "copper coins": "cp",
+    sp: "sp", silver: "sp", "silver piece": "sp", "silver pieces": "sp", "silver coin": "sp", "silver coins": "sp",
+    ep: "ep", electrum: "ep", "electrum piece": "ep", "electrum pieces": "ep", "electrum coin": "ep", "electrum coins": "ep",
+    gp: "gp", gold: "gp", "gold piece": "gp", "gold pieces": "gp", "gold coin": "gp", "gold coins": "gp",
+    pp: "pp", platinum: "pp", "platinum piece": "pp", "platinum pieces": "pp", "platinum coin": "pp", "platinum coins": "pp",
+  };
+
+  const validCharacters: Character[] = [];
+  const seenIds = new Set<string>();
+  let skipped = 0;
+
+  for (const candidate of parsed) {
+    try {
+      if (
+        typeof candidate !== "object" || candidate === null || Array.isArray(candidate) ||
+        typeof candidate.id !== "string" || !candidate.id.trim() ||
+        typeof candidate.name !== "string" || typeof candidate.sheet !== "object" || candidate.sheet === null ||
+        Array.isArray(candidate.sheet)
+      ) {
+        skipped += 1;
+        continue;
+      }
+      if (seenIds.has(candidate.id)) {
+        skipped += 1;
+        continue;
+      }
+
+      const sheet = candidate.sheet as Partial<Dnd5eSheet>;
+      const rawItems = sheet.items ?? [];
+      if (!Array.isArray(rawItems) || rawItems.some((item) =>
+        typeof item !== "object" || item === null || Array.isArray(item) ||
+        typeof item.name !== "string" || typeof item.quantity !== "string"
+      )) {
+        skipped += 1;
+        continue;
+      }
+
+      const currency = { ...defaults.currency, ...(sheet.currency ?? {}) };
+      const retainedItems = rawItems.filter((item) => {
         const key = item.name.trim().toLowerCase().replace(/\\s+/g, " ");
         const denomination = coinAliases[key];
         const quantity = Number(item.quantity);
@@ -195,18 +216,27 @@ function load(): Character[] {
         currency[denomination] = String((Number(currency[denomination]) || 0) + quantity);
         return false;
       });
-      return { ...c, sheet: { ...defaults, ...c.sheet, items: retainedItems, currency } };
-    });
-    return cache;
-  } catch {
-    cache = [];
+
+      // Normalize each record independently: one damaged character must not hide the others.
+      validCharacters.push({
+        ...candidate,
+        sheet: { ...defaults, ...sheet, items: retainedItems, currency },
+      } as Character);
+      seenIds.add(candidate.id);
+    } catch {
+      skipped += 1;
+    }
+  }
+
+  cache = validCharacters;
+  if (skipped > 0) {
     setStorageWarning({
       kind: "corrupt",
-      message: "Squire could not safely load one or more saved characters. The original data has been left untouched; do not clear app data. You can download a recovery copy below. Any new changes cannot be saved until the storage problem is resolved.",
+      message: `Squire loaded ${validCharacters.length} character(s) and skipped ${skipped} damaged or duplicate record(s). The original file has not been changed. Download the recovery copy below before attempting repairs. New changes cannot be saved until the damaged data is resolved.`,
       recoveryData: raw,
     });
-    return cache;
   }
+  return cache;
 }
 
 function save(next: Character[]) {
@@ -235,6 +265,9 @@ export const characterStore = {
   getStorageWarning() {
     load();
     return storageWarning;
+  },
+  getAll() {
+    return load();
   },
   upsert(character: Character) {
     const list = load();

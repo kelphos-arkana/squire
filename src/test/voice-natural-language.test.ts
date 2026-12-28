@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newCharacter } from "@/lib/character";
-import { answerCharacterQuestion, parseCharacterStatusVoiceCommand, parseSpellManagementVoiceCommand, parseClassChoiceVoiceCommand, voiceSpellNameMatches, parseAbilityRollCommand, parseSkillCommand, parseSimpleDiceCommand, parseSpellCommand, parseCharacterTrackingVoiceCommand, parseHitPointCommand, parseInventoryCommand, isInitiativeRollCommand, isDeathSaveRollCommand } from "@/lib/voice-assistant";
+import { answerCharacterQuestion, parseSectionNavigationCommand, parseCharacterStatusVoiceCommand, parseSpellManagementVoiceCommand, parseClassChoiceVoiceCommand, voiceSpellNameMatches, parseAbilityRollCommand, parseSkillCommand, parseSimpleDiceCommand, parseSpellCommand, parseCharacterTrackingVoiceCommand, parseHitPointCommand, parseInventoryCommand, isInitiativeRollCommand, isDeathSaveRollCommand } from "@/lib/voice-assistant";
 
 function character() {
   const result = newCharacter({ name: "Test", image: "" });
@@ -335,5 +335,20 @@ describe("damage phrases are never inventory commands", () => {
     expect(parseInventoryCommand(character(), "Recibí 10 pociones")).toMatchObject({
       operation: "add", quantity: 10, itemName: "pociones",
     });
+  });
+});
+
+
+describe("spoken section navigation in Spanish", () => {
+  it.each([
+    ["Abre mochila", { action: "open", section: "Backpack" }],
+    ["Cierra mochila", { action: "close", section: "Backpack" }],
+    ["Cierra la mochila", { action: "close", section: "Backpack" }],
+    ["Cierra combate", { action: "close", section: "Combat" }],
+    ["Cierra todo", { action: "closeAll" }],
+    ["Cierra todas las secciones", { action: "closeAll" }],
+    ["Abre todo", { action: "openAll" }],
+  ] as const)("recognizes %s", (transcript, expected) => {
+    expect(parseSectionNavigationCommand(transcript)).toEqual(expected);
   });
 });

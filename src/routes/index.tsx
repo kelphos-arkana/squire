@@ -7,7 +7,8 @@ import {
 import { CharacterForm, type CharacterFormValues } from "@/components/squire/CharacterForm";
 import { InitialSetupForm } from "@/components/squire/InitialSetupForm";
 import { VoiceCharacterCreation, type VoiceCreationDraft } from "@/components/squire/VoiceCharacterCreation";
-import { characterStore, classLabel, newCharacter, systemLabel, useCharacters, type Character } from "@/lib/character";\nimport { createCharacterBackup, getCharactersToImport, parseCharacterBackup } from "@/lib/character-backup";
+import { characterStore, classLabel, newCharacter, systemLabel, useCharacters, type Character } from "@/lib/character";
+import { createCharacterBackup, getCharactersToImport, parseCharacterBackup } from "@/lib/character-backup";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Squire — Who are you today?" }, { name: "description", content: "Choose or create your tabletop RPG character." }, { property: "og:title", content: "Squire — Who are you today?" }, { property: "og:description", content: "Choose your character and open an accessible, editable tabletop RPG sheet." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -21,7 +22,9 @@ function Index() {
   const [voiceCreationOpen, setVoiceCreationOpen] = useState(false);
   const [voiceDraft, setVoiceDraft] = useState<VoiceCreationDraft | undefined>();
   const [toDelete, setToDelete] = useState<Character | null>(null);
-  const [deleteModeArmed, setDeleteModeArmed] = useState(false);\n  const [backupMessage, setBackupMessage] = useState("");\n  const importInputRef = useRef<HTMLInputElement>(null);
+  const [deleteModeArmed, setDeleteModeArmed] = useState(false);
+  const [backupMessage, setBackupMessage] = useState("");
+  const importInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const handler = (event: Event) => setDeleteModeArmed((event as CustomEvent<boolean>).detail);
     window.addEventListener("squire:delete-mode", handler);
@@ -60,7 +63,8 @@ function Index() {
       if (importInputRef.current) importInputRef.current.value = "";
     }
   };
-\n  const submit = (v: CharacterFormValues) => {
+
+  const submit = (v: CharacterFormValues) => {
     if (formFor === "new") characterStore.upsert(newCharacter(v));
     else if (formFor) characterStore.upsert({ ...formFor, name: v.name, image: v.image });
     setFormFor(null);
@@ -68,7 +72,8 @@ function Index() {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pt-6">
-      <header className="flex flex-wrap items-center justify-between gap-3"><span className="squire-wordmark">Squire</span><div className="flex flex-wrap gap-2"><button className="squire-btn justify-center" disabled={!characters || characters.length === 0} onClick={() => downloadBackup(characters ?? [], "squire-backup.json")}><Download aria-hidden className="size-4" /> Export all</button><button className="squire-btn justify-center" onClick={() => importInputRef.current?.click()}><Upload aria-hidden className="size-4" /> Import backup</button><input ref={importInputRef} type="file" accept=".json,application/json" className="sr-only" aria-label="Choose Squire backup file" onChange={(event) => void importBackup(event.target.files?.[0])} /></div></header>\n      {backupMessage && <p className="mt-3 rounded border-2 border-foreground p-3 text-sm" role="status">{backupMessage}</p>}
+      <header className="flex flex-wrap items-center justify-between gap-3"><span className="squire-wordmark">Squire</span><div className="flex flex-wrap gap-2"><button className="squire-btn justify-center" disabled={!characters || characters.length === 0} onClick={() => downloadBackup(characters ?? [], "squire-backup.json")}><Download aria-hidden className="size-4" /> Export all</button><button className="squire-btn justify-center" onClick={() => importInputRef.current?.click()}><Upload aria-hidden className="size-4" /> Import backup</button><input ref={importInputRef} type="file" accept=".json,application/json" className="sr-only" aria-label="Choose Squire backup file" onChange={(event) => void importBackup(event.target.files?.[0])} /></div></header>
+      {backupMessage && <p className="mt-3 rounded border-2 border-foreground p-3 text-sm" role="status">{backupMessage}</p>}
       <h1 className="mt-8 text-center font-display text-4xl font-bold sm:text-5xl">Who are you today?</h1>
 
       {characters === null ? null : activeCharacters.length === 0 ? (
@@ -98,7 +103,8 @@ function Index() {
               </Link>
               <div className="grid grid-cols-2 gap-2">
                 <button className="squire-btn justify-center" onClick={() => setFormFor(c)}><Pencil aria-hidden className="size-4" /> Edit<span className="sr-only"> {c.name}</span></button>
-                <button className="squire-btn justify-center" onClick={() => characterStore.setDead(c.id, true)}>Mark dead<span className="sr-only"> {c.name}</span></button>\n                <button className="squire-btn justify-center" onClick={() => downloadBackup([c], `squire-${c.name.trim().replace(/[^a-z0-9-_]+/gi, "-").toLowerCase()}.json`)}><Download aria-hidden className="size-4" /> Export<span className="sr-only"> {c.name}</span></button>
+                <button className="squire-btn justify-center" onClick={() => characterStore.setDead(c.id, true)}>Mark dead<span className="sr-only"> {c.name}</span></button>
+                <button className="squire-btn justify-center" onClick={() => downloadBackup([c], `squire-${c.name.trim().replace(/[^a-z0-9-_]+/gi, "-").toLowerCase()}.json`)}><Download aria-hidden className="size-4" /> Export<span className="sr-only"> {c.name}</span></button>
                 <button className="squire-btn squire-btn-danger justify-center" disabled={!deleteModeArmed} aria-disabled={!deleteModeArmed} onClick={() => setToDelete(c)}><Trash2 aria-hidden className="size-4" /> Delete<span className="sr-only"> {c.name}</span></button>
               </div>
             </li>
@@ -127,7 +133,8 @@ function Index() {
               <span className="border-b-2 border-foreground px-3 py-2 text-center font-display text-xl font-semibold">{c.name}</span>
               <span className="px-3 py-2">Dead · Level {c.level || "—"} · {classLabel(c)}</span>
             </Link>
-            <button className="squire-btn m-2 justify-center" onClick={() => characterStore.setDead(c.id, false)}>Restore character</button>\n            <button className="squire-btn mx-2 justify-center" onClick={() => downloadBackup([c], `squire-${c.name.trim().replace(/[^a-z0-9-_]+/gi, "-").toLowerCase()}.json`)}><Download aria-hidden className="size-4" /> Export character</button>
+            <button className="squire-btn m-2 justify-center" onClick={() => characterStore.setDead(c.id, false)}>Restore character</button>
+            <button className="squire-btn mx-2 justify-center" onClick={() => downloadBackup([c], `squire-${c.name.trim().replace(/[^a-z0-9-_]+/gi, "-").toLowerCase()}.json`)}><Download aria-hidden className="size-4" /> Export character</button>
             <button className="squire-btn squire-btn-danger mx-2 mb-2 justify-center" disabled={!deleteModeArmed} onClick={() => setToDelete(c)}>Delete permanently</button>
           </li>)}
         </ul>

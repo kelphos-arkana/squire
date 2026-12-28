@@ -35,8 +35,7 @@ export function parseSectionNavigationCommand(transcript: string): SectionNaviga
 
   if (/^(open|show|display|expand|unfold|abre|abrir|muestra|mostrar|despliega|desplegar)\s+(all the|all|every|todas las|todos los|todas|todos)\s+(sections|section|panels|secciones|apartados)$/.test(query)
     || /^(open|show|display|expand|abre|abrir|muestra|mostrar|despliega|desplegar)\s+everything$/.test(query)) return { action: "openAll" };
-  if (/^(close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)\s+(all the|all|every|todas las|todos los|todas|todos)\s+(sections|section|panels|secciones|apartados)$/.test(query)
-    || /^(close|hide|collapse|cierra|cerrar|oculta|ocultar|pliega|plegar)\s+everything$/.test(query)) return { action: "closeAll" };
+  if (/^(close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)\\s+(?:all the|all|every|todas las|todos los|todas|todos|todo|toda|everything)$/.test(query)) return { action: "closeAll" };
 
   const openMatch = query.match(/^(?:open|show|display|expand|unfold|abre|abrir|muestra|mostrar|despliega|desplegar|go to)\s+(?:the\s+|my\s+|la\s+|el\s+)?(.+?)$/);
   const closeMatch = query.match(/^(?:close|hide|collapse|fold|cierra|cerrar|oculta|ocultar|pliega|plegar)\s+(?:the\s+|my\s+|la\s+|el\s+)?(.+?)$/);

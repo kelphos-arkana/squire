@@ -9,6 +9,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { AlertTriangle, Download } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { CapacitorUpdater } from "@capgo/capacitor-updater";
 
@@ -17,6 +18,7 @@ import { AccessibilitySettings } from "../components/squire/AccessibilitySetting
 import { AccessibilityAnnouncerProvider } from "../components/squire/AccessibilityAnnouncer";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppLanguageProvider } from "../lib/app-language";
+import { useStorageWarning } from "../lib/character";
 
 function NotFoundComponent() {
   return (
@@ -123,6 +125,45 @@ function RootShell({ children }: { children: ReactNode }) {
         <Scripts />
       </body>
     </html>
+  );
+}
+
+
+function StorageStatusBanner() {
+  const warning = useStorageWarning();
+  if (!warning) return null;
+
+  const downloadRecoveryCopy = () => {
+    if (!warning.recoveryData) return;
+    const blob = new Blob([warning.recoveryData], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "squire-recovery-data.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <section
+      role="alert"
+      aria-live="assertive"
+      className="mx-auto mb-4 flex w-full max-w-3xl flex-col gap-3 border-4 border-destructive bg-background p-4 text-foreground"
+    >
+      <div className="flex items-start gap-3">
+        <AlertTriangle aria-hidden="true" className="mt-1 size-6 shrink-0 text-destructive" />
+        <div>
+          <h2 className="text-lg font-bold">Character storage warning</h2>
+          <p className="mt-1 text-base leading-relaxed">{warning.message}</p>
+        </div>
+      </div>
+      {warning.recoveryData && (
+        <button className="squire-btn justify-center self-start" onClick={downloadRecoveryCopy}>
+          <Download aria-hidden="true" className="size-4" />
+          Download recovery copy
+        </button>
+      )}
+    </section>
   );
 }
 

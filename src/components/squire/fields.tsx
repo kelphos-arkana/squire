@@ -32,8 +32,8 @@ export function Grid({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>;
 }
 
-export function EditableList<T extends { id: string }>({ items, onChange, make, render, addLabel, itemLabel, summary, details, renderActions, layout = "default" }: {
-  items: T[]; onChange: (v: T[]) => void; make: () => T; addLabel: string; itemLabel: (t: T, i: number) => string;
+export function EditableList<T extends { id: string }>({ items, onChange, make, render, addLabel, itemLabel, summary, details, renderActions, layout = "default", showAddButton = true }: {
+  items: T[]; onChange: (v: T[]) => void; make: () => T; addLabel: string; itemLabel: (t: T, i: number) => string; showAddButton?: boolean;
   render: (t: T, update: (patch: Partial<T>) => void) => ReactNode;
   summary?: (t: T, i: number) => ReactNode;
   details?: (t: T, i: number) => ReactNode;
@@ -89,9 +89,11 @@ export function EditableList<T extends { id: string }>({ items, onChange, make, 
           );
         })}
       </ul>
+      {showAddButton && (
       <button type="button" onClick={addItem} className="squire-btn self-start">
         <Plus aria-hidden className="size-5" /> {addLabel}
       </button>
+      )}
       <Dialog open={selectedDetails !== null} onOpenChange={(open) => { if (!open) setSelectedDetails(null); }}>
         <DialogContent>
           <DialogHeader>

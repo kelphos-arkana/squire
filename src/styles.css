@@ -381,3 +381,35 @@ button.squire-btn {
   flex: 0 0 auto;
   white-space: nowrap;
 }
+
+
+/* Keep color-vision palettes effective when the charcoal theme is selected. */
+html[data-theme="dark"][data-color-vision="protanopia"]:not([data-contrast="high"]):not([data-contrast="maximum"]),
+html[data-theme="dark"][data-color-vision="deuteranopia"]:not([data-contrast="high"]):not([data-contrast="maximum"]) {
+  --primary: oklch(0.68 0.14 245);
+  --primary-foreground: oklch(0.16 0.025 250);
+  --destructive: oklch(0.78 0.14 70);
+  --destructive-foreground: oklch(0.16 0.025 70);
+  --accent: oklch(0.36 0.045 245);
+  --accent-foreground: oklch(0.94 0.025 245);
+  --ring: oklch(0.78 0.12 245);
+  --chart-1: oklch(0.68 0.14 245);
+  --chart-2: oklch(0.78 0.14 70);
+  --chart-3: oklch(0.68 0.14 300);
+  --chart-4: oklch(0.72 0.12 190);
+  --chart-5: oklch(0.78 0.12 110);
+}
+html[data-theme="dark"][data-color-vision="tritanopia"]:not([data-contrast="high"]):not([data-contrast="maximum"]) {
+  --primary: oklch(0.7 0.14 315);
+  --primary-foreground: oklch(0.16 0.025 315);
+  --destructive: oklch(0.76 0.15 35);
+  --destructive-foreground: oklch(0.16 0.025 35);
+  --accent: oklch(0.37 0.05 315);
+  --accent-foreground: oklch(0.95 0.025 315);
+  --ring: oklch(0.8 0.12 315);
+  --chart-1: oklch(0.7 0.14 315);
+  --chart-2: oklch(0.76 0.15 35);
+  --chart-3: oklch(0.7 0.13 145);
+  --chart-4: oklch(0.7 0.12 285);
+  --chart-5: oklch(0.76 0.12 45);
+}

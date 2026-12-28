@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { needsAttack, needsSave, rollDice, type Action, type DiceResult } from "@/lib/actions";
 import { applyGreatWeaponFighting } from "@/lib/class-choice-rules";
+import { useAppLanguage } from "@/lib/app-language";
 
 export function ActionDialog({
   action,
@@ -26,6 +27,8 @@ export function ActionDialog({
   damageBonus?: number;
   rerollDamageOnesAndTwos?: boolean;
 }) {
+  const { language } = useAppLanguage();
+  const es = language === "es-MX";
   const [attack, setAttack] = useState<DiceResult | null>(null);
   const [attackRolls, setAttackRolls] = useState<DiceResult[]>([]);
   const [chosenAttack, setChosenAttack] = useState(0);
@@ -166,7 +169,7 @@ function AttackResult({ result, rolls, chosenIndex, mode }: { result: DiceResult
       <div className="flex flex-wrap items-center justify-center gap-3">
         {rolls.map((roll, index) => (
           <div key={index} className="flex flex-col items-center gap-1">
-            <DieFace sides={sides} value={sumFaces(roll)} />
+            <DieFace sides={sides} value={sumFaces(roll)} language={es ? "es" : "en"} />
             {rolls.length > 1 && <span className={`text-xs font-semibold ${index === chosenIndex ? "text-foreground" : "text-muted-foreground"}`}>{index === chosenIndex ? "Kept" : "Discarded"}</span>}
           </div>
         ))}
@@ -193,7 +196,7 @@ function DamageResult({ result, damageType }: { result: DiceResult; damageType: 
     <div className="flex w-full flex-col items-center gap-2 py-2 text-center">
       <div className="flex flex-wrap items-center justify-center gap-2">
         {diceSides.map((sides) => (
-          <DieFace key={sides} sides={sides} value={sumFaces(result)} compact />
+          <DieFace key={sides} sides={sides} value={sumFaces(result)} compact language={es ? "es" : "en"} />
         ))}
       </div>
       <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{damageType.toLowerCase().includes("healing") ? "Healing" : damageType.toLowerCase() === "hit points affected" ? "Hit points affected" : "Damage"}</p>
@@ -209,13 +212,13 @@ function DamageResult({ result, damageType }: { result: DiceResult; damageType: 
   );
 }
 
-function DieFace({ sides, value, compact = false }: { sides: number; value: number; compact?: boolean }) {
+function DieFace({ sides, value, compact = false, language }: { sides: number; value: number; compact?: boolean; language: "en" | "es" }) {
   const points = getDiePoints(sides);
   return (
     <div
       className={`relative flex items-center justify-center ${compact ? "size-20" : "size-36"}`}
       role="img"
-      aria-label={`Dado de ${sides} caras, resultado ${value}`}
+      aria-label={language === "es" ? `Dado de ${sides} caras, resultado ${value}` : `${sides}-sided die, result ${value}`}
     >
       <svg viewBox="0 0 120 120" className="absolute inset-0 size-full drop-shadow-md" aria-hidden="true">
         <polygon points={points} fill="hsl(var(--card))" stroke="hsl(var(--foreground))" strokeWidth="4" strokeLinejoin="round" />

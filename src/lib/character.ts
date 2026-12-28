@@ -276,5 +276,9 @@ export function useCharacters(): Character[] | null {
   return useSyncExternalStore(characterStore.subscribe, load, () => null as unknown as Character[]) ?? null;
 }
 
+export function useStorageWarning(): StorageWarning | null {
+  return useSyncExternalStore(characterStore.subscribe, characterStore.getStorageWarning, () => null);
+}
+
 export const classLabel = (c: Character) => c.classes.map((k) => k.name).filter(Boolean).join(" / ") || "—";
 export const systemLabel = (id: GameSystemId) => GAME_SYSTEMS.find((s) => s.id === id)?.label ?? id;

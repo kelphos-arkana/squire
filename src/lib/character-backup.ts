@@ -23,22 +23,46 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function hasStringFields(value: unknown, fields: string[]): boolean {
+  return isRecord(value) && fields.every((field) => typeof value[field] === "string");
+}
+
+function isObjectList(value: unknown, fields: string[]): boolean {
+  return Array.isArray(value) && value.every((entry) => hasStringFields(entry, fields));
+}
+
 function isCharacter(value: unknown): value is Character {
   if (!isRecord(value) || !isRecord(value.sheet)) return false;
   const sheet = value.sheet;
+  const abilityKeys = ["str", "dex", "con", "int", "wis", "cha"];
+  const validAbilityMap = (map: unknown, required: string[]) =>
+    isRecord(map) && abilityKeys.every((key) =>
+      isRecord(map[key]) && required.every((field) => typeof map[key][field] === "string") &&
+      (required.includes("proficient") ? typeof map[key].proficient === "boolean" : true)
+    );
+  const validSpellLevels = Array.isArray(sheet.spellLevels) && sheet.spellLevels.every((level) =>
+    isRecord(level) && typeof level.max === "string" && typeof level.current === "string" &&
+    isObjectList(level.spells, ["id", "name", "description"])
+  );
   return (
     typeof value.id === "string" && value.id.trim().length > 0 &&
     typeof value.name === "string" && value.name.trim().length > 0 &&
     typeof value.image === "string" &&
     (value.system === "dnd5e" || value.system === "other") &&
     typeof value.level === "string" &&
-    Array.isArray(value.classes) &&
+    isObjectList(value.classes, ["id", "name", "level"]) &&
     typeof value.updatedAt === "number" && Number.isFinite(value.updatedAt) &&
-    Array.isArray(sheet.attacks) && Array.isArray(sheet.items) &&
-    Array.isArray(sheet.traits) && Array.isArray(sheet.spellLists) &&
-    Array.isArray(sheet.spellLevels) &&
-    isRecord(sheet.abilities) && isRecord(sheet.saves) && isRecord(sheet.skills) &&
-    isRecord(sheet.currency)
+    isObjectList(sheet.attacks, ["id", "name", "bonus", "damage", "damageType"]) &&
+    isObjectList(sheet.items, ["id", "name", "quantity", "notes"]) &&
+    isObjectList(sheet.traits, ["id", "name", "description", "kind"]) &&
+    isObjectList(sheet.spellLists, ["id", "className", "ability", "saveDC", "attackBonus"]) &&
+    validSpellLevels &&
+    validAbilityMap(sheet.abilities, ["score", "mod"]) &&
+    validAbilityMap(sheet.saves, ["value", "proficient"]) &&
+    isRecord(sheet.skills) && Object.values(sheet.skills).every((skill) =>
+      isRecord(skill) && typeof skill.value === "string" && typeof skill.proficient === "boolean"
+    ) &&
+    isRecord(sheet.currency) && ["cp", "sp", "ep", "gp", "pp"].every((coin) => typeof sheet.currency[coin] === "string")
   );
 }
 

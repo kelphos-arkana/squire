@@ -35,10 +35,10 @@ function isCharacter(value: unknown): value is Character {
   if (!isRecord(value) || !isRecord(value.sheet)) return false;
   const sheet = value.sheet;
   const abilityKeys = ["str", "dex", "con", "int", "wis", "cha"];
-  const validAbilityMap = (map: unknown, required: string[]) =>
+  const validAbilityMap = (map: unknown, stringFields: string[], booleanFields: string[] = []) =>
     isRecord(map) && abilityKeys.every((key) =>
-      isRecord(map[key]) && required.every((field) => typeof map[key][field] === "string") &&
-      (required.includes("proficient") ? typeof map[key].proficient === "boolean" : true)
+      isRecord(map[key]) && stringFields.every((field) => typeof map[key][field] === "string") &&
+      booleanFields.every((field) => typeof map[key][field] === "boolean")
     );
   const validSpellLevels = Array.isArray(sheet.spellLevels) && sheet.spellLevels.every((level) =>
     isRecord(level) && typeof level.max === "string" && typeof level.current === "string" &&
@@ -58,7 +58,7 @@ function isCharacter(value: unknown): value is Character {
     isObjectList(sheet.spellLists, ["id", "className", "ability", "saveDC", "attackBonus"]) &&
     validSpellLevels &&
     validAbilityMap(sheet.abilities, ["score", "mod"]) &&
-    validAbilityMap(sheet.saves, ["value", "proficient"]) &&
+    validAbilityMap(sheet.saves, ["value"], ["proficient"]) &&
     isRecord(sheet.skills) && Object.values(sheet.skills).every((skill) =>
       isRecord(skill) && typeof skill.value === "string" && typeof skill.proficient === "boolean"
     ) &&

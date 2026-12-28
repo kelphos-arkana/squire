@@ -117,28 +117,39 @@ export function AccessibilitySettings({ children }: { children: ReactNode }) {
     }
   }, [preferences, ready]);
 
+  // Apply each change immediately as well as keeping React state and local storage in sync.
+  // Profiles are starting presets, not locks: individual controls can always override them.
+  const commitPreferences = (next: Preferences) => {
+    setPreferences(next);
+    if (!ready) return;
+    applyPreferences(next);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {
+      // Keep the current session usable even when browser storage is unavailable.
+    }
+  };
+
   const update = <K extends keyof Preferences,>(key: K, value: Preferences[K]) => {
-    setPreferences((current) => ({ ...current, [key]: value }));
+    commitPreferences({ ...preferences, [key]: value });
   };
 
   const toggleLowVision = (enabled: boolean) => {
-    setPreferences((p) => ({
-      ...p,
+    commitPreferences({
+      ...preferences,
       lowVision: enabled,
       ...(enabled ? { textSize: "125", readableFont: true, contrast: "high", controlSize: "large", spacing: "comfortable" } : {}),
-    }));
+    });
   };
   const toggleMobility = (enabled: boolean) => {
-    setPreferences((p) => ({
-      ...p,
+    commitPreferences({
+      ...preferences,
       reducedMobility: enabled,
       ...(enabled ? { controlSize: "large", spacing: "comfortable", confirmDestructive: true } : {}),
-    }));
+    });
   };
   const toggleSimplified = (enabled: boolean) => {
-    setPreferences((p) => ({ ...p, simplified: enabled }));
+    commitPreferences({ ...preferences, simplified: enabled });
   };
-  const reset = () => setPreferences(defaults);
+  const reset = () => commitPreferences(defaults);
 
   return (
     <>

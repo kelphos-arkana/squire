@@ -153,6 +153,21 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       speak("Squire is set to English. Please give the command in English.");
       return;
     }
+    const navigationCommand = parseSectionNavigationCommand(transcript);
+    if (navigationCommand) {
+      window.dispatchEvent(new CustomEvent("squire:section-navigation", { detail: navigationCommand }));
+      const message = navigationCommand.action === "openAll"
+        ? "Opening all sections."
+        : navigationCommand.action === "closeAll"
+          ? "Closing all sections."
+          : navigationCommand.action === "open"
+            ? "Opening " + navigationCommand.section + "."
+            : "Closing " + navigationCommand.section + ".";
+      setNotice(message);
+      speak(message);
+      return;
+    }
+
     const pendingConcentration = pendingConcentrationRef.current;
     if (pendingConcentration) {
       if (/^(yes|yeah|confirm|correct|si|confirmo|correcto)$/.test(normalizedTranscript)) {
@@ -1082,21 +1097,6 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       onChange({ ...character, sheet: { ...character.sheet, classFeatures: next } });
       const message = feature.name + " restored. " + (feature.usesCurrent + 1) + " of " + feature.usesMax + " uses available.";
       setNotice(message); speak(message); return;
-    }
-
-    const navigationCommand = parseSectionNavigationCommand(transcript);
-    if (navigationCommand) {
-      window.dispatchEvent(new CustomEvent("squire:section-navigation", { detail: navigationCommand }));
-      const message = navigationCommand.action === "openAll"
-        ? "Opening all sections."
-        : navigationCommand.action === "closeAll"
-          ? "Closing all sections."
-          : navigationCommand.action === "open"
-            ? "Opening " + navigationCommand.section + "."
-            : "Closing " + navigationCommand.section + ".";
-      setNotice(message);
-      speak(message);
-      return;
     }
 
     if (isDeathSaveRollCommand(transcript)) {

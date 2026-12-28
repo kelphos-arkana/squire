@@ -1282,6 +1282,28 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
       const selectedAttack = character.sheet.attacks.find(entry => entry.id === attackCommand.attackId);
       const requiredAmmoError = selectedAttack ? ammoError(character, selectedAttack.id) : null;
       if (requiredAmmoError) { speak(requiredAmmoError); return; }
+      if (attentiveModeRef.current) {
+        // In attentive mode, the wake phrase is the player's explicit intent:
+        // resolve the attack immediately instead of adding a yes/no exchange.
+        try {
+          const attack = selectedAttack;
+          if (!attack) { speak("I can no longer find that attack in your combat list. Nothing was rolled."); return; }
+          const mode = attack.rollMode ?? (attack.saveRequired ? "save" : "attack");
+          if (mode !== "attack" && mode !== "both") {
+            speak("This action does not use an attack roll. Nothing was rolled.");
+            return;
+          }
+          const result = rollDice(attack.attackDie?.trim() || "d20", [attack.bonus, attack.attackModifier ?? ""]);
+          const updatedCharacter = consumeWeaponAmmo(character, attack.id);
+          if (updatedCharacter !== character) onChange(updatedCharacter);
+          lastAttackRef.current = attack.id;
+          lastSpellRef.current = null;
+          speak(`Attack with ${attack.name}: ${result.total}.`);
+        } catch {
+          speak("I couldn't roll this attack because its die or bonus is invalid. Nothing was changed.");
+        }
+        return;
+      }
       pendingAttackRef.current = attackCommand;
       const confirmation = `Please confirm: roll an attack with ${attackCommand.attackName}? Say yes to roll or no to cancel.`;
       setNotice(confirmation);
@@ -1411,7 +1433,11 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
               if (!command) {
                 waitingForCommandRef.current = true;
                 updateState("idle");
-                speak(voiceLanguage === "es-MX" ? "Te escucho. ¿Qué necesitas?" : "I am listening. What do you need?");
+                // A wake word by itself should open a silent command window.
+                // Do not make the player wait for a spoken acknowledgement.
+                if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+                  startListening(true);
+                }
                 return;
               }
             }
@@ -1506,7 +1532,8 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
           if (!command) {
             waitingForCommandRef.current = true;
             recognition.stop();
-            speak(voiceLanguage === "es-MX" ? "Te escucho. ¿Qué necesitas?" : "I am listening. What do you need?");
+            updateState("idle");
+            // onend restarts recognition while attentive mode remains active.
             return;
           }
         }
@@ -1583,7 +1610,12 @@ export function VoiceButton({ character, onChange }: { character: Character; onC
 
   const activate = () => {
     if (longPressTriggeredRef.current) { longPressTriggeredRef.current = false; return; }
-    if (attentiveModeRef.current) { setAttentive(false); return; }
+    if (attentiveModeRef.current) {
+      // A short press must never turn attentive mode off. While speaking,
+      // it only interrupts speech; the speech completion handler resumes listening.
+      if (state === "speaking") stopSpeaking();
+      return;
+    }
     if (state === "listening") {
       recognitionRef.current?.stop();
       if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {

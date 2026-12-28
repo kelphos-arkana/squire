@@ -185,6 +185,9 @@ function RootComponent() {
           <AccessibilitySettings>
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
             <main className="min-h-screen pb-44">
+              <div className="px-4 pt-3">
+                <StorageStatusBanner />
+              </div>
               <Outlet />
             </main>
           </AccessibilitySettings>

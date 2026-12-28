@@ -159,6 +159,17 @@ export const characterStore = {
   },
   setDead(id: string, dead: boolean) { save(load().map((x) => x.id === id ? { ...x, dead, updatedAt: Date.now() } : x)); },
   remove(id: string) { save(load().filter((x) => x.id !== id)); },
+  importMany(characters: Character[]) {
+    const current = load();
+    const ids = new Set(current.map((character) => character.id));
+    const additions = characters.filter((character) => {
+      if (ids.has(character.id)) return false;
+      ids.add(character.id);
+      return true;
+    });
+    if (additions.length) save([...current, ...additions]);
+    return { imported: additions.length, skipped: characters.length - additions.length };
+  },
 };
 
 /** Returns null during SSR / before hydration. */

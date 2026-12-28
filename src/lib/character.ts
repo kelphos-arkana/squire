@@ -109,11 +109,75 @@ const KEY = "squire.characters.v1";
 let cache: Character[] | null = null;
 const listeners = new Set<() => void>();
 
+export interface StorageWarning {
+  kind: "corrupt" | "unavailable" | "write";
+  message: string;
+  recoveryData?: string;
+}
+
+let storageWarning: StorageWarning | null = null;
+
+function notify() {
+  listeners.forEach((listener) => listener());
+}
+
+function setStorageWarning(next: StorageWarning | null) {
+  storageWarning = next;
+}
+
 function load(): Character[] {
   if (cache) return cache;
+
+  let raw: string | null;
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "[]") as Character[];
-    cache = raw.map((c) => {
+    raw = localStorage.getItem(KEY);
+  } catch {
+    cache = [];
+    setStorageWarning({
+      kind: "unavailable",
+      message: "Squire cannot access this device's saved character storage. Changes may not be saved after you close the app.",
+    });
+    return cache;
+  }
+
+  if (raw === null) {
+    cache = [];
+    return cache;
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    cache = [];
+    setStorageWarning({
+      kind: "corrupt",
+      message: "Squire could not read the saved character file. The original data has been left untouched; do not clear app data. You can download a recovery copy below. Any new changes cannot be saved until the storage problem is resolved.",
+      recoveryData: raw,
+    });
+    return cache;
+  }
+
+  if (
+    !Array.isArray(parsed) ||
+    !parsed.every((character) =>
+      typeof character === "object" && character !== null &&
+      typeof character.id === "string" &&
+      typeof character.name === "string" &&
+      typeof character.sheet === "object" && character.sheet !== null
+    )
+  ) {
+    cache = [];
+    setStorageWarning({
+      kind: "corrupt",
+      message: "Squire found incomplete or damaged character data. The original data has been left untouched; do not clear app data. You can download a recovery copy below. Any new changes cannot be saved until the storage problem is resolved.",
+      recoveryData: raw,
+    });
+    return cache;
+  }
+
+  try {
+    cache = parsed.map((c) => {
       const defaults = emptySheet();
       const currency = { ...defaults.currency, ...(c.sheet?.currency ?? {}) };
       const coinAliases: Record<string, keyof typeof currency> = {
@@ -124,7 +188,7 @@ function load(): Character[] {
         pp: "pp", platinum: "pp", "platinum piece": "pp", "platinum pieces": "pp", "platinum coin": "pp", "platinum coins": "pp",
       };
       const retainedItems = (c.sheet?.items ?? []).filter((item) => {
-        const key = item.name.trim().toLowerCase().replace(/\s+/g, " ");
+        const key = item.name.trim().toLowerCase().replace(/\\s+/g, " ");
         const denomination = coinAliases[key];
         const quantity = Number(item.quantity);
         if (!denomination || !Number.isSafeInteger(quantity) || quantity < 0) return true;
@@ -133,32 +197,67 @@ function load(): Character[] {
       });
       return { ...c, sheet: { ...defaults, ...c.sheet, items: retainedItems, currency } };
     });
-  } catch { cache = []; }
-  return cache;
+    return cache;
+  } catch {
+    cache = [];
+    setStorageWarning({
+      kind: "corrupt",
+      message: "Squire could not safely load one or more saved characters. The original data has been left untouched; do not clear app data. You can download a recovery copy below. Any new changes cannot be saved until the storage problem is resolved.",
+      recoveryData: raw,
+    });
+    return cache;
+  }
 }
+
 function save(next: Character[]) {
   cache = next;
-  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* quota exceeded: keep in memory */ }
-  listeners.forEach((l) => l());
+  if (storageWarning?.kind === "corrupt" || storageWarning?.kind === "unavailable") {
+    notify();
+    return;
+  }
+
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+    setStorageWarning(null);
+  } catch {
+    setStorageWarning({
+      kind: "write",
+      message: "Squire could not save your latest changes to this device. They are available only until you close the app. Check available storage and permissions, then try saving again.",
+    });
+  }
+  notify();
 }
 export const characterStore = {
-  subscribe(l: () => void) { listeners.add(l); return () => listeners.delete(l); },
-  upsert(c: Character) {
-    const list = load(); const i = list.findIndex((x) => x.id === c.id);
-    const previous = list[i];
-    let saved = c;
-    // Older editors (including the selector) submit unchanged statistics metadata. Protect their
-    // manual edits too; source-change decisions are presented when the character sheet opens.
-    if (previous?.statistics && JSON.stringify(previous.statistics) === JSON.stringify(c.statistics)) {
-      const prepared = prepareStatisticsChange(previous, c);
+  subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
+  getStorageWarning() {
+    load();
+    return storageWarning;
+  },
+  upsert(character: Character) {
+    const list = load();
+    const index = list.findIndex((entry) => entry.id === character.id);
+    const previous = list[index];
+    let saved = character;
+    // Preserve manual statistics edits when older editors submit unchanged metadata.
+    if (previous?.statistics && JSON.stringify(previous.statistics) === JSON.stringify(character.statistics)) {
+      const prepared = prepareStatisticsChange(previous, character);
       saved = prepared.next;
-      if (prepared.affected.length && saved.statistics) saved = { ...saved, statistics: { ...saved.statistics, pending: { affected: prepared.affected, sources: prepared.sources } } };
+      if (prepared.affected.length && saved.statistics) {
+        saved = { ...saved, statistics: { ...saved.statistics, pending: { affected: prepared.affected, sources: prepared.sources } } };
+      }
     }
     const next = { ...saved, updatedAt: Date.now() };
-    save(i === -1 ? [...list, next] : list.map((x) => (x.id === c.id ? next : x)));
+    save(index === -1 ? [...list, next] : list.map((entry) => entry.id === character.id ? next : entry));
   },
-  setDead(id: string, dead: boolean) { save(load().map((x) => x.id === id ? { ...x, dead, updatedAt: Date.now() } : x)); },
-  remove(id: string) { save(load().filter((x) => x.id !== id)); },
+  setDead(id: string, dead: boolean) {
+    save(load().map((character) => character.id === id ? { ...character, dead, updatedAt: Date.now() } : character));
+  },
+  remove(id: string) {
+    save(load().filter((character) => character.id !== id));
+  },
   importMany(characters: Character[]) {
     const current = load();
     const ids = new Set(current.map((character) => character.id));
@@ -175,6 +274,10 @@ export const characterStore = {
 /** Returns null during SSR / before hydration. */
 export function useCharacters(): Character[] | null {
   return useSyncExternalStore(characterStore.subscribe, load, () => null as unknown as Character[]) ?? null;
+}
+
+export function useStorageWarning(): StorageWarning | null {
+  return useSyncExternalStore(characterStore.subscribe, characterStore.getStorageWarning, () => null);
 }
 
 export const classLabel = (c: Character) => c.classes.map((k) => k.name).filter(Boolean).join(" / ") || "—";
